@@ -82,6 +82,10 @@ const SOIREE = [
   { id: 'a51', t: 'all', x: 'Ceux qui ont déjà fait une crise de jalousie qu’ils regrettent boivent {s}.' },
   { id: 'a52', t: 'all', x: 'Ceux qui ont déjà menti pour couvrir quelqu’un de cette table boivent {s}. La personne couverte aussi.' },
   { id: 'a53', t: 'all', x: 'Ceux qui ont déjà eu une conversation très sérieuse dans les toilettes d’une soirée boivent {s}.' },
+  { id: 'a67', t: 'all', x: 'Ceux qui ont déjà fait semblant de ne pas reconnaître quelqu’un dans la rue boivent {s}. Ceux qui l’ont fait à quelqu’un ici boivent {S}.' },
+  { id: 'a68', t: 'all', x: 'Ceux qui lisent la conversation de ce groupe sans jamais y répondre boivent {s}. Les autres ont le droit de les citer.' },
+  { id: 'a69', t: 'all', x: 'Ceux qui se sont déjà fâchés avec quelqu’un pour une histoire d’argent boivent {s}. Le montant le plus ridicule est révélé.' },
+  { id: 'a70', t: 'all', x: 'Ceux qui ont déjà pensé « je le savais » en apprenant la rupture d’un couple d’amis boivent {s}.' },
 
   /* ─── Je n'ai jamais ─── */
   { id: 'n29', t: 'never', x: 'Je n’ai jamais lu un message sur l’écran verrouillé de quelqu’un, en cachette. Ceux qui l’ont fait boivent {s}.' },
@@ -96,6 +100,8 @@ const SOIREE = [
   { id: 'n20', t: 'never', x: 'Je n’ai jamais eu de surnom gênant. Ceux qui en ont eu un boivent {s} et le révèlent.' },
   { id: 'n24', t: 'never', x: 'Je n’ai jamais menti pendant un jeu à boire. Ceux qui l’ont fait boivent {S}.' },
   { id: 'n34', t: 'never', x: 'Je n’ai jamais critiqué la tenue de quelqu’un ici. Ceux qui l’ont fait boivent {s} et disent laquelle.' },
+  { id: 'n35', t: 'never', x: 'Je n’ai jamais fait semblant d’avoir lu un livre pour briller dans une conversation. Ceux qui l’ont fait boivent {s} et disent lequel.' },
+  { id: 'n36', t: 'never', x: 'Je n’ai jamais regretté un choix que mes amis m’avaient déconseillé. Ceux qui l’ont fait boivent {s}, et la table a le droit de dire « on t’avait prévenu ».' },
 
   /* ─── Votes ─── */
   { id: 'v01', t: 'vote', x: 'Qui finira le plus probablement par vivre à l’étranger ? Au signal, tout le monde pointe quelqu’un. Les plus désignés boivent {s}.' },
@@ -122,6 +128,9 @@ const SOIREE = [
   { id: 'v29', t: 'vote', x: 'Qui annule le plus souvent à la dernière minute ? On pointe. Les plus désignés boivent {S}.' },
   { id: 'v30', t: 'vote', x: 'Qui se vexe le plus facilement ? On pointe, et on regarde qui se vexe. Les plus désignés boivent {s}.' },
   { id: 'v31', t: 'vote', x: 'Qui sera encore ami avec tout le monde ici dans dix ans ? On pointe. Les plus désignés distribuent {s}.' },
+  { id: 'v45', t: 'vote', x: 'Qui aurait le plus de mal à tenir une soirée sans parler de lui ou d’elle ? On pointe. Les plus désignés boivent {s}.' },
+  { id: 'v46', t: 'vote', x: 'Qui serait ruiné le plus vite après avoir gagné un million ? On pointe. Les plus désignés boivent {s} et disent ce qu’ils en feraient.' },
+  { id: 'v47', t: 'vote', x: 'Qui raconte le plus souvent la même anecdote ? On pointe. Les plus désignés boivent {s}, et la table la récite en chœur.' },
 
   /* ─── Duels ─── */
   { id: 'd32', t: 'duel', x: '{A} contre {B} : chacun dit ce qu’il pense vraiment de la dernière relation de l’autre. La table vote pour le plus honnête, l’autre boit {s}.' },
@@ -140,6 +149,8 @@ const SOIREE = [
   { id: 'd29', t: 'duel', x: '{A} contre {B} : montrez la plus vieille photo de vous dans votre téléphone. La moins gênante perd : son auteur boit {s}.' },
   { id: 'd30', t: 'duel', x: '{A} contre {B} : chacun raconte une anecdote sur lui-même, une seule est vraie. Si la table trouve laquelle, le menteur boit {s} ; sinon, il distribue {S}.' },
   { id: 'd31', t: 'duel', x: '{A} contre {B} : imitez l’autre en train de raconter une histoire. La table vote pour l’imitation la plus juste, l’autre boit {s}.' },
+  { id: 'd42', t: 'duel', x: '{A} contre {B} : chacun prédit ce que l’autre fera dans dix ans. La table vote pour la prédiction la plus crédible, l’autre boit {s}.' },
+  { id: 'd43', t: 'duel', x: '{A} contre {B} : qui connaît le mieux la vie amoureuse de {C} ? Chacun donne le prénom de son dernier crush. {C} tranche, le perdant boit {s}.' },
 
   /* ─── Défis ─── */
   { id: 'x03', t: 'dare', x: '{A}, fais un compliment sincère à chaque personne de la table, ou bois {s}.' },
@@ -167,6 +178,9 @@ const SOIREE = [
   { id: 'x40', t: 'dare', x: '{A}, raconte ta première impression de chaque personne de la table, en une phrase chacune. Sinon, bois {S}.' },
   { id: 'x41', t: 'dare', x: '{A}, classe les joueurs du plus fiable au moins fiable. Sans appel. Sinon, bois {S}.' },
   { id: 'x42', t: 'dare', x: '{A}, raconte ton pire rendez-vous comme une bande-annonce de film. Sinon, bois {s}.' },
+  { id: 'x48', t: 'dare', x: '{A}, appelle quelqu’un de ta famille, annonce-lui que tu as une grande nouvelle… puis trouve-en une. Sinon, bois {S}.' },
+  { id: 'x49', t: 'dare', x: '{A}, fais en 30 secondes le discours de témoin au mariage imaginaire de {B} et {C}. Sinon, bois {s}.' },
+  { id: 'x50', t: 'dare', x: '{A}, raconte une dispute de ce groupe du point de vue de la personne qui avait tort. Sinon, bois {S}.' },
 
   /* ─── Cadeaux ─── */
   { id: 'g20', t: 'give', x: '{A}, offre {S} à la personne de la table qui te doit le plus, en argent ou en excuses.' },
@@ -180,6 +194,8 @@ const SOIREE = [
   { id: 'g17', t: 'give', x: '{A}, offre {S} à la personne qui a le plus de chances de te trahir un jour. Justifie-toi.' },
   { id: 'g18', t: 'give', x: '{A}, offre {s} à la personne dont tu échangerais bien la vie pendant une semaine, et explique pourquoi.' },
   { id: 'g19', t: 'give', x: '{A}, offre {s} à la personne qui a le plus changé depuis que tu la connais. En bien ou en mal : à toi de préciser.' },
+  { id: 'g24', t: 'give', x: '{A}, offre {s} à la personne avec qui tu as le plus de souvenirs, et racontes-en un que la table ne connaît pas.' },
+  { id: 'g25', t: 'give', x: '{A}, offre {S} à la personne qui t’a le plus surpris ou surprise ce soir, en bien ou en mal.' },
 
   /* ─── Mini-jeux ─── */
   { id: 'm32', t: 'game', x: 'Le tribunal des ex : {A} raconte une de ses ruptures en 30 secondes, puis la table vote : qui avait tort ? Si c’est {A}, il ou elle boit {S}.' },
@@ -194,6 +210,8 @@ const SOIREE = [
   { id: 'm29', t: 'game', x: 'Le classement : {A} classe toute la table, du plus fêtard au plus casanier. Chacun peut contester sa place ; la table tranche, et le perdant boit {s}.' },
   { id: 'm30', t: 'game', x: '{A} et {B}, racontez votre première rencontre, chacun votre version, sans vous interrompre. Si elles ne collent pas, vous buvez {s} tous les deux.' },
   { id: 'm31', t: 'game', x: 'Le témoin : {A}, raconte la meilleure soirée que tu as passée avec quelqu’un ici. Si la personne ne s’en souvient pas, elle boit {S}.' },
+  { id: 'm33', t: 'game', x: 'Le sondage : combien de personnes ici ont déjà été amoureuses d’un ami ou d’une amie ? {A} donne un chiffre, puis on lève la main. Écart de plus de 1 : {A} boit {s}.' },
+  { id: 'm34', t: 'game', x: 'Le jury : {A} raconte un dilemme qu’il ou elle a vécu, sans dire ce qu’il ou elle a choisi. La table vote pour le choix fait. Si la majorité se trompe, elle boit {s} ; sinon, {A} boit {s}.' },
 
   /* ─── Règles (virus) : actives pendant quelques cartes ─── */
   { id: 'r21', t: 'virus', x: 'Nouvelle règle : les téléphones vont face cachée au milieu de la table. Le premier qui reprend le sien boit {S}.', end: 'Fin de la règle : vous pouvez récupérer vos téléphones.' },
@@ -206,7 +224,9 @@ const SOIREE = [
   { id: 'r28', t: 'virus', x: '{A} et {B} sont en froid : ils ne se parlent qu’en passant par {C}. Chaque oubli coûte {s}.', end: '{A} et {B} se réconcilient. {C} peut souffler.' },
   { id: 'r29', t: 'virus', x: '{A} est le biographe de la soirée : après chaque anecdote racontée, il ou elle en tire la morale en une phrase. Chaque oubli coûte {s}.', end: '{A} range son carnet de biographe.' },
   { id: 'r30', t: 'virus', x: 'Nouvelle règle : quand quelqu’un boit, la personne à sa gauche lui pose une question, et il faut y répondre franchement. Refuser coûte {s} de plus.', end: 'Fin des questions à chaque gorgée.' },
-  { id: 'r31', t: 'virus', x: 'Nouvelle règle : chaque anecdote doit commencer par « Je ne l’ai jamais raconté à personne, mais… ». Chaque oubli coûte {s}.', end: 'Fin de la règle : les anecdotes peuvent commencer normalement.' }
+  { id: 'r31', t: 'virus', x: 'Nouvelle règle : chaque anecdote doit commencer par « Je ne l’ai jamais raconté à personne, mais… ». Chaque oubli coûte {s}.', end: 'Fin de la règle : les anecdotes peuvent commencer normalement.' },
+  { id: 'r32', t: 'virus', x: 'Nouvelle règle : quiconque dit « franchement » ou « honnêtement » boit {s}. Ceux qui mentent le disent souvent.', end: 'Fin de la règle : vous avez de nouveau le droit d’être « honnêtes ».' },
+  { id: 'r33', t: 'virus', x: 'Nouvelle règle : prononcer le prénom d’un ex coûte {s}. Même pour en dire du bien.', end: 'Fin de la règle : les ex retrouvent leur prénom.' }
 ];
 
 /** Toutes les cartes : « Soirée » (sans champ p) puis les autres jeux. */

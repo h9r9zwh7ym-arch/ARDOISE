@@ -67,6 +67,40 @@
     if (!t && localStorage.getItem('sk.dark') === '1') t = 'dark';
     if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) {}
 </script>
+<script>
+  // Filet de sécurité au démarrage : une mise à jour interrompue peut mélanger les fichiers de deux versions,
+  // et l'app reste alors sur l'écran d'ouverture. On recharge une fois (les fichiers à jour sont arrivés entre-temps),
+  // puis on propose « Réessayer », qui vide le cache d'Ardoise (jamais ceux de Zeste ou d'ASCEN) et recharge.
+  (function () {
+    var KEY = 'ardoise.bootRetry', shown = false;
+    function ready() { return !!window.ardoiseReady; }
+    function offer() {
+      var s = document.getElementById('splash');
+      if (ready() || shown || !s) return;
+      shown = true;
+      s.removeAttribute('aria-hidden');
+      s.insertAdjacentHTML('beforeend', '<p class="splash-f">Ardoise n’a pas pu démarrer.</p><button type="button" class="btn splash-b">Réessayer</button>');
+      s.querySelector('.splash-b').onclick = function () {
+        var go = function () { location.reload(); };
+        try {
+          caches.keys().then(function (ks) {
+            return Promise.all(ks.filter(function (k) { return k.indexOf('ardoise-') === 0; }).map(function (k) { return caches.delete(k); }));
+          }).then(go, go);
+        } catch (e) { go(); }
+      };
+    }
+    function failed() {
+      if (ready()) return;
+      var again = false;
+      try { again = !!sessionStorage.getItem(KEY); sessionStorage.setItem(KEY, '1'); } catch (e) { again = true; }
+      if (again) offer(); else setTimeout(function () { if (!ready()) location.reload(); }, 2000);
+    }
+    addEventListener('error', function (e) { if (e instanceof ErrorEvent) failed(); }, true);
+    addEventListener('unhandledrejection', failed);
+    // aucune erreur signalée, mais toujours rien après 12 s : on laisse au moins la main
+    setTimeout(offer, 12000);
+  })();
+</script>
 </head>
 <body>
 <div class="splash" id="splash" aria-hidden="true">
@@ -79,6 +113,7 @@
   <main class="view" id="view"></main>
   <div class="bar" id="bar"></div>
   <nav class="tabs" id="tabs" aria-label="Navigation principale" hidden>
+    <span class="tab-ind" aria-hidden="true"></span>
     <button class="tab" data-act="go" data-to="home" id="tab-home"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6v12M10 6v12M14 6v12M18 6v12M4 15l16-6"/></svg>Parties</button>
     <button class="tab" data-act="go" data-to="players" id="tab-players"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.8-3 3-4.6 5.5-4.6s4.7 1.6 5.5 4.6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.6c2.2 0 3.8 1.3 4.5 3.8"/></svg>Joueurs</button>
   </nav>

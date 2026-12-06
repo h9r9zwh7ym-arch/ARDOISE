@@ -66,7 +66,31 @@ const DEBAT = [
   D('db58', 'Avec un vrai doute, on a le droit de fouiller le téléphone de l’autre.'),
   D('db48', 'Ceux qui affichent leur couple sur les réseaux cherchent surtout à se rassurer.'),
   D('db49', 'La famille passe avant les amis, toujours.'),
-  D('db50', 'Pour assez d’argent, tout le monde trahirait un ami.')
+  D('db50', 'Pour assez d’argent, tout le monde trahirait un ami.'),
+  D('db59', 'Gagner moins que son ou sa partenaire finit toujours par peser dans le couple.'),
+  D('db60', 'On ne peut pas être vraiment ami avec quelqu’un qui ne partage pas ses opinions politiques.'),
+  D('db61', 'Entre amis, parler de son salaire devrait être normal.'),
+  D('db62', 'Un cadeau doit valoir à peu près celui qu’on a reçu.'),
+  D('db63', 'Une demande en mariage en public, c’est une prise d’otage.'),
+  D('db64', 'Emménager ensemble avant un an de relation, c’est trop tôt.'),
+  D('db65', 'Un peu de jalousie, c’est la preuve qu’on tient à l’autre.'),
+  D('db66', 'Inviter son ex à son mariage, c’est une preuve de maturité.'),
+  D('db67', 'Les gens qui se disent « cash » sont surtout méchants.'),
+  D('db68', 'Coucher avec un ami finit toujours par gâcher l’amitié.'),
+  D('db69', 'Rester ensemble pour les enfants, c’est une erreur.'),
+  D('db70', 'Passer Noël avec ses amis plutôt qu’en famille, c’est tout à fait acceptable.'),
+  D('db71', 'Des excuses par message, ça ne compte pas.'),
+  D('db72', 'Après trois rendez-vous, on supprime ses applis de rencontre.'),
+  D('db73', 'Après une rupture, on rend les cadeaux.'),
+  D('db74', 'Dans un couple, celui ou celle qui gagne le plus doit payer plus.'),
+  D('db75', 'La fidélité, ce n’est pas naturel.'),
+  D('db76', 'Le coup de foudre n’existe pas : c’est juste de l’attirance.'),
+  D('db77', 'On garde ses amis d’enfance par habitude, pas par affinité.'),
+  D('db78', 'Raconter sa vie de couple à ses amis, c’est trahir l’autre.'),
+  D('db79', 'Quand un couple d’amis se sépare, on finit toujours par choisir un camp.'),
+  D('db80', 'Faire chambre à part, c’est le début de la fin.'),
+  D('db81', 'On tombe toujours amoureux de quelqu’un qui ressemble à l’un de ses parents.'),
+  D('db82', 'Être toujours en retard, c’est se croire plus important que les autres.')
 ];
 
 /* ─── Sans filtre : questions directes ─── */
@@ -120,7 +144,29 @@ const FILTRE = [
   F('sf60', '{A}, quelle opinion gardes-tu pour toi, parce qu’elle choquerait la table ?'),
   F('sf48', '{A}, quel est le plus beau mensonge qu’on t’ait dit ?'),
   F('sf49', '{A}, qui ici a déjà eu raison sur toi, alors que tu refusais de l’admettre ?'),
-  F('sf50', '{A}, de quoi es-tu fier ou fière sans jamais l’avoir raconté à personne ?')
+  F('sf50', '{A}, de quoi es-tu fier ou fière sans jamais l’avoir raconté à personne ?'),
+  F('sf61', '{A}, si tu devais confier tes économies à quelqu’un ici, qui serait-ce ? Et à qui surtout pas ?'),
+  F('sf62', '{A}, qu’est-ce que {B} fait mieux que toi, et que tu as du mal à admettre ?'),
+  F('sf63', '{A}, quand as-tu pleuré pour la dernière fois, et pourquoi ?'),
+  F('sf64', '{A}, quel ou quelle partenaire de quelqu’un ici t’a fait la pire impression ?'),
+  F('sf65', '{A}, quelle promesse t’étais-tu faite à 18 ans, et que tu n’as pas tenue ?'),
+  F('sf66', '{A}, de quoi as-tu honte dans ta façon d’être en couple ?'),
+  F('sf67', '{A}, quel compliment te fait-on souvent, alors que tu le trouves faux ?'),
+  F('sf68', '{A}, qui ici t’a déjà fait sentir de trop ? Quand ?'),
+  F('sf69', '{A}, que dirait de toi ton ou ta dernière ex, s’il ou elle était à cette table ?'),
+  F('sf70', '{A}, qu’est-ce que {B} ne sait pas encore sur toi, et devrait savoir ?'),
+  F('sf71', '{A}, quel défaut as-tu hérité de tes parents ?'),
+  F('sf72', '{A}, quelle amitié s’est éteinte sans que tu saches vraiment pourquoi ?'),
+  F('sf73', '{A}, quelle question redoutes-tu le plus ce soir ? Réponds-y.'),
+  F('sf74', '{A}, à qui ici n’as-tu jamais vraiment pardonné ?'),
+  F('sf75', '{A}, quelle relation as-tu fait durer trop longtemps, et pourquoi ?'),
+  F('sf76', '{A}, de qui ici aimerais-tu avoir l’approbation ?'),
+  F('sf77', '{A}, quelle opinion de {B} te dérange le plus ?'),
+  F('sf78', '{A}, dans quel domaine te crois-tu meilleur ou meilleure que tout le monde ici ?'),
+  F('sf79', '{A}, quelle est la dernière chose que tu as faite uniquement pour qu’on te remarque ?'),
+  F('sf80', '{A}, qu’est-ce que tu aurais aimé que tes parents fassent autrement ?'),
+  F('sf81', '{A}, qu’est-ce que tu fais semblant d’aimer, pour faire plaisir à quelqu’un ici ?'),
+  F('sf82', '{A}, quel ex t’a rendu meilleur ou meilleure, et lequel t’a abîmé ou abîmée ?')
 ];
 
 /* ─── Tu préfères ─── */
@@ -175,7 +221,31 @@ const PREFER = [
   P('tp61', 'que ta famille déteste ton ou ta partenaire', 'que ton ou ta partenaire déteste ta famille'),
   P('tp48', 'retrouver aujourd’hui ton premier amour', 'ne jamais savoir ce qu’il ou elle est devenu'),
   P('tp49', 'savoir qui ici t’apprécie le moins', 'ne jamais le savoir'),
-  P('tp50', 'que la table choisisse ton prochain rendez-vous', 'que ta mère le choisisse')
+  P('tp50', 'que la table choisisse ton prochain rendez-vous', 'que ta mère le choisisse'),
+  P('tp62', 'sortir avec l’ex d’un ami, avec sa bénédiction', 'sortir avec quelqu’un que tous tes amis détestent'),
+  P('tp63', 'que tes amis lisent ton dernier message à ton crush', 'que ton crush lise ton dernier message à tes amis'),
+  P('tp64', 'connaître la date de ta prochaine rupture', 'ne jamais savoir si ton couple tiendra'),
+  P('tp65', 'que ton meilleur ami te dise tout ce qu’il pense de ton couple', 'qu’il n’en dise jamais un mot'),
+  P('tp66', 'que tout le monde ici voie ton historique de localisation', 'que tout le monde ici voie tes relevés bancaires'),
+  P('tp67', 'te réconcilier avec la personne que tu as le plus blessée', 'avec celle qui t’a le plus blessé ou blessée'),
+  P('tp68', 'être la personne la plus drôle de la bande', 'la plus riche de la bande'),
+  P('tp69', 'que ton couple ressemble à celui de tes parents', 'qu’il soit tout le contraire'),
+  P('tp70', 'un mariage immense que tu rembourses pendant dix ans', 'un mariage à la mairie, à quatre'),
+  P('tp71', 'être celui ou celle qu’on quitte', 'celui ou celle qui quitte'),
+  P('tp72', 'tomber amoureux tous les ans', 'une seule fois, pour toujours'),
+  P('tp73', 'des amis qui ne se supportent pas entre eux', 'un seul groupe d’amis, que tu ne peux jamais quitter'),
+  P('tp74', 'découvrir que ton couple a commencé par un pari', 'que ta plus belle amitié a commencé par pitié'),
+  P('tp75', 'ne plus jamais parler à ton ex', 'devoir lui parler une heure par mois'),
+  P('tp76', 'rester ami avec tous tes ex', 'n’en revoir aucun'),
+  P('tp77', 'une demande en mariage devant toute ta famille', 'pas de demande du tout'),
+  P('tp78', 'lire la conversation de groupe créée sans toi', 'ne jamais savoir qu’elle existe'),
+  P('tp79', 'un ou une partenaire qui te dit absolument tout', 'qui garde son jardin secret'),
+  P('tp80', 'être témoin d’un mariage que tu sais voué à l’échec', 'ne pas être invité du tout'),
+  P('tp81', 'que ton ex refasse sa vie avec quelqu’un de mieux que toi', 'qu’il ou elle reste seul ou seule, et pense encore à toi'),
+  P('tp82', 'le lui dire avant le mariage', 'faire le discours de témoin en souriant',
+    'Ton meilleur ami épouse quelqu’un que tu détestes. Tu préfères…'),
+  P('tp83', 'répondre tout de suite', 'ne jamais répondre, et y penser toute la semaine',
+    'Ton ex t’écrit à 2 h du matin : « Tu me manques. » Tu préfères…')
 ];
 
 /* ─── C'est un 10, mais… ─── */
@@ -219,7 +289,23 @@ const DIX = [
   X('dx50', '… ne t’a toujours pas présenté à ses amis, après un an.'),
   X('dx38', '… veut passer toutes les vacances chez ses parents.'),
   X('dx39', '… t’a menti sur son âge. De six ans.'),
-  X('dx40', '… te dit « je t’aime » au premier rendez-vous.')
+  X('dx40', '… te dit « je t’aime » au premier rendez-vous.'),
+  X('dx51', '… refuse de te dire ce qu’il ou elle fait comme métier.'),
+  X('dx52', '… a toujours le double des clés de chez son ex.'),
+  X('dx53', '… note chacun de vos rendez-vous sur 10, et te montre le tableau.'),
+  X('dx54', '… veut un contrat de mariage signé dès les fiançailles.'),
+  X('dx55', '… publie vos disputes en story. Floutées, quand même.'),
+  X('dx56', '… n’a aucune ambition. Aucune. Et vit très bien comme ça.'),
+  X('dx57', '… vit encore chez ses parents à 35 ans, et compte y rester.'),
+  X('dx58', '… t’a parlé de son enfant au cinquième rendez-vous seulement.'),
+  X('dx59', '… veut cinq enfants. D’ici cinq ans.'),
+  X('dx60', '… est le meilleur ami ou la meilleure amie de ton ex.'),
+  X('dx61', '… a quitté son ou sa partenaire pour toi. Le soir même.'),
+  X('dx62', '… est déjà sorti ou sortie avec la moitié de ta bande.'),
+  X('dx63', '… vit à 800 km et refuse de déménager.'),
+  X('dx64', '… ne dit jamais « je t’aime ». Jamais. Mais te le prouve tous les jours.'),
+  X('dx65', '… te couvre de cadeaux hors de prix. Avec ta carte bancaire.'),
+  X('dx66', '… ne lit jamais tes longs messages : « Fais-moi un résumé. »')
 ];
 
 /* ─── Paranoïa : la question reste secrète, seule la réponse est dite ─── */
@@ -263,7 +349,27 @@ const PARA = [
   PA('pa37', 'Qui ici est secrètement le plus romantique ?'),
   PA('pa50', 'Qui ici te jalouse en secret ?'),
   PA('pa51', 'Qui ici en sait trop sur toi ?'),
-  PA('pa52', 'Qui ici a le plus de chances de coucher avec quelqu’un du groupe ?')
+  PA('pa52', 'Qui ici a le plus de chances de coucher avec quelqu’un du groupe ?'),
+  PA('pa53', 'Qui ici ferait le pire parent ?'),
+  PA('pa54', 'Qui ici décide de tout dans ce groupe, sans en avoir l’air ?'),
+  PA('pa55', 'Qui ici aimerais-tu voir plus souvent en tête-à-tête ?'),
+  PA('pa56', 'Qui ici te fait le plus rire sans le vouloir ?'),
+  PA('pa57', 'Qui ici a le plus mauvais caractère ?'),
+  PA('pa58', 'Qui ici t’intimide un peu ?'),
+  PA('pa59', 'Qui ici cache le mieux sa tristesse ?'),
+  PA('pa60', 'Qui ici pourrait tout plaquer du jour au lendemain pour partir loin ?'),
+  PA('pa61', 'Qui ici a déjà eu un faible pour toi, à ton avis ?'),
+  PA('pa62', 'Qui ici aurait dû rester avec son ex ?'),
+  PA('pa63', 'Qui ici as-tu le plus de mal à cerner ?'),
+  PA('pa64', 'Qui ici mérite mieux que la vie qu’il ou elle mène ?'),
+  PA('pa65', 'Qui ici te doit beaucoup, sans le savoir ?'),
+  PA('pa66', 'Qui ici as-tu déjà eu envie de secouer ?'),
+  PA('pa67', 'Qui ici aurait le plus de mal à te pardonner un mensonge ?'),
+  PA('pa68', 'Qui ici sera encore célibataire dans dix ans ?'),
+  PA('pa69', 'Qui ici choisirais-tu comme partenaire, si tu devais choisir ce soir ?'),
+  PA('pa70', 'Qui ici t’a le plus manqué cette année ?'),
+  PA('pa71', 'Qui ici se remettrait le plus vite d’une rupture ?'),
+  PA('pa72', 'Qui ici te cache quelque chose en ce moment ?')
 ];
 
 /* ─── 7 secondes : trois réponses avant la fin du chrono ─── */
@@ -307,7 +413,22 @@ const CHRONO = [
   C('ch37', '{A}, cite trois choses que tu as faites après quelques verres et que tu regrettes.'),
   C('ch52', '{A}, cite trois mensonges que tu as dits à un ou une partenaire.'),
   C('ch39', '{A}, cite trois choses qui t’ont fait pleurer, même un peu.'),
-  C('ch40', '{A}, cite trois personnes ici avec qui tu monterais une entreprise, dans l’ordre.')
+  C('ch40', '{A}, cite trois personnes ici avec qui tu monterais une entreprise, dans l’ordre.'),
+  C('ch53', '{A}, cite trois choses que tu ne dirais jamais devant tes parents.'),
+  C('ch54', '{A}, cite trois personnes que tu as déjà bloquées.'),
+  C('ch55', '{A}, cite trois choses que {B} t’a apprises.'),
+  C('ch56', '{A}, cite trois choses que tu fais pour éviter une dispute.'),
+  C('ch57', '{A}, cite trois choses que tu as promises et jamais faites.'),
+  C('ch58', '{A}, cite trois personnes que tu aimerais revoir, même une seule fois.'),
+  C('ch59', '{A}, cite trois choses que la personne idéale pour toi ne ferait jamais.'),
+  C('ch60', '{A}, cite trois personnes ici dont tu connais un secret. Juste les prénoms.'),
+  C('ch61', '{A}, cite trois signes qui montrent qu’un couple ne tiendra pas.'),
+  C('ch62', '{A}, cite trois moments où tu as eu besoin de quelqu’un ici.'),
+  C('ch63', '{A}, cite trois sujets à ne jamais aborder pendant un repas de famille.'),
+  C('ch64', '{A}, cite trois choses que tu aurais aimé savoir à 18 ans.'),
+  C('ch65', '{A}, cite trois excuses que tu as déjà données pour ne pas répondre à un message.'),
+  C('ch66', '{A}, cite trois choses que tu fais différemment quand tu es amoureux ou amoureuse.'),
+  C('ch67', '{A}, cite trois personnes qui t’ont brisé le cœur, même un peu.')
 ];
 
 export const TALK = [...DEBAT, ...FILTRE, ...PREFER, ...DIX, ...PARA, ...CHRONO];

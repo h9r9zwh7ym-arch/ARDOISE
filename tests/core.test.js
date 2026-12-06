@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createStore, emptyDb, importLegacy, playerByName, KEY, LEGACY_KEY } from '../src/core/store.js';
+import { createStore, emptyDb, importLegacy, playerByName, migrate, parseBackup, KEY, LEGACY_KEY, BROKEN_KEY } from '../src/core/store.js';
 import { totals, ranking, winners, playerStats, played, recentPlayers } from '../src/core/scoring.js';
 import { getGame } from '../src/games/registry.js';
+import { shortDate } from '../src/core/ui.js';
 
 const SK = getGame('skull-king');
 const memStorage = (init = {}) => {
@@ -78,4 +79,66 @@ test('Skull King : pas de Butin à 2 joueurs, formats plafonnés au paquet', () 
   const g8 = newGame(db, ['1', '2', '3', '4', '5', '6', '7', '8']);
   assert.deepEqual(g8.rounds.map(R => R.cards), [1, 2, 3, 4, 5, 6, 7, 8, 8, 8]);
   assert.equal(SK.validateRound(g8, g8.rounds[0]).ok, false);
+});
+
+test('Données illisibles : une copie intacte est gardée, l’app repart sans planter', () => {
+  const st = memStorage({ [KEY]: '{"schema":1,"players":[{"id":"p1","name":"Ana"}],"games":[' });   // JSON tronqué
+  const store = createStore(st);
+  const db = store.load();
+  assert.equal(store.recovered, true);
+  assert.equal(st.dump[BROKEN_KEY], '{"schema":1,"players":[{"id":"p1","name":"Ana"}],"games":[');
+  assert.deepEqual(db.games, []);
+  assert.ok(db.legacyImported);                       // l'ancienne app n'est pas réimportée par-dessus
+  // si la copie est impossible, rien n'est écrit : les données d'origine restent en place
+  const full = memStorage({ [KEY]: 'pas du json' });
+  full.setItem = k => { throw new Error('quota ' + k); };
+  createStore(full).load();
+  assert.equal(full.dump[KEY], 'pas du json');
+});
+
+test('Chargement : les entrées abîmées sont écartées, le reste est gardé', () => {
+  const db = migrate({
+    players: [{ id: 'p1', name: 'Ana' }, { id: 'p1', name: 'Doublon' }, null, { name: 'Sans id' }, { id: 'p2', name: 'Bob' }],
+    games: [
+      { id: 'g1', gameId: 'skull-king', status: 'done', playerIds: ['p1', 'p2'], rounds: [], cur: 0, options: {} },
+      { id: 'g2', gameId: 'skyjo', status: 'bizarre', playerIds: ['p1'], rounds: [{}, {}] },          // cur manquant
+      { id: 'g3', gameId: 'skyjo', playerIds: [], rounds: [] },                                       // aucun joueur
+      { id: 'g4', gameId: 'skyjo', playerIds: ['p1'] },                                               // pas de manches
+      'n’importe quoi'
+    ],
+    current: 'g1', prefs: { theme: 'violet', customGames: [{ name: 'Tarot', options: {} }, { name: '', options: {} }, 4] }
+  });
+  assert.deepEqual(db.players.map(p => p.name), ['Ana', 'Bob']);
+  assert.deepEqual(db.games.map(g => g.id), ['g1', 'g2']);
+  assert.equal(db.games[1].status, 'playing');
+  assert.equal(db.games[1].cur, 2);
+  assert.equal(db.current, null);                     // g1 est terminée : rien à reprendre
+  assert.equal(db.prefs.theme, 'auto');
+  assert.deepEqual(db.prefs.customGames.map(t => t.name), ['Tarot']);
+  assert.deepEqual(migrate('texte').games, []);
+});
+
+test('Sauvegarde : un fichier exporté se relit tel quel, un autre fichier est refusé', () => {
+  const db = emptyDb();
+  newGame(db, ['Ana', 'Bob']);
+  db.current = db.games[0].id; db.legacyImported = true;
+  const back = parseBackup(JSON.stringify(db, null, 2));
+  assert.deepEqual(back.games.map(g => g.id), db.games.map(g => g.id));
+  assert.deepEqual(back.players, db.players);
+  assert.equal(back.current, db.current);
+  assert.deepEqual(back.games[0].rounds, db.games[0].rounds);
+  assert.ok(parseBackup('\uFEFF' + JSON.stringify(db)));     // BOM toléré
+  for (const bad of ['', 'abc', '[]', '{"players":[]}', JSON.stringify({ games: [] })]) {
+    assert.throws(() => parseBackup(bad), /pas une sauvegarde/);
+  }
+});
+
+test('Dates courtes : aujourd’hui, hier, jour de la semaine, puis date (avec l’année si ce n’est pas celle-ci)', () => {
+  const now = new Date(2026, 11, 6, 15).getTime();   // dimanche 6 décembre 2026
+  assert.equal(shortDate(new Date(2026, 11, 6, 9).getTime(), now), 'aujourd’hui');
+  assert.equal(shortDate(new Date(2026, 11, 5, 23).getTime(), now), 'hier');
+  assert.equal(shortDate(new Date(2026, 11, 3).getTime(), now), 'jeudi');
+  assert.equal(shortDate(new Date(2026, 9, 3).getTime(), now), '3 oct.');
+  assert.equal(shortDate(new Date(2025, 9, 3).getTime(), now), '3 oct. 2025');
+  assert.equal(shortDate(0, now), '');
 });

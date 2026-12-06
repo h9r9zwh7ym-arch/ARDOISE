@@ -66,7 +66,27 @@ const OUINON = [
   ON('on47', 'As-tu déjà trouvé le temps long ce soir ?'),
   ON('on48', 'Y a-t-il quelqu’un ici avec qui tu ne partirais jamais en vacances ?'),
   ON('on49', 'As-tu vécu une histoire que personne ici ne connaît ?'),
-  ON('on50', 'Es-tu plus proche de l’ex de quelqu’un ici que tu ne le dis ?')
+  ON('on50', 'Es-tu plus proche de l’ex de quelqu’un ici que tu ne le dis ?'),
+  ON('on51', 'Mens-tu en ce moment à quelqu’un sur une chose importante ?'),
+  ON('on52', 'As-tu encore un compte à régler avec quelqu’un ici ?'),
+  ON('on53', 'As-tu déjà caché l’existence d’un ex à quelqu’un avec qui tu sortais ?'),
+  ON('on54', 'As-tu déjà dit « je t’aime » juste pour l’entendre en retour ?'),
+  ON('on55', 'As-tu déjà eu envie de rompre en pleines vacances à deux ?'),
+  ON('on56', 'Préfères-tu certaines personnes de cette table à d’autres ?'),
+  ON('on57', 'As-tu déjà passé une meilleure soirée sans ce groupe ?'),
+  ON('on58', 'As-tu déjà menti sur ton travail pour impressionner quelqu’un ?'),
+  ON('on59', 'As-tu déjà renoncé à quelque chose d’important pour un ou une partenaire ?'),
+  ON('on60', 'Prends-tu encore des nouvelles d’un ex en cachette ?'),
+  ON('on61', 'Penses-tu que quelqu’un ici a un faible pour toi ?'),
+  ON('on62', 'As-tu eu envie de tout plaquer cette année ?'),
+  ON('on63', 'As-tu déjà vécu une relation que personne ici n’approuvait ?'),
+  ON('on64', 'Pourrais-tu sortir avec quelqu’un qui a quinze ans de plus que toi ?'),
+  ON('on65', 'As-tu déjà dit à quelqu’un ici ce qu’il voulait entendre, plutôt que la vérité ?'),
+  ON('on66', 'Y a-t-il un sujet que tu évites avec quelqu’un ici ?'),
+  ON('on67', 'As-tu déjà été la raison d’une rupture ?'),
+  ON('on68', 'La personne idéale pour toi est-elle assise à cette table ?'),
+  ON('on69', 'As-tu déjà regretté d’avoir présenté quelqu’un à ce groupe ?'),
+  ON('on70', 'Gardes-tu une conversation que personne ne doit jamais lire ?')
 ];
 
 /* ─── Red flag ou pas ? ─── */
@@ -120,7 +140,29 @@ const FLAG = [
   RF('rf47', 'Un ami flirte avec ton ou ta partenaire, « pour rigoler ».'),
   RF('rf48', 'Un ami te dit toujours ce que tu as envie d’entendre.'),
   RF('rf49', 'Un ami t’emprunte de l’argent, et publie ses vacances le lendemain.'),
-  RF('rf50', 'Un ami garde ses autres amis bien à l’écart de toi.')
+  RF('rf50', 'Un ami garde ses autres amis bien à l’écart de toi.'),
+  RF('rf51', 'Ton crush te demande ton salaire au deuxième rendez-vous.'),
+  RF('rf52', 'Ton ou ta partenaire refuse de parler de l’avenir, même de l’été prochain.'),
+  RF('rf53', 'Ton ou ta partenaire appelle sa mère pour trancher vos disputes.'),
+  RF('rf54', 'Ton ou ta partenaire te demande de prendre tes distances avec un ami trop proche.'),
+  RF('rf55', 'Ton crush ne te pose jamais aucune question sur toi.'),
+  RF('rf56', 'Ton ou ta partenaire parle de vos problèmes de couple avec son ex.'),
+  RF('rf57', 'Ton crush a quitté sa dernière relation par message, après trois ans.'),
+  RF('rf58', 'Ton ou ta partenaire t’a présenté à ses parents… comme un ami.'),
+  RF('rf59', 'Ton ou ta partenaire est toujours « célibataire » sur ses réseaux.'),
+  RF('rf60', 'Ton crush veut garder votre histoire secrète « pour l’instant ».'),
+  RF('rf61', 'Ton ou ta partenaire a toujours sa conversation avec son ex épinglée en haut.'),
+  RF('rf62', 'Ton crush parle de son ex comme de « l’amour de sa vie ».'),
+  RF('rf63', 'Ton ou ta partenaire t’offre exactement le même cadeau qu’à son ex.'),
+  RF('rf64', 'Un ami ne t’a jamais présenté son ou sa partenaire, après deux ans.'),
+  RF('rf65', 'Un ami raconte ta vie amoureuse à ses collègues.'),
+  RF('rf66', 'Un ami copie tout ce que tu fais : tes sorties, tes séries, tes projets.'),
+  RF('rf67', 'Après une dispute, ton ou ta partenaire éteint son téléphone pour la nuit.'),
+  RF('rf68', 'Après votre premier rendez-vous, ton crush t’envoie la liste de ce qui ne lui a pas plu.'),
+  RF('rf69', 'Tu n’as jamais mis les pieds chez ton ou ta partenaire, après six mois.'),
+  RF('rf70', 'Tu gardes un ou une ex « en réserve », au cas où.'),
+  RF('rf71', 'Tu regardes qui a vu ta story avant de lire tes messages.'),
+  RF('rf72', 'Tu es toujours celui ou celle qui écrit en premier.')
 ];
 
 /* ─── Podium : {A} classe trois joueurs, sans appel ─── */
@@ -164,7 +206,24 @@ const PODIUM = [
   PD('pd37', 'ceux qui ont le meilleur cœur.', FLATTERING),
   PD('pd38', 'ceux qui te font le plus rire.', FLATTERING),
   PD('pd39', 'ceux avec qui tu partirais en vacances.', FLATTERING),
-  PD('pd40', 'ceux qui réussiront le mieux leur vie.', FLATTERING)
+  PD('pd40', 'ceux qui réussiront le mieux leur vie.', FLATTERING),
+  PD('pd41', 'ceux qui ont le plus de chances de se marier sur un coup de tête.'),
+  PD('pd42', 'ceux qui feraient les pires patrons.'),
+  PD('pd43', 'ceux qui ont le plus de mal à demander de l’aide.'),
+  PD('pd44', 'ceux qui dramatisent le plus.'),
+  PD('pd45', 'ceux qui se plaignent le plus de leur vie amoureuse.'),
+  PD('pd46', 'ceux qui refont toujours les mêmes erreurs en amour.'),
+  PD('pd47', 'ceux qui seraient les pires témoins de mariage.'),
+  PD('pd48', 'ceux qui oublient le plus de répondre aux messages.'),
+  PD('pd49', 'ceux qui seraient les plus gênants à un dîner avec tes parents.'),
+  PD('pd50', 'ceux qui s’attachent le plus vite.'),
+  PD('pd51', 'les plus possessifs en amitié.'),
+  PD('pd52', 'ceux qui font les pires cadeaux.'),
+  PD('pd53', 'ceux avec qui tu ne partirais jamais en road trip.'),
+  PD('pd54', 'ceux qui feraient les meilleurs parents.', FLATTERING),
+  PD('pd55', 'ceux qui donnent les meilleurs conseils.', FLATTERING),
+  PD('pd56', 'les plus honnêtes, même quand ça fait mal.', FLATTERING),
+  PD('pd57', 'ceux qu’on aurait le plus de mal à oublier.', FLATTERING)
 ];
 
 /* ─── Balance : {A} sort le dossier, {B} peut payer pour l'arrêter ─── */
@@ -208,7 +267,23 @@ const BALANCE = [
   BA('ba37', 'sa plus grosse bêtise de l’année.'),
   BA('ba38', 'une histoire qu’il ou elle raconte toujours en l’arrangeant.'),
   BA('ba39', 'ce qu’il ou elle fait quand son ou sa partenaire n’est pas là.'),
-  BA('ba40', 'le surnom qu’on lui donne quand il ou elle n’est pas là.')
+  BA('ba40', 'le surnom qu’on lui donne quand il ou elle n’est pas là.'),
+  BA('ba41', 'la pire chose qu’il ou elle ait faite devant la famille d’un ou une partenaire.'),
+  BA('ba42', 'son plus gros caprice.'),
+  BA('ba43', 'la fois où il ou elle a été vraiment injuste avec toi.'),
+  BA('ba44', 'ce qu’il ou elle t’a avoué la dernière fois qu’il ou elle avait trop bu.'),
+  BA('ba45', 'la fois où il ou elle a menti pour te couvrir.'),
+  BA('ba46', 'la plus grosse somme qu’il ou elle ait dépensée sur un coup de tête.'),
+  BA('ba47', 'sa pire réaction face à une mauvaise nouvelle.'),
+  BA('ba48', 'la fois où il ou elle a disparu en pleine soirée.'),
+  BA('ba49', 'ce qu’il ou elle pensait de toi au début, d’après ce qu’on t’a raconté.'),
+  BA('ba50', 'la chose la plus mesquine que tu l’aies vu faire.'),
+  BA('ba51', 'la fois où il ou elle s’est fait passer pour quelqu’un d’autre.'),
+  BA('ba52', 'ce qu’il ou elle cherche vraiment chez un ou une partenaire, d’après toi.'),
+  BA('ba53', 'la phrase qu’il ou elle répète après chaque rupture.'),
+  BA('ba54', 'la soirée où il ou elle a été le pire invité de l’histoire.'),
+  BA('ba55', 'un talent caché qu’il ou elle ne montre jamais.'),
+  BA('ba56', 'son plus gros fou rire au pire moment.')
 ];
 
 /* ─── L'intrus : deux mots voisins, un seul joueur a l'autre ─── */
@@ -252,7 +327,29 @@ const INTRUS = [
   IN('in37', 'Massage', 'Jacuzzi'),
   IN('in38', 'Hamster', 'Lapin'),
   IN('in39', 'Licenciement', 'Démission'),
-  IN('in40', 'Sushi', 'Ramen')
+  IN('in40', 'Sushi', 'Ramen'),
+  IN('in41', 'Vin blanc', 'Rosé'),
+  IN('in42', 'Vodka', 'Tequila'),
+  IN('in43', 'Spritz', 'Kir'),
+  IN('in44', 'Cousin', 'Beau-frère'),
+  IN('in45', 'PACS', 'Union libre'),
+  IN('in46', 'Crémaillère', 'Anniversaire'),
+  IN('in47', 'Collègue', 'Stagiaire'),
+  IN('in48', 'Dîner', 'Brunch'),
+  IN('in49', 'Séparation', 'Pause'),
+  IN('in50', 'Premier amour', 'Amour de vacances'),
+  IN('in51', 'Rancune', 'Vengeance'),
+  IN('in52', 'Compliment', 'Flatterie'),
+  IN('in53', 'Excuse', 'Prétexte'),
+  IN('in54', 'Rumeur', 'Ragot'),
+  IN('in55', 'Râteau', 'Vent'),
+  IN('in56', 'Soirée pyjama', 'Nuit blanche'),
+  IN('in57', 'Road trip', 'Voyage organisé'),
+  IN('in58', 'Kebab', 'Tacos'),
+  IN('in59', 'Message vocal', 'Appel'),
+  IN('in60', 'Horoscope', 'Tarot'),
+  IN('in61', 'Sieste', 'Grasse matinée'),
+  IN('in62', 'Saint-Valentin', 'Anniversaire de couple')
 ];
 
 export const MINI = [...OUINON, ...FLAG, ...PODIUM, ...BALANCE, ...INTRUS];
