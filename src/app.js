@@ -9,7 +9,7 @@ import {
   toast, openSheet, closeSheet, shake, buzz, shortDate
 } from './core/ui.js';
 
-const VERSION = '1.6';
+const VERSION = '1.7';
 const store = createStore(localStorage);
 let db = store.load();
 let route = { name: 'home', params: {} };
@@ -29,6 +29,10 @@ const teamGame = game => { const m = modOf(game); return !!(m && m.sides && m.si
 const rangeOf = (mod, options) => (typeof mod.players === 'function' ? mod.players(options || {}) : mod.players);
 const unitOf = (mod, n) => (mod.unit ? mod.unit(n) : (Math.abs(n) > 1 ? 'points' : 'point'));
 const modOf = game => getGame(game.gameId);
+// Jeux à boire : le « score » compte des gorgées (pas de vert/rouge, pas de « victoire »)
+const isDrink = mod => !!mod && mod.kind === 'drink';
+// Jeux sans score (cartes défis) : pas de classement, l'écran de jeu est le paquet de cartes
+const isFree = mod => !!mod && !!mod.free;
 const gameTotals = (game, upto) => totals(modOf(game), game, upto);
 function progressOf(game) {
   const p = modOf(game).progress(game, gameTotals(game));
@@ -107,17 +111,18 @@ window.addEventListener('scroll', () => {
 /* ═══════════════ Morceaux d'interface communs ═══════════════ */
 // Vert / rouge seulement quand des points en plus sont une bonne nouvelle (Skull King) ;
 // au Skyjo, où le plus petit score gagne, les points restent neutres.
-const tone = (mod, game, v) => (winnerMode(mod, game) === 'lowest' ? '' : v > 0 ? 'pos' : v < 0 ? 'neg' : '');
-const roundsLabel = (mod, n) => (mod.roundsLabel ? mod.roundsLabel(n) : plural(n, 'manche', 'manches'));
+const plainScore = (mod, game) => isDrink(mod) || winnerMode(mod, game) === 'lowest';
+const tone = (mod, game, v) => (plainScore(mod, game) ? '' : v > 0 ? 'pos' : v < 0 ? 'neg' : '');
+const roundsLabel = (mod, n, g) => (mod.roundsLabel ? mod.roundsLabel(n, g) : plural(n, 'manche', 'manches'));
 function rankCard(game, animate) {
   const mod = modOf(game), names = namesOf(game), rows = ranking(mod, game), n = played(game);
-  const html = `<section class="section"><div class="section-h"><h2 class="label">Classement</h2><span class="label">Total</span></div>
+  const html = `<section class="section"><div class="section-h"><h2 class="label">${isDrink(mod) ? 'Gorgées' : 'Classement'}</h2><span class="label">Total</span></div>
     <div class="card rank">${rows.map((r, k) => `
     <div class="rank-row ${r.rank === 1 ? 'first' : ''}" data-pi="${r.i}">
-      <span class="rank-pos">${r.rank === 1 && n ? icon('crown', 20, 'role="img" aria-label="En tête"') : r.rank}</span>
+      <span class="rank-pos">${r.rank === 1 && n && !isDrink(mod) ? icon('crown', 20, 'role="img" aria-label="En tête"') : r.rank}</span>
       ${avatar(names[r.i], r.rank === 1 && n ? 'lead' : '')}
       <span class="rank-n">${esc(names[r.i])}</span>
-      ${n ? `<span class="rank-d ${tone(mod, game, r.delta)}">${sign(r.delta)}</span>` : ''}
+      ${n ? `<span class="rank-d ${tone(mod, game, r.delta)}">${isDrink(mod) ? (r.delta ? `+${num(r.delta)}` : '') : sign(r.delta)}</span>` : ''}
       <span class="rank-total">${num(animate ? r.total - r.delta : r.total)}</span>
     </div>`).join('')}</div></section>`;
   const order = rows.map(r => r.i);
@@ -155,7 +160,7 @@ function scoreSheet(game) {
   }
   h += '</tr></thead><tbody>';
   names.forEach((nm, i) => {
-    h += `<tr><td class="nm">${esc(nm)}</td>${pts.map(p => `<td class="${tone(mod, game, p[i])}">${winnerMode(mod, game) === 'lowest' ? p[i] : sign(p[i])}</td>`).join('')}</tr>`;
+    h += `<tr><td class="nm">${esc(nm)}</td>${pts.map(p => `<td class="${tone(mod, game, p[i])}">${isDrink(mod) && !p[i] ? '<span class="zero">·</span>' : plainScore(mod, game) ? p[i] : sign(p[i])}</td>`).join('')}</tr>`;
   });
   return `<section class="section"><div class="section-h"><h2 class="label">Feuille de score</h2></div>
     <div class="card pad"><div class="sheet-wrap">${h}</tbody></table></div>
@@ -166,14 +171,24 @@ function gameRow(g) {
   const mod = modOf(g); if (!mod) return '';
   const names = namesOf(g), n = played(g);
   let title, val = '';
-  if (g.status === 'done') {
+  if (isFree(mod)) {
+    return `<li><button class="row" data-act="open" data-id="${g.id}">
+    <div class="row-txt"><span class="row-t">${mod.name} · ${g.status === 'done' ? 'terminée' : 'En cours'}</span>
+    <span class="row-s">${shortDate(g.startedAt)} · ${plural(names.length, 'joueur', 'joueurs')} · ${mod.progress(g).label}</span></div>
+    ${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
+  }
+  if (g.status === 'done' && isDrink(mod)) {
+    const w = winners(mod, g), t = gameTotals(g);
+    title = `${w.map(i => esc(names[i])).join(' et ')} ${w.length > 1 ? 'ont' : 'a'} le plus bu`;
+    val = `<span class="row-v">${num(t[w[0]])}</span>`;
+  } else if (g.status === 'done') {
     const w = winners(mod, g), t = gameTotals(g);
     title = `${w.map(i => esc(names[i])).join(' et ')} ${w.length > 1 ? 'à égalité' : teamGame(g) ? 'gagnent' : 'gagne'}`;
     val = `<span class="row-v">${num(t[w[0]])}</span>`;
   } else title = 'En cours';
   return `<li><button class="row" data-act="open" data-id="${g.id}">
     <div class="row-txt"><span class="row-t">${mod.name} · ${title}</span>
-    <span class="row-s">${shortDate(g.startedAt)} · ${plural(names.length, 'joueur', 'joueurs')} · ${roundsLabel(mod, n)}</span></div>
+    <span class="row-s">${shortDate(g.startedAt)} · ${plural(names.length, 'joueur', 'joueurs')} · ${roundsLabel(mod, n, g)}</span></div>
     ${val}${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
 }
 
@@ -187,11 +202,11 @@ const SCREENS = {
     let body = '';
     if (playing) {
       const mod = modOf(playing), rows = ranking(mod, playing), names = namesOf(playing), p = progressOf(playing);
-      const lead = played(playing) ? `${esc(names[rows[0].i])} mène` : 'Aucune manche jouée';
+      const lead = isFree(mod) ? '' : !played(playing) ? 'Aucune manche jouée' : isDrink(mod) ? `${esc(names[rows[0].i])} a le plus bu` : `${esc(names[rows[0].i])} mène`;
       body += `<button class="resume" data-act="go" data-to="game" data-id="${playing.id}">
         <span class="resume-k">Partie en cours</span>
         <span class="resume-main"><span><span class="resume-t">${mod.name}</span><br><span class="resume-s">${p.label} · ${esc(playerNamesOf(playing).join(', '))}</span></span>
-          <span><span class="resume-s">${lead}</span><br><span class="resume-v">${played(playing) ? num(rows[0].total) : ''}</span></span></span>
+          <span><span class="resume-s">${lead}</span><br><span class="resume-v">${played(playing) && !isFree(mod) ? num(rows[0].total) : ''}</span></span></span>
         ${p.ratio === null ? '' : `<span class="track"><i style="width:${p.ratio * 100}%"></i></span>`}
         <span class="resume-go">Reprendre ${icon('next', 20)}</span>
       </button>`;
@@ -211,9 +226,14 @@ const SCREENS = {
   newgame() {
     if (!setup) return SCREENS.home();
     if (!setup.gameId) {
+      const li = m => `<li><button class="row" data-act="pickGame" data-g="${m.id}">
+          <div class="row-txt"><span class="row-t">${m.name}</span><span class="row-s">${m.tagline}</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
+      const all = gamesByRecency(), soft = all.filter(m => !isDrink(m)), drink = all.filter(isDrink);
       return { title: 'Nouvelle partie', sub: 'Choisir un jeu', back: { to: 'home' },
-        body: `<ul class="card list">${gamesByRecency().map(m => `<li><button class="row" data-act="pickGame" data-g="${m.id}">
-          <div class="row-txt"><span class="row-t">${m.name}</span><span class="row-s">${m.tagline}</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>`).join('')}</ul>` };
+        body: `<ul class="card list">${soft.map(li).join('')}</ul>
+          ${drink.length ? `<div class="divider" role="separator" aria-label="Jeux à boire"><span>Jeux à boire · 18+</span></div>
+          <ul class="card list">${drink.map(li).join('')}</ul>
+          <p class="hint center">L’abus d’alcool est dangereux pour la santé. Buvez avec modération, et de l’eau entre deux tournées.</p>` : ''}` };
     }
     const mod = getGame(setup.gameId), n = setup.playerIds.length, range = rangeOf(mod, setup.options);
     const sel = setup.playerIds.map((id, k) => `<li class="prow"><div class="prow-main">${avatar(nameOf(id))}
@@ -249,6 +269,7 @@ const SCREENS = {
     const g = gameById(p.id);
     if (!g) return SCREENS.home();
     if (g.status === 'done') { route = { name: 'end', params: { id: g.id } }; return SCREENS.end(route.params, opts); }
+    if (isFree(modOf(g))) { route = { name: 'round', params: { id: g.id } }; return SCREENS.round(route.params, opts); }
     const mod = modOf(g), pr = progressOf(g);
     const prevRatio = p.animate && played(g) > 0 ? progressOf({ ...g, cur: played(g) - 1 }).ratio : pr.ratio;
     const rk = rankCard(g, p.animate);
@@ -268,7 +289,7 @@ const SCREENS = {
     const g = gameById(p.id);
     if (!g || g.status === 'done') return SCREENS.home();
     const s = modOf(g).roundScreen(api, g);
-    s.back = { to: 'game', id: g.id, label: 'Classement' };
+    s.back = isFree(modOf(g)) ? { to: 'home', label: 'Accueil' } : { to: 'game', id: g.id, label: isDrink(modOf(g)) ? 'Gorgées' : 'Classement' };
     return s;
   },
 
@@ -278,10 +299,32 @@ const SCREENS = {
     const mod = modOf(g), names = namesOf(g), t = gameTotals(g), w = winners(mod, g);
     const tie = w.length > 1;
     const celebrate = p.celebrate; p.celebrate = false;
+    const head = { title: 'Fin de partie', sub: `${mod.name} · ${shortDate(g.endedAt || g.startedAt)}`, back: { to: 'home', label: 'Accueil' },
+      right: `<button class="icon-btn" data-act="menu" aria-label="Options de la partie">${icon('more')}</button>` };
+    if (isFree(mod)) {
+      const s = mod.summary(g, names);
+      return { ...head,
+        body: `<section class="win">${icon('glass', 40)}<span class="win-k">${mod.name}</span>
+            <h2 class="win-n">${s.title}</h2><span class="win-p">${s.sub}</span></section>
+          <div class="tiles">${s.tiles.map(x => `<div class="tile"><b>${x.v}</b><span>${x.l}</span></div>`).join('')}</div>${s.body || ''}`,
+        bar: `<button class="btn btn-primary" data-act="rematch">Rejouer</button>` };
+    }
+    if (isDrink(mod)) {
+      return { ...head,
+        body: `<section class="win">${celebrate ? '<div class="conf" id="conf"></div>' : ''}${icon('glass', 40)}
+            <span class="win-k">${mod.name} · ${roundsLabel(mod, g.rounds.length, g)}</span>
+            <h2 class="win-n">${w.map(i => esc(names[i])).join(' et ')}</h2>
+            <span class="win-p">${tie ? 'ont' : 'a'} le plus bu · ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}</span></section>
+          ${rankCard(g, false).html}
+          <div class="tiles">${mod.endStats(g, names).map(s => `<div class="tile"><b>${s.v}</b><span>${s.l}</span></div>`).join('')}</div>
+          ${endCharts(g, p)}${scoreSheet(g)}`,
+        bar: `<button class="btn btn-primary" data-act="rematch">Rejouer</button>`,
+        after: celebrate ? confetti : null };
+    }
     const body = `
       <section class="win">${celebrate ? '<div class="conf" id="conf"></div>' : ''}
         ${icon('crown', 40)}
-        <span class="win-k">${mod.name} · ${roundsLabel(mod, g.rounds.length)}</span>
+        <span class="win-k">${mod.name} · ${roundsLabel(mod, g.rounds.length, g)}</span>
         <h2 class="win-n">${tie ? `${w.map(i => esc(names[i])).join(' et ')}` : `${esc(names[w[0]])} ${teamGame(g) ? 'gagnent' : 'gagne'}`}</h2>
         <span class="win-p">${tie ? `Égalité à ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}${mod.tieHint ? ` — ${mod.tieHint}` : ''}` : `${num(t[w[0]])} ${unitOf(mod, t[w[0]])}`}</span>
       </section>
@@ -289,9 +332,7 @@ const SCREENS = {
       <div class="tiles">${mod.endStats(g, names).map(s => `<div class="tile"><b>${s.v}</b><span>${s.l}</span></div>`).join('')}</div>
       ${endCharts(g, p)}
       ${scoreSheet(g)}`;
-    return {
-      title: 'Fin de partie', sub: `${mod.name} · ${shortDate(g.endedAt || g.startedAt)}`, back: { to: 'home', label: 'Accueil' },
-      right: `<button class="icon-btn" data-act="menu" aria-label="Options de la partie">${icon('more')}</button>`,
+    return { ...head,
       body,
       bar: `<button class="btn btn-primary" data-act="rematch">Revanche</button>`,
       after: celebrate ? confetti : null
@@ -344,13 +385,13 @@ function endCharts(g, p) {
   const series = names.map((name, i) => ({ name, values: cum.map(t => t[i]) }));
   const per = Array.from({ length: n }, (_, r) => mod.roundPoints(g, r)[focus]);
   const rl = r => `${roundWord(mod)} ${r}`;
-  return `<section class="section"><div class="section-h"><h2 class="label">Évolution du score</h2></div>
+  return `<section class="section"><div class="section-h"><h2 class="label">${isDrink(mod) ? 'Gorgées au fil de la partie' : 'Évolution du score'}</h2></div>
       <div class="card pad">${lineChart({ id: 'ch-total', series, focus, animate, label: 'Score cumulé', roundLabel: rl })}</div></section>
-    ${n > 1 ? `<section class="section"><div class="section-h"><h2 class="label">${roundWord(mod)}s de ${esc(names[focus])}</h2></div>
-      <div class="card pad">${barChart({ id: 'ch-rounds', values: per, polarity: winnerMode(mod, g) !== 'lowest', animate, roundLabel: rl })}</div></section>` : ''}`;
+    ${n > 1 && mod.roundChart !== false ? `<section class="section"><div class="section-h"><h2 class="label">${roundWord(mod)}s de ${esc(names[focus])}</h2></div>
+      <div class="card pad">${barChart({ id: 'ch-rounds', values: per, polarity: !plainScore(mod, g), animate, roundLabel: rl })}</div></section>` : ''}`;
 }
 function playerPlaces(id) {
-  return db.games.filter(g => g.status === 'done' && g.playerIds.includes(id) && modOf(g))
+  return db.games.filter(g => g.status === 'done' && g.playerIds.includes(id) && modOf(g) && !isDrink(modOf(g)) && !isFree(modOf(g)))
     .sort((a, b) => (a.endedAt || a.startedAt) - (b.endedAt || b.startedAt)).slice(-10)
     .map(g => {
       const mod = modOf(g), i = g.playerIds.indexOf(id), side = mod.sideOf ? mod.sideOf(g, i) : i;
@@ -389,17 +430,20 @@ function applyTheme() {
   const t = db.prefs.theme;
   if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
   document.querySelectorAll('meta[name=theme-color]').forEach(m => {
-    m.content = t === 'dark' ? '#161D23' : t === 'light' ? '#F5F2EB' : (m.media.includes('dark') ? '#161D23' : '#F5F2EB');
+    m.content = t === 'dark' ? '#000000' : t === 'light' ? '#F5F2EB' : (m.media.includes('dark') ? '#000000' : '#F5F2EB');
   });
 }
 
+const ruleRow = m => `<li><button class="row" data-act="rules" data-game="${m.id}"><div class="row-txt"><span class="row-t">${m.name}</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
 function settingsSheet() {
   openSheet({
     title: 'Réglages',
     body: `<section class="section"><h3 class="label">Apparence</h3>
         ${segmented([['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']], db.prefs.theme, 'theme', 'Thème')}</section>
       <section class="section"><h3 class="label">Règles des jeux</h3>
-        <ul class="card list">${GAMES.map(m => `<li><button class="row" data-act="rules" data-game="${m.id}"><div class="row-txt"><span class="row-t">${m.name}</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>`).join('')}</ul></section>
+        <ul class="card list">${GAMES.filter(m => !isDrink(m)).map(ruleRow).join('')}</ul>
+        <div class="divider" role="separator"><span>Jeux à boire</span></div>
+        <ul class="card list">${GAMES.filter(isDrink).map(ruleRow).join('')}</ul></section>
       <section class="section"><h3 class="label">Données</h3>
         <ul class="card list">
           <li><button class="row" data-act="go" data-to="history"><div class="row-txt"><span class="row-t">Historique des parties</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>
@@ -418,8 +462,9 @@ function menuSheet() {
     sub: playerNamesOf(g).map(esc).join(', '),
     body: `<ul class="card list">
         <li><button class="row" data-act="rules" data-game="${g.gameId}">${icon('book')}<div class="row-txt"><span class="row-t">Règles du jeu</span></div></button></li>
-        <li><button class="row" data-act="share">${icon('share')}<div class="row-txt"><span class="row-t">Partager les scores</span></div></button></li>
-        ${played(g) ? `<li><button class="row" data-act="editList">${icon('edit')}<div class="row-txt"><span class="row-t">Modifier une manche</span></div></button></li>` : ''}
+        ${isFree(modOf(g)) ? '' : `<li><button class="row" data-act="share">${icon('share')}<div class="row-txt"><span class="row-t">Partager les scores</span></div></button></li>`}
+        ${!done && (isFree(modOf(g)) || (isDrink(modOf(g)) && played(g))) ? `<li><button class="row" data-act="endGame">${icon('check')}<div class="row-txt"><span class="row-t">Terminer la partie</span></div></button></li>` : ''}
+        ${played(g) && !isFree(modOf(g)) ? `<li><button class="row" data-act="editList">${icon('edit')}<div class="row-txt"><span class="row-t">Modifier une manche</span></div></button></li>` : ''}
       </ul>
       <button class="btn btn-danger" data-act="deleteGame">${done ? 'Supprimer cette partie' : 'Abandonner la partie'}</button>`
   });
@@ -454,7 +499,7 @@ function optionsSheet() {
   const toggles = rows.filter(r => r.startsWith('<div'));
   openSheet({
     title: 'Règles et variantes',
-    sub: 'Tout est désactivé par défaut : règles de base',
+    sub: mod.optionsSub || 'Tout est désactivé par défaut : règles de base',
     body: choices + (first >= 0 ? `<section class="section"><h3 class="label">Variantes</h3><div class="card list" style="padding:0 16px">${toggles.join('')}</div></section>` : ''),
     foot: '<button class="btn btn-primary" data-act="sheetClose">OK</button>',
     onClose: () => render()
@@ -471,6 +516,7 @@ function playerSheet(id) {
     title: esc(p.name),
     body: `<div class="tiles"><div class="tile"><b>${s.played}</b><span>parties terminées</span></div>
         <div class="tile"><b>${s.wins}</b><span>victoires</span></div><div class="tile"><b>${s.winRate} %</b><span>taux de victoire</span></div></div>
+      ${s.drinkGames ? `<p class="hint">Jeux à boire : ${plural(s.sips, 'gorgée', 'gorgées')} sur ${plural(s.drinkGames, 'partie', 'parties')}.</p>` : ''}
       ${s.played > 1 ? `<section class="section"><h3 class="label">Places sur les dernières parties</h3>
         <div class="card pad">${placeChart({ id: 'ch-places', points: playerPlaces(id), animate: true })}</div></section>` : ''}
       ${byGame.length ? `<section class="section"><h3 class="label">Par jeu</h3><div class="card pad bars">${byGame.map(([gid, v]) =>
@@ -499,6 +545,7 @@ const api = {
   toast,
   shake: id => shake(document.getElementById(id)),
   sheet: o => { openSheet(o); applyTick(); },
+  closeSheet: () => closeSheet(true),
   draft: () => draft,
   editorRefresh: renderEditor,
   finishRound(g) {
@@ -514,6 +561,13 @@ const api = {
       save(); buzz(16);
       go('game', { id: g.id, animate: true });
     }
+  },
+  /** Termine la partie tout de suite (jeux sans fin prévue). */
+  endGame(g) {
+    g.status = 'done'; g.endedAt = Date.now();
+    if (db.current === g.id) db.current = null;
+    save(); buzz(30);
+    go('end', { id: g.id, celebrate: true });
   },
   previewTotals: (g, r, round) => totals(modOf(g), { ...g, rounds: g.rounds.map((x, k) => (k === r ? round : x)) })
 };
@@ -553,7 +607,18 @@ on({
   go: d => go(d.to, d.id ? { id: d.id } : {}),
   open: d => { const g = gameById(d.id); if (!g) return; if (g.status === 'playing') db.current = g.id, save(); go(g.status === 'done' ? 'end' : 'game', { id: g.id }); },
   newGame: () => { startSetup(); go('newgame'); },
-  pickGame: d => { initSetupGame(d.g, db.games.slice().sort((a, b) => b.startedAt - a.startedAt)[0]); render({ enter: true }); },
+  pickGame: d => {
+    if (isDrink(getGame(d.g)) && !db.prefs.adult) {
+      openSheet({ title: 'Jeux à boire',
+        body: `<p class="rule-p">Ces jeux sont réservés aux personnes majeures.</p>
+          <p class="rule-p">L’abus d’alcool est dangereux pour la santé. Personne n’est obligé de boire : de l’eau ou un soft comptent aussi. Et on ne prend pas le volant.</p>`,
+        foot: `<div class="btn-row"><button class="btn btn-secondary" data-act="sheetClose">Annuler</button>
+          <button class="btn btn-primary" data-act="adultOk" data-g="${d.g}">J’ai 18 ans ou plus</button></div>` });
+      return;
+    }
+    initSetupGame(d.g, db.games.slice().sort((a, b) => b.startedAt - a.startedAt)[0]); render({ enter: true });
+  },
+  adultOk: d => { db.prefs.adult = true; save(); closeSheet(true); initSetupGame(d.g, db.games.slice().sort((a, b) => b.startedAt - a.startedAt)[0]); render({ enter: true }); },
   setupName: v => { setup.typing = v; },
   setupAdd: () => {
     const name = normName(setup.typing || (document.getElementById('np') || {}).value);
@@ -570,8 +635,9 @@ on({
   setOptMain: d => { setup.options[d.k] = d.v; render(); },
   endGame: () => {
     const g = gameById(route.params.id);
-    if (!g || !confirm('Terminer la partie maintenant ? Le classement actuel devient le résultat final.')) return;
-    g.rounds.length = Math.min(g.cur, g.rounds.length); g.cur = g.rounds.length;
+    if (!g || !confirm(isFree(modOf(g)) ? 'Terminer la partie maintenant ?' : 'Terminer la partie maintenant ? Le classement actuel devient le résultat final.')) return;
+    closeSheet(true);
+    if (!isFree(modOf(g))) { g.rounds.length = Math.min(g.cur, g.rounds.length); g.cur = g.rounds.length; }
     g.status = 'done'; g.endedAt = Date.now();
     if (db.current === g.id) db.current = null;
     save(); buzz(30);
@@ -597,7 +663,7 @@ on({
       playerIds: old.playerIds.slice(), format: old.format, options: { ...old.options }, dealer: (old.dealer + 1) % old.playerIds.length };
     mod.setup(g);
     db.games.push(g); db.current = g.id; save();
-    toast('Revanche !');
+    toast(isDrink(mod) || isFree(mod) ? 'C’est reparti !' : 'Revanche !');
     go('round', { id: g.id });
   },
   edit: d => openEditor(route.params.id, +d.r),
@@ -617,7 +683,9 @@ on({
       go('end', { id: g.id });
       return;
     }
-    if (g.status === 'done' && !over && mod.prepareRound) {
+    // une partie arrêtée à la main (« Terminer la partie ») reste terminée
+    const manual = typeof mod.manualEnd === 'function' ? mod.manualEnd(g) : mod.manualEnd;
+    if (g.status === 'done' && !over && mod.prepareRound && !manual) {
       g.status = 'playing'; g.endedAt = null; g.cur = g.rounds.length; mod.prepareRound(g); db.current = g.id;
       save(); toast(`Manche ${r + 1} modifiée · la partie reprend`);
       go('game', { id: g.id });

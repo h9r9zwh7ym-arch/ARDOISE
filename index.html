@@ -10,7 +10,7 @@
 <meta name="application-name" content="Ardoise">
 <meta name="description" content="Ardoise, le carnet de scores de vos soirées cartes.">
 <meta name="theme-color" content="#F5F2EB" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#161D23" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Ardoise</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
@@ -43,6 +43,17 @@
 <link rel="modulepreload" href="src/games/blackjack/index.js">
 <link rel="modulepreload" href="src/games/blackjack/scoring.js">
 <link rel="modulepreload" href="src/games/blackjack/rules-fr.js">
+<link rel="modulepreload" href="src/games/_shared/cards.js">
+<link rel="modulepreload" href="src/games/purple/index.js">
+<link rel="modulepreload" href="src/games/purple/logic.js">
+<link rel="modulepreload" href="src/games/purple/rules-fr.js">
+<link rel="modulepreload" href="src/games/pyramide/index.js">
+<link rel="modulepreload" href="src/games/pyramide/logic.js">
+<link rel="modulepreload" href="src/games/pyramide/rules-fr.js">
+<link rel="modulepreload" href="src/games/tournee/index.js">
+<link rel="modulepreload" href="src/games/tournee/logic.js">
+<link rel="modulepreload" href="src/games/tournee/cards.js">
+<link rel="modulepreload" href="src/games/tournee/rules-fr.js">
 <script>
   // Thème appliqué avant le premier affichage (évite un flash)
   try { var t = JSON.parse(localStorage.getItem('ardoise.v1') || '{}').prefs; t = t && t.theme;
