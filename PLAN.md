@@ -37,6 +37,8 @@ src/
       rules-fr.js       règles affichées dans l'app
       RULES.md          règles retenues, variantes, sources, décisions
     skyjo/ jass/ president/ menteur/ blackjack/   même organisation (index.js, scoring.js, rules-fr.js, RULES.md)
+    libre/              « Autre jeu » : compteur libre (pavé calculateur, jeux enregistrés)
+    purple/ pyramide/ tournee/   jeux à boire (logic.js testé ; tournee/cards.js + packs.js : 538 cartes)
 tests/                  npm test (node --test, sans dépendance)
 ```
 
@@ -51,7 +53,9 @@ export default {
   players: { min, max },
   winner: 'highest' | 'lowest',
   formats, defaultFormat,                  // ex. Classique, Éclair…
-  options,                                 // variantes : { key, label, type: 'toggle' | 'choice', def, when?, desc }
+  options,                                 // variantes : { key, label, type, def, when?, desc, prominent? }
+                                           //   type : 'toggle' | 'choice' | 'text' (nom) | 'number' (presets, max)
+                                           //        | 'multi' (choices { id, name, desc, icon, hot? }) ; prominent : sur l'écran principal
   defaultOptions(), visibleOptions(opts, n), optionsSummary(opts, n), formatSummary(game, n),
   setup(game),                             // prépare les manches
   isOver(game),
@@ -69,7 +73,11 @@ export default {
   kind?: 'drink',                          // section « Jeux à boire · 18+ », scores en gorgées, pas de victoire
   free?: true,                             // pas de score : l'écran de jeu est tout le jeu (Tournée)
   summary?(game, names),                   // écran de fin d'un jeu « free »
-  manualEnd?, roundChart?: false, optionsSub?, roundsLabel?(n, game), unit?(v)
+  manualEnd?, roundChart?: false, optionsSub?, roundsLabel?(n, game), unit?(v),
+  // jeux nommés par les joueurs (« Autre jeu »)
+  title?(game),                            // nom affiché de la partie (« Tarot ») au lieu de name
+  statKey?(game),                          // clé des statistiques et des filtres (« libre:tarot »)
+  describe?(options)                       // résumé d'un jeu enregistré dans « Nouvelle partie »
 };
 ```
 
@@ -104,7 +112,8 @@ jeu. Le noyau s'occupe de :
     }
   ],
   current: '<id de la partie en cours>' | null,
-  prefs: { theme: 'auto' | 'light' | 'dark' },
+  prefs: { theme: 'auto' | 'light' | 'dark', adult, deck,
+           customGames: [ { name, options, at } ] },        // jeux « Autre jeu » enregistrés (12 au plus)
   legacyImported: true
 }
 ```
@@ -131,6 +140,7 @@ est conservée intacte, par sécurité.
 | 6 | Blackjack (jetons et gains) | ✅ fait (à valider) |
 | 7 | Graphiques (fin de partie, joueurs), optimisation, animations | ✅ fait |
 | 8 | Thème sombre noir ; section « Jeux à boire » : Purple, Pyramide, Tournée (façon Picolo, 184 cartes originales) | ✅ fait (à valider) |
+| 9 | « Autre jeu » : compteur pour tous les autres jeux (pavé calculateur, score cible ou manches, somme nulle, jeux enregistrés) ; Tournée en 5 catégories dont Coquin (538 cartes) ; historique filtrable par jeu et par joueur, avec statistiques | ✅ fait (à valider) |
 
 Pour chaque jeu, on suit les mêmes étapes :
 

@@ -8,8 +8,24 @@ export const LEVELS = { soft: [1, 2], normal: [1, 3], strong: [2, 4] };
 export const VIRUS_MIN = 6, VIRUS_MAX = 10, MAX_ACTIVE = 2;
 
 const SLOTS = ['A', 'B', 'C'];
+/** Consignes ajoutées par l'app aux cartes qui ne donnent que l'essentiel (catégories en plus de Soirée). */
+export const RULE = {
+  never: 'Ceux qui l’ont déjà fait boivent {s}.',
+  most: 'À trois, chacun pointe quelqu’un. Les plus désignés boivent {s}.',
+  tod: 'Ni l’un ni l’autre : {S}.'
+};
+/** Texte complet d'une carte, avant de remplacer les jetons ({A}, {s}…). */
+export function templ(card) {
+  if (card.t === 'tod') {
+    return `<span class="tc-q">{A}, action ou vérité ?</span><span class="tc-o"><i>Vérité</i>${card.v}</span>`
+      + `<span class="tc-o"><i>Action</i>${card.a}</span><span class="tc-r">${card.r || RULE.tod}</span>`;
+  }
+  if (card.t === 'most') return `Qui de nous ${card.x} ?<span class="tc-r">${card.r || RULE.most}</span>`;
+  if (card.t === 'never' && !/\{[sS]\}/.test(card.x)) return `${card.x}<span class="tc-r">${card.r || RULE.never}</span>`;
+  return card.x;
+}
 /** Nombre de joueurs distincts cités par une carte ({A}, {B}, {C}). */
-export const slotsOf = card => SLOTS.filter(k => (card.x + (card.end || '')).includes(`{${k}}`)).length;
+export const slotsOf = card => SLOTS.filter(k => (templ(card) + (card.end || '')).includes(`{${k}}`)).length;
 
 export function shuffle(a, rnd = Math.random) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
@@ -18,28 +34,48 @@ export function shuffle(a, rnd = Math.random) {
 
 /**
  * Ordre du paquet : les cartes jamais vues d'abord (pas de répétition d'une soirée à l'autre),
- * puis les autres ; on évite deux cartes du même type à la suite.
+ * puis les autres ; on évite deux cartes du même type à la suite. Avec plusieurs catégories,
+ * chacune a la même part du paquet, quelle que soit sa taille.
  */
 export function makeOrder(cards, seen = [], rnd = Math.random) {
   const s = new Set(seen);
-  // tirage pondéré par le nombre de cartes restantes de chaque type, jamais deux fois le même type à la suite
+  // Chaque type est réparti régulièrement sur tout le paquet (la k-ième carte d'un type de n cartes
+  // se place vers (k + hasard) / n) : les proportions restent les mêmes du début à la fin.
+  // Puis deux cartes du même type à la suite sont séparées par un échange avec une carte plus loin.
   const spread = list => {
     const bags = {};
     shuffle(list, rnd).forEach(c => { (bags[c.t] = bags[c.t] || []).push(c); });
-    const out = [];
-    let prev = null;
-    while (out.length < list.length) {
-      const types = Object.keys(bags).filter(t => bags[t].length && t !== prev);
-      const pool = types.length ? types : [prev];
-      const w = k => bags[k].length ** 3;   // les gros paquets passent plus souvent : pas d'embouteillage à la fin
-      let r = rnd() * pool.reduce((a, k) => a + w(k), 0), t = pool[0];
-      for (const k of pool) { r -= w(k); if (r < 0) { t = k; break; } }
-      out.push(bags[t].pop()); prev = t;
+    const out = Object.values(bags).flatMap(b => b.map((c, k) => [(k + rnd()) / b.length, c]))
+      .sort((x, y) => x[0] - y[0]).map(x => x[1]);
+    const fits = (c, j) => (!out[j - 1] || out[j - 1].t !== c.t) && (!out[j + 1] || out[j + 1].t !== c.t);
+    for (let i = 1; i < out.length; i++) {
+      if (out[i].t !== out[i - 1].t) continue;
+      for (let j = i + 1; j < out.length; j++) {
+        if (out[j].t === out[i - 1].t || (out[i + 1] && out[i + 1].t === out[j].t && j !== i + 1)) continue;
+        const c = out[i]; out[i] = out[j]; out[j] = c;
+        if (fits(out[j], j)) break;
+        out[j] = out[i]; out[i] = c;   // l'échange recrée une paire : on annule et on cherche plus loin
+      }
     }
     return out;
   };
-  const fresh = spread(cards.filter(c => !s.has(c.id))), old = spread(cards.filter(c => s.has(c.id)));
-  return [...fresh, ...old].map(c => c.id);
+  const packs = {};
+  cards.forEach(c => { const p = c.p || 'soiree'; (packs[p] = packs[p] || []).push(c); });
+  const queues = Object.keys(packs).sort().map(p => [...spread(packs[p].filter(c => !s.has(c.id))), ...spread(packs[p].filter(c => s.has(c.id)))]);
+  if (queues.length < 2) return (queues[0] || []).map(c => c.id);
+  // tirage « par sacs » : dans chaque série, chaque catégorie donne une carte, dans un ordre au hasard
+  // (en évitant deux types identiques à la suite) ; les parts restent égales tout au long de la partie.
+  // Pour éviter deux types identiques, on peut prendre l'une des 4 prochaines cartes d'une catégorie.
+  const near = q => q.slice(0, 4);
+  const out = [];
+  let prev = null, bag = [];
+  while (out.length < cards.length) {
+    if (!bag.length) bag = shuffle(queues.filter(q => q.length), rnd);
+    const q = bag.splice(Math.max(0, bag.findIndex(x => near(x).some(c => c.t !== prev))), 1)[0];
+    const c = q.splice(Math.max(0, near(q).findIndex(x => x.t !== prev)), 1)[0];
+    out.push(c.id); prev = c.t;
+  }
+  return out;
 }
 
 /** k joueurs différents, en priorité ceux qui ont été le moins cités (hasard entre ex æquo). */
@@ -90,7 +126,7 @@ export function next(st, { byId, names, level = 'normal', allow = () => true, rn
     const picks = pickPlayers(slotsOf(card), st.named, rnd);
     picks.forEach(i => { st.named[i]++; });
     const sips = rollSips(level, rnd);
-    const shown = { id: card.id, t: card.t, html: resolve(card.x, names, picks, sips) };
+    const shown = { id: card.id, t: card.t, p: card.p || 'soiree', html: resolve(templ(card), names, picks, sips) };
     if (card.t === 'virus') {
       const len = VIRUS_MIN + Math.floor(rnd() * (VIRUS_MAX - VIRUS_MIN + 1));
       st.active.push({ id: card.id, until: st.shown.length + 1 + len, html: shown.html, end: resolve(card.end, names, picks, sips) });

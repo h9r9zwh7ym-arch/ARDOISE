@@ -1,28 +1,38 @@
 /* Module « Tournée » (jeu à boire, façon Picolo) pour Ardoise.
-   Des cartes défis, votes, duels et règles qui citent les joueurs. Pas de score : on joue,
+   Des cartes défis, votes, duels et règles qui citent les joueurs, en catégories à mélanger
+   (Soirée, Je n'ai jamais, Qui de nous ?, Action ou vérité, Coquin). Pas de score : on joue,
    l'app se charge de tirer les joueurs équitablement, de ne pas répéter les cartes d'une soirée
    à l'autre et d'annoncer la fin des règles en cours. */
 import * as T from './logic.js';
-import { CARDS, TYPES } from './cards.js';
+import { CARDS, TYPES, PACKS } from './cards.js';
 import { RULES_HTML } from './rules-fr.js';
 import { icon, plural, buzz } from '../../core/ui.js';
 
+const packCount = id => CARDS.filter(c => (c.p || 'soiree') === id).length;
 const OPTIONS = [
+  { key: 'packs', label: 'Catégories', type: 'multi', prominent: true, def: ['soiree'],
+    choices: PACKS.map(p => ({ ...p, desc: `${p.desc} · ${packCount(p.id)} cartes` })),
+    desc: o => (packsOf(o).includes('hot')
+      ? 'Coquin : personne n’est obligé de répondre ou d’agir, on peut toujours boire à la place. Un défi à deux demande l’accord des deux.'
+      : 'Choisissez une ou plusieurs catégories : elles se mélangent à parts égales.') },
   { key: 'level', label: 'Gorgées', type: 'choice', prominent: true, def: 'normal',
     choices: [['soft', 'Légères'], ['normal', 'Normales'], ['strong', 'Corsées']],
     desc: o => ({ soft: '1 ou 2 gorgées par carte.', normal: '1 à 3 gorgées par carte.', strong: '2 à 4 gorgées par carte (le double pour les gages).' })[o.level] },
   { key: 'length', label: 'Durée', type: 'choice', def: '40',
     choices: [['40', '40 cartes'], ['80', '80 cartes'], ['0', 'Sans fin']],
     desc: o => (+o.length ? `La partie s’arrête après ${o.length} cartes.` : 'Vous arrêtez quand vous voulez, depuis le menu ⋯.') },
-  { key: 'dares', label: 'Défis et duels', type: 'toggle', def: true, desc: () => 'Des gages à relever, seul ou à deux.' },
-  { key: 'virus', label: 'Règles', type: 'toggle', def: true, desc: () => 'Des règles qui durent quelques cartes (interdit de dire « oui »…). L’app annonce leur fin.' },
-  { key: 'never', label: 'Je n’ai jamais', type: 'toggle', def: true, desc: () => 'Ceux qui l’ont fait boivent.' }
+  { key: 'dares', label: 'Défis et duels', type: 'toggle', def: true, desc: () => 'Des gages à relever, seul ou à deux (hors « Action ou vérité »).' },
+  { key: 'virus', label: 'Règles', type: 'toggle', def: true, desc: () => 'Des règles qui durent quelques cartes (interdit de dire « oui »…). L’app annonce leur fin.' }
 ];
-const BLOCKED = { dares: ['dare', 'duel'], virus: ['virus'], never: ['never'] };
-const ICON = { all: 'players', never: 'glass', vote: 'players', duel: 'star', dare: 'star', give: 'glass', game: 'cards', prefer: 'cards', virus: 'alert', end: 'check' };
+const BLOCKED = { dares: ['dare', 'duel'], virus: ['virus'] };
+const ICON = { all: 'players', never: 'glass', vote: 'players', most: 'players', duel: 'star', dare: 'star', tod: 'star', give: 'glass', game: 'cards', prefer: 'cards', virus: 'alert', end: 'check' };
 
-const byId = id => CARDS.find(c => c.id === id);
+const BY_ID = new Map(CARDS.map(c => [c.id, c]));
+const byId = id => BY_ID.get(id);
 const limitOf = game => +game.options.length || 0;
+/** Catégories choisies (les parties d'avant les catégories jouent « Soirée »). */
+const packsOf = o => { const p = (Array.isArray(o.packs) ? o.packs : []).filter(id => PACKS.some(x => x.id === id)); return p.length ? p : ['soiree']; };
+const cardsFor = game => { const p = packsOf(game.options); return CARDS.filter(c => p.includes(c.p || 'soiree')); };
 const allow = game => card => !Object.entries(BLOCKED).some(([k, types]) => game.options[k] === false && types.includes(card.t));
 
 /* Cartes déjà vues, d'une soirée à l'autre (sur cet appareil) : elles repassent en dernier. */
@@ -36,10 +46,17 @@ function markSeen(id) {
   } catch (e) { /* stockage indisponible : pas grave */ }
 }
 
+// libellés des compteurs de fin de partie : [singulier, pluriel]
+const COUNTED = {
+  all: ['carte collective', 'cartes collectives'], never: ['« Je n’ai jamais »', '« Je n’ai jamais »'], vote: ['vote', 'votes'],
+  duel: ['duel', 'duels'], dare: ['défi', 'défis'], give: ['cadeau', 'cadeaux'], game: ['mini-jeu', 'mini-jeux'],
+  prefer: ['dilemme', 'dilemmes'], virus: ['règle lancée', 'règles lancées'], tod: ['action ou vérité', 'actions ou vérités']
+};
+
 let anim = '';   // 'in' (carte suivante) ou 'back' (précédente)
 
 function draw(api, game) {
-  const c = T.next(game.st, { byId, names: api.names(game), level: game.options.level, allow: allow(game), refill: () => T.makeOrder(CARDS, loadSeen()) });
+  const c = T.next(game.st, { byId, names: api.names(game), level: game.options.level, allow: allow(game), refill: () => T.makeOrder(cardsFor(game), loadSeen()) });
   if (c && c.t !== 'end') markSeen(c.id);
   return c;
 }
@@ -49,8 +66,8 @@ function roundScreen(api, game) {
   const k = st.shown.slice(0, st.cur + 1).filter(x => x.t !== 'end').length;
   const rules = st.active.length;
   const html = c ? `
-    <button class="tc tc-${c.t} ${anim}" data-act="to.next" aria-label="Carte suivante">
-      <span class="tc-k">${icon(ICON[c.t] || 'cards', 18)}${TYPES[c.t]}</span>
+    <button class="tc tc-${c.t} ${c.p === 'hot' ? 'tc-hot' : ''} ${anim}" data-act="to.next" aria-label="Carte suivante">
+      <span class="tc-k">${c.p === 'hot' ? `${icon('flame', 18)}Coquin · ` : icon(ICON[c.t] || 'cards', 18)}${TYPES[c.t]}</span>
       <span class="tc-x">${c.html}</span>
       <span class="tc-h">Touchez pour continuer</span>
     </button>
@@ -71,7 +88,7 @@ export default {
   kind: 'drink',
   free: true,            // pas de score : l'écran de jeu est le paquet de cartes
   name: 'Tournée',
-  tagline: 'Défis, votes, duels et règles · façon Picolo',
+  tagline: 'Défis, votes, action ou vérité… · façon Picolo',
   players: { min: 2, max: 16 },
   winner: 'highest',
   formats: [],
@@ -83,11 +100,13 @@ export default {
   visibleOptions() { return OPTIONS; },
   optionsSummary(o) {
     const off = OPTIONS.filter(d => d.type === 'toggle' && o[d.key] === false).map(d => d.label.toLowerCase());
-    return [+o.length ? `${o.length} cartes` : 'Sans fin', off.length ? `sans ${off.join(', ')}` : 'toutes les cartes'].join(' · ');
+    const packs = packsOf(o).map(id => PACKS.find(p => p.id === id).name).join(', ');
+    return [packs, +o.length ? `${o.length} cartes` : 'Sans fin', off.length ? `sans ${off.join(', ')}` : ''].filter(Boolean).join(' · ');
   },
 
   setup(game) {
-    game.st = T.makeState(T.makeOrder(CARDS, loadSeen()), game.playerIds.length);
+    game.options.packs = packsOf(game.options);
+    game.st = T.makeState(T.makeOrder(cardsFor(game), loadSeen()), game.playerIds.length);
     game.rounds = []; game.cur = 0;
     return game;
   },
@@ -104,16 +123,15 @@ export default {
   summary(game, names) {
     const st = game.st, k = T.playedCount(st);
     const min = Math.max(1, Math.round(((game.endedAt || Date.now()) - (st.startedAt || game.startedAt)) / 60000));
-    const count = t => st.shown.filter(c => c.t === t).length;
     const most = st.named.indexOf(Math.max(...st.named));
+    // les deux types de cartes les plus joués (votes et « qui de nous » comptent ensemble)
+    const counts = {};
+    st.shown.forEach(c => { if (c.t !== 'end') { const t = c.t === 'most' ? 'vote' : c.t; counts[t] = (counts[t] || 0) + 1; } });
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 2);
     return {
       title: 'Santé !',
       sub: `${plural(k, 'carte', 'cartes')} en ${min} min`,
-      tiles: [
-        { v: k, l: k > 1 ? 'cartes jouées' : 'carte jouée' },
-        { v: count('virus'), l: count('virus') > 1 ? 'règles lancées' : 'règle lancée' },
-        { v: count('duel'), l: count('duel') > 1 ? 'duels' : 'duel' }
-      ],
+      tiles: [{ v: k, l: k > 1 ? 'cartes jouées' : 'carte jouée' }, ...top.map(([t, v]) => ({ v, l: COUNTED[t][v > 1 ? 1 : 0] }))],
       body: k ? `<p class="hint center">Le plus souvent tiré au sort : ${names[most] ? `<b>${names[most].replace(/</g, '&lt;')}</b>` : ''} (${plural(st.named[most], 'carte', 'cartes')}).</p>` : ''
     };
   },

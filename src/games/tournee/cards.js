@@ -1,14 +1,27 @@
 /* Cartes de « Tournée » — textes originaux écrits pour Ardoise.
    Jetons : {A} {B} {C} = joueurs tirés au sort (tous différents), {s} = gorgées, {S} = le double.
    Types : all (tout le monde), never (je n'ai jamais), vote, duel, dare (défi), give (distribue),
-   game (mini-jeu), prefer (tu préfères), virus (règle qui dure quelques cartes, avec sa fin). */
+   game (mini-jeu), prefer (tu préfères), virus (règle qui dure quelques cartes, avec sa fin),
+   most (qui de nous ?), tod (action ou vérité).
+   Ce fichier contient la catégorie « Soirée » ; les autres catégories sont dans packs.js. */
+import { MORE } from './packs.js';
 
 export const TYPES = {
   all: 'Tout le monde', never: 'Je n’ai jamais', vote: 'Vote', duel: 'Duel', dare: 'Défi',
-  give: 'Cadeau', game: 'Mini-jeu', prefer: 'Tu préfères', virus: 'Règle', end: 'Fin de règle'
+  give: 'Cadeau', game: 'Mini-jeu', prefer: 'Tu préfères', virus: 'Règle', end: 'Fin de règle',
+  most: 'Qui de nous ?', tod: 'Action ou vérité'
 };
 
-export const CARDS = [
+/** Catégories (paquets) proposées au lancement ; on peut en mélanger plusieurs. */
+export const PACKS = [
+  { id: 'soiree', name: 'Soirée', desc: 'Le grand mélange : défis, votes, duels, règles', icon: 'glass' },
+  { id: 'jamais', name: 'Je n’ai jamais', desc: 'Ceux qui l’ont fait boivent', icon: 'hand' },
+  { id: 'qui', name: 'Qui de nous ?', desc: 'À trois, tout le monde pointe quelqu’un', icon: 'players' },
+  { id: 'av', name: 'Action ou vérité', desc: 'Répondre, relever le défi, ou boire', icon: 'star' },
+  { id: 'hot', name: 'Coquin', desc: 'Séduction, sexe et confidences · 18+', icon: 'flame', hot: true }
+];
+
+const SOIREE = [
   /* ─── Tout le monde ─── */
   { id: 'a01', t: 'all', x: 'Ceux qui ont déjà oublié l’anniversaire d’un proche boivent {s}.' },
   { id: 'a02', t: 'all', x: 'Ceux qui ont un téléphone à moins de 20 % de batterie boivent {s}.' },
@@ -40,6 +53,14 @@ export const CARDS = [
   { id: 'a28', t: 'all', x: 'Ceux qui ont déjà répondu « toi aussi » au serveur qui dit « bon appétit » boivent {s}.' },
   { id: 'a29', t: 'all', x: 'Ceux qui ont regardé leur téléphone depuis la dernière carte boivent {s}.' },
   { id: 'a30', t: 'all', x: 'Ceux qui ont déjà cuisiné un plat immangeable boivent {s}.' },
+  { id: 'a31', t: 'all', x: 'Ceux qui ont déjà fait semblant de téléphoner pour éviter quelqu’un boivent {s}.' },
+  { id: 'a32', t: 'all', x: 'Ceux qui ont déjà oublié le code de leur carte bancaire devant la caisse boivent {s}.' },
+  { id: 'a33', t: 'all', x: 'Ceux qui ont une appli de rencontre sur leur téléphone en ce moment boivent {s}. Aucun jugement.' },
+  { id: 'a34', t: 'all', x: 'Ceux qui sont déjà arrivés en retard à leur propre fête boivent {S}.' },
+  { id: 'a35', t: 'all', x: 'Ceux qui ont déjà fait une sieste de plus de trois heures boivent {s}.' },
+  { id: 'a36', t: 'all', x: 'Ceux qui ont déjà mangé quelque chose tombé par terre en invoquant la règle des cinq secondes boivent {s}.' },
+  { id: 'a37', t: 'all', x: 'Ceux qui ont déjà parlé à leurs plantes vertes boivent {s}. Elles vous écoutent, c’est prouvé.' },
+  { id: 'a38', t: 'all', x: 'Ceux qui ont déjà relu une conversation entière avec leur ex boivent {s}.' },
 
   /* ─── Je n'ai jamais ─── */
   { id: 'n01', t: 'never', x: 'Je n’ai jamais regardé une série entière en un week-end. Ceux qui l’ont fait boivent {s}.' },
@@ -72,6 +93,8 @@ export const CARDS = [
   { id: 'n28', t: 'never', x: 'Je n’ai jamais été le dernier à partir d’une soirée. Ceux qui l’ont été boivent {s}.' },
   { id: 'n29', t: 'never', x: 'Je n’ai jamais appelé un prof « maman » ou « papa ». Ceux qui l’ont fait boivent {S}.' },
   { id: 'n30', t: 'never', x: 'Je n’ai jamais eu peur d’un film pour enfants. Ceux qui ont eu peur boivent {s}.' },
+  { id: 'n31', t: 'never', x: 'Je n’ai jamais pris un bain de minuit. Ceux qui l’ont fait boivent {s}.' },
+  { id: 'n32', t: 'never', x: 'Je n’ai jamais fait la fête deux nuits de suite. Ceux qui l’ont fait boivent {s}.' },
 
   /* ─── Votes ─── */
   { id: 'v01', t: 'vote', x: 'Qui finira le plus probablement par vivre à l’étranger ? Au signal, tout le monde pointe quelqu’un. Les plus désignés boivent {s}.' },
@@ -118,6 +141,10 @@ export const CARDS = [
   { id: 'd16', t: 'duel', x: '{A} contre {B} : citez des films avec un chiffre dans le titre. Le premier qui sèche boit {s}.' },
   { id: 'd17', t: 'duel', x: '{A} contre {B} : pile ou face, le perdant boit {s}. Le hasard fait bien les choses.' },
   { id: 'd18', t: 'duel', x: '{A} contre {B} : le dernier à avoir envoyé un message à sa mère gagne. L’autre boit {s}.' },
+  { id: 'd19', t: 'duel', x: '{A} contre {B} : citez à tour de rôle des chansons avec « amour » dans le titre. Le premier qui sèche boit {s}.' },
+  { id: 'd20', t: 'duel', x: '{A} contre {B} : bataille de compliments, chacun son tour. Le premier qui sèche ou qui rougit boit {s}.' },
+  { id: 'd21', t: 'duel', x: '{A} contre {B} : devinez combien de messages non lus {C} a sur son téléphone. Le plus loin boit {s}.' },
+  { id: 'd22', t: 'duel', x: '{A} contre {B} : citez à tour de rôle des marques de chocolat. Le premier qui sèche boit {s}.' },
 
   /* ─── Défis ─── */
   { id: 'x01', t: 'dare', x: '{A}, parle avec un accent de ton choix jusqu’à ton prochain tour… ou bois {S}.' },
@@ -144,6 +171,12 @@ export const CARDS = [
   { id: 'x22', t: 'dare', x: '{A}, fais un discours de remerciement comme si tu gagnais un Oscar. Sinon, bois {S}.' },
   { id: 'x23', t: 'dare', x: '{A}, devine la couleur des yeux de {B} sans le regarder. Si tu te trompes, bois {s}.' },
   { id: 'x24', t: 'dare', x: '{A}, donne le nom de famille de chaque joueur. À la première erreur, bois {s}.' },
+  { id: 'x25', t: 'dare', x: '{A}, fais le tour de la table et serre la main de chacun comme en pleine campagne électorale. Sinon, bois {s}.' },
+  { id: 'x26', t: 'dare', x: '{A}, raconte ta journée comme un commentateur sportif, pendant 20 secondes. Sinon, bois {s}.' },
+  { id: 'x27', t: 'dare', x: '{A}, invente un cri de ralliement pour la table et fais-le répéter à tout le monde. Sinon, bois {s}.' },
+  { id: 'x28', t: 'dare', x: '{A}, présente l’objet le plus proche de toi comme un guide de musée, pendant 30 secondes. Sinon, bois {s}.' },
+  { id: 'x29', t: 'dare', x: '{A}, mets ton téléphone face visible au milieu de la table jusqu’à la prochaine carte. Sinon, bois {S}.' },
+  { id: 'x30', t: 'dare', x: '{A}, fais une pub de 20 secondes pour {B}, comme s’il ou elle était à vendre. Sinon, bois {s}.' },
 
   /* ─── Cadeaux ─── */
   { id: 'g01', t: 'give', x: '{A}, distribue {S} comme tu veux.' },
@@ -158,6 +191,8 @@ export const CARDS = [
   { id: 'g10', t: 'give', x: '{A}, tu as droit à un joker : la prochaine fois que tu dois boire, tu peux refiler tes gorgées.' },
   { id: 'g11', t: 'give', x: '{A}, offre {s} à la personne qui a le plus ri jusqu’ici.' },
   { id: 'g12', t: 'give', x: '{A}, le prochain qui te pose une question boit {s}. Défends-toi.' },
+  { id: 'g13', t: 'give', x: '{A}, offre {s} à la personne qui a le verre le plus plein.' },
+  { id: 'g14', t: 'give', x: '{A}, offre {s} à chaque personne qui porte des lunettes. Personne ? Alors bois-les.' },
 
   /* ─── Mini-jeux ─── */
   { id: 'm01', t: 'game', x: 'Thème : les marques de céréales. {A} commence, puis on tourne vers la gauche. Le premier qui sèche ou répète boit {s}.' },
@@ -175,6 +210,11 @@ export const CARDS = [
   { id: 'm13', t: 'game', x: 'Ni oui ni non : {A} pose des questions à {B} pendant 30 secondes. Si {B} dit « oui » ou « non », il ou elle boit {s}. Sinon, {A} boit {s}.' },
   { id: 'm14', t: 'game', x: 'Thème : les choses qu’on trouve dans une cuisine. {A} commence. Le premier qui sèche boit {s}.' },
   { id: 'm15', t: 'game', x: 'Le chef d’orchestre : {A} fait un geste, {B} le répète et en ajoute un, et ainsi de suite. Le premier qui se trompe boit {s}.' },
+  { id: 'm16', t: 'game', x: 'Thème : les marques de bière. {A} commence, on tourne à gauche. Le premier qui sèche ou répète boit {s}.' },
+  { id: 'm17', t: 'game', x: '{A} a 20 secondes pour faire rire quelqu’un, sans le toucher. Chaque personne qui rit boit {s}. Si personne ne rit, {A} boit {S}.' },
+  { id: 'm18', t: 'game', x: 'Téléphone sans fil : {A} chuchote une phrase à son voisin de gauche, et elle fait le tour de la table. Si elle arrive déformée, tout le monde boit {s}.' },
+  { id: 'm19', t: 'game', x: 'Thème : les mots anglais qu’on utilise en français. {A} commence. Le premier qui sèche boit {s}.' },
+  { id: 'm20', t: 'game', x: 'Thème : les pays qui ont gagné la Coupe du monde de football. {A} commence. Le premier qui sèche ou se trompe boit {s}.' },
 
   /* ─── Tu préfères ─── */
   { id: 'p01', t: 'prefer', x: 'Tu préfères ne plus jamais manger de fromage, ou ne plus jamais manger de chocolat ? Tout le monde répond en même temps : la minorité boit {s}.' },
@@ -209,5 +249,11 @@ export const CARDS = [
   { id: 'r14', t: 'virus', x: '{A} doit se lever à chaque fois que {B} parle. Chaque oubli coûte {s}.', end: '{A} peut rester assis quand {B} parle.' },
   { id: 'r15', t: 'virus', x: 'Nouvelle règle : interdit de toucher son téléphone, sauf pour lire la carte. Chaque infraction coûte {S}.', end: 'Fin de la règle : vous pouvez récupérer vos téléphones.' },
   { id: 'r16', t: 'virus', x: '{A} a un tic : il ou elle doit claquer des doigts avant chaque phrase. Chaque oubli coûte {s}.', end: '{A} n’a plus de tic.' },
-  { id: 'r17', t: 'virus', x: 'Nouvelle règle : quand quelqu’un rit, son voisin de droite boit {s}.', end: 'Fin de la règle : on peut rire sans risque.' }
+  { id: 'r17', t: 'virus', x: 'Nouvelle règle : quand quelqu’un rit, son voisin de droite boit {s}.', end: 'Fin de la règle : on peut rire sans risque.' },
+  { id: 'r18', t: 'virus', x: 'Nouvelle règle : interdit de dire « je ». Chaque oubli coûte {s}.', end: 'Fin de la règle : vous pouvez de nouveau parler de vous.' },
+  { id: 'r19', t: 'virus', x: '{A} garde les toilettes : pour y aller, il faut sa permission. Sinon, {s}.', end: '{A} rend les clés des toilettes.' },
+  { id: 'r20', t: 'virus', x: 'Nouvelle règle : on boit le petit doigt levé. Chaque oubli coûte {s}.', end: 'Fin de la règle : le petit doigt peut redescendre.' }
 ];
+
+/** Toutes les cartes : « Soirée » (sans champ p) puis les autres catégories. */
+export const CARDS = [...SOIREE, ...MORE];
