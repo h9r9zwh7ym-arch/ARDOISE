@@ -1,5 +1,7 @@
 /* Tournée — logique pure (testée) : ordre des cartes, tirage équitable des joueurs,
-   gorgées selon l'intensité, règles (virus) qui s'arrêtent d'elles-mêmes. */
+   gorgées selon l'intensité, règles (virus) qui s'arrêtent d'elles-mêmes.
+   Jetons : {A} {B} {C} = joueurs tirés au sort, {P} = le ou la partenaire de {A} (jeux Couple, à deux),
+   {s} = gorgées, {S} = le double, {W} = les mots secrets de « L'intrus » (un bouton par joueur). */
 import { esc, icon } from '../../core/ui.js';
 
 /** Gorgées par carte selon l'intensité choisie : [min, max]. */
@@ -18,17 +20,47 @@ export const RULE = {
   filtre: 'Réponds franchement, ou bois {S}.',
   dix: 'À trois, chacun montre sa note avec ses doigts. La plus basse et la plus haute s’expliquent : la moins convaincante boit {s}.',
   para: 'Réponds à voix haute par le prénom de quelqu’un ici. Il ou elle peut boire {s} pour connaître la question.',
-  chrono: 'Pas trois réponses avant la fin du chrono : {s}.'
+  chrono: 'Pas trois réponses avant la fin du chrono : {s}.',
+  ouinon: 'Sans te justifier. Qui veut l’histoire boit {s}, et tu dois alors tout raconter.',
+  flag: 'À trois, pouce en bas (red flag) ou en haut (ça passe). La minorité boit {s} et se défend.',
+  podium: 'Trois prénoms, sans te justifier. La première place boit {S}, les deux autres {s}. Pas de podium : tu bois {S}.',
+  balance: '{B} peut boire {S} pour te faire taire. Rien à balancer : tu bois {s}.',
+  intrus: 'Maintiens ton prénom pour lire ton mot. Puis chacun le décrit en un seul mot, en commençant par {A}, et on vote : l’intrus démasqué boit {S} ; sinon, tous les autres boivent {s}.',
+  couple: 'Puis {P} répond à la même question. Celui ou celle qui esquive boit {S}.',
+  deux: 'À trois, pointez chacun l’un de vous deux. Même réponse : la personne désignée boit {s}. Pas d’accord : vous buvez {s} tous les deux, et chacun plaide sa cause.'
 };
 /** Chrono intégré à la carte (secondes), par type. */
 export const TIMER = { debat: 30, chrono: 7 };
-/** Joueurs nécessaires, par type (Paranoïa : répondre par un prénom n'a de sens qu'à trois ou plus). */
-export const MIN_PLAYERS = { para: 3 };
+/**
+ * Nombre de joueurs possible, par jeu : [min, max]. Paranoïa et L'intrus dès 3 (répondre par un prénom,
+ * démasquer un intrus), Podium dès 4 (trois autres joueurs à classer), les jeux Couple à deux seulement.
+ */
+export const PLAYERS = { para: [3], intrus: [3], podium: [4], nous: [2, 2], deux: [2, 2], couette: [2, 2] };
+export const fits = (pack, n) => { const [a = 0, b = Infinity] = PLAYERS[pack] || []; return n >= a && n <= b; };
+// « Commencer » : null si au moins un des jeux choisis se joue à n joueurs, sinon ce qu'il faut changer
+// (mêmes mots que l'app pour le nombre de joueurs : « 2 joueurs au maximum » pour les jeux Couple seuls).
+export function startBlock(packs, n) {
+  if (packs.some(id => fits(id, n))) return null;
+  const r = packs.map(id => PLAYERS[id] || []);
+  const lo = Math.min(...r.map(([a = 0]) => a)), hi = Math.max(...r.map(([, b = Infinity]) => b));
+  return n > hi ? `${hi} joueurs au maximum` : n < lo ? `Ajoutez au moins ${lo} joueurs` : `Aucun jeu pour ${n} joueurs`;
+}
 
 const timer = s => `<button type="button" class="tc-timer" data-act="to.timer" data-s="${s}">`
   + `<span class="tc-tl" aria-live="polite">Lancer le chrono</span><span class="tc-tn">${s} s</span><i class="tc-tb" aria-hidden="true"></i></button>`;
 const secret = x => `<button type="button" class="tc-sec" data-act="to.peek" data-hold>`
   + `<span class="tc-sec-h">${icon('eye', 22)}Maintenir pour lire</span><span class="tc-sec-q">${x}</span></button>`;
+/**
+ * L'intrus : un bouton par joueur (son prénom ; son mot tant que le doigt appuie). Tout le monde a le même
+ * mot, sauf un joueur tiré au hasard, qui a le mot voisin… sans le savoir. Le mot commun est tiré lui aussi.
+ */
+export function words(card, names, rnd = Math.random) {
+  const [major, minor] = rnd() < 0.5 ? [card.a, card.b] : [card.b, card.a];
+  const k = Math.floor(rnd() * names.length);
+  const cols = names.length === 4 ? 2 : Math.min(3, names.length);
+  return `<span class="tc-mots" style="--cols:${cols}">${names.map((nm, i) => `<button type="button" class="tc-sec tc-mot" data-act="to.peek" data-hold>`
+    + `<span class="tc-sec-h">${esc(nm)}</span><span class="tc-sec-q">${esc(i === k ? minor : major)}</span></button>`).join('')}</span>`;
+}
 
 /** Texte complet d'une carte, avant de remplacer les jetons ({A}, {s}…). */
 export function templ(card) {
@@ -44,6 +76,13 @@ export function templ(card) {
     case 'dix': return `<span class="tc-q">C’est un 10, mais…</span>${card.x}${rule(RULE.dix)}`;
     case 'para': return `<span class="tc-q">{A}, prends le téléphone et lis la question en secret.</span>${secret(card.x)}${rule(RULE.para)}`;
     case 'chrono': return `${card.x}${rule(RULE.chrono)}${timer(TIMER.chrono)}`;
+    case 'ouinon': return `<span class="tc-q">{A}, oui ou non ?</span>${card.x}${rule(RULE.ouinon)}`;
+    case 'flag': return `<span class="tc-q">Red flag ou pas ?</span>${card.x}${rule(RULE.flag)}`;
+    case 'podium': return `<span class="tc-q">{A}, ton podium :</span>${card.x}${rule(RULE.podium)}`;
+    case 'balance': return `<span class="tc-q">{A}, balance sur {B} :</span>${card.x}${rule(RULE.balance)}`;
+    case 'intrus': return `<span class="tc-q">Un seul joueur a un mot différent… sans le savoir.</span>{W}${rule(RULE.intrus)}`;
+    case 'couple': case 'couette': return `${card.x}${rule(RULE.couple)}`;
+    case 'deux': return `Qui de nous deux ${card.x} ?${rule(RULE.deux)}`;
     case 'never': return /\{[sS]\}/.test(card.x) ? card.x : `${card.x}${rule(RULE.never)}`;
     default: return card.x;
   }
@@ -109,10 +148,15 @@ export function pickPlayers(k, named, rnd = Math.random) {
 }
 
 const plural = n => `${n}\u00a0gorgée${n > 1 ? 's' : ''}`;   // insécable : « 1 gorgée » jamais coupé
-/** Texte final : prénoms en gras, gorgées tirées selon l'intensité ({S} = le double). */
+/**
+ * Texte final : prénoms en gras, gorgées tirées selon l'intensité ({S} = le double).
+ * {P} : l'autre joueur quand on joue à deux (le ou la partenaire de {A}), sinon « ta moitié ».
+ */
 export function resolve(text, names, picks, sips) {
+  const other = names.length === 2 ? names.findIndex((_, i) => !picks.includes(i)) : -1;
   return text
     .replace(/\{([ABC])\}/g, (_, k) => `<b>${esc(names[picks[SLOTS.indexOf(k)]] ?? '?')}</b>`)
+    .replace(/\{P\}/g, other >= 0 ? `<b>${esc(names[other])}</b>` : 'ta moitié')
     .replace(/\{s\}/g, plural(sips)).replace(/\{S\}/g, plural(2 * sips))
     // typographie française : espace fine insécable avant « ? ! : ; » et dans les guillemets (pas de « ? » seul en début de ligne)
     .replace(/ ([?!:;»])/g, '\u202f$1').replace(/« /g, '«\u202f');
@@ -147,12 +191,14 @@ export function next(st, { byId, names, level = 'normal', allow = () => true, rn
   for (let guard = 0; guard < 2 * (st.order.length + 1); guard++) {
     if (st.pos >= st.order.length) { if (!refill) return null; st.order = refill(); st.pos = 0; }
     const card = byId(st.order[st.pos++]);
-    if (!card || slotsOf(card) > n || (MIN_PLAYERS[card.t] || 0) > n || !allow(card)) continue;
+    if (!card || slotsOf(card) > n || !fits(card.p || 'soiree', n) || !allow(card)) continue;
     if (card.t === 'virus' && st.active.length >= MAX_ACTIVE) continue;
     const picks = pickPlayers(slotsOf(card), st.named, rnd);
     picks.forEach(i => { st.named[i]++; });
     const sips = rollSips(level, rnd);
-    const shown = { id: card.id, t: card.t, p: card.p || 'soiree', html: resolve(templ(card), names, picks, sips) };
+    let html = resolve(templ(card), names, picks, sips);
+    if (card.t === 'intrus') html = html.replace('{W}', words(card, names, rnd));
+    const shown = { id: card.id, t: card.t, p: card.p || 'soiree', html };
     if (card.t === 'virus') {
       const len = VIRUS_MIN + Math.floor(rnd() * (VIRUS_MAX - VIRUS_MIN + 1));
       st.active.push({ id: card.id, until: st.shown.length + 1 + len, html: shown.html, end: resolve(card.end, names, picks, sips) });

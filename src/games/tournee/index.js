@@ -1,19 +1,24 @@
-/* Module « Tournée » (jeu à boire, façon Picolo) pour Ardoise.
+/* Module « Tournée » (jeu à boire, façon Picolo / TOZ) pour Ardoise.
    Des cartes qui citent les joueurs, réparties en jeux à mélanger : les classiques (Soirée,
-   Je n'ai jamais, Qui de nous ?, Action ou vérité, 7 secondes), ceux qui font débattre (Débat,
-   Sans filtre, Tu préfères, C'est un 10, Paranoïa) et Coquin (18+). Pas de score : on joue,
-   l'app se charge de tirer les joueurs équitablement, de ne pas répéter les cartes d'une soirée
-   à l'autre, d'annoncer la fin des règles en cours, et fournit chrono et question secrète. */
+   Je n'ai jamais, Qui pourrait…, Action ou vérité, 7 secondes, L'intrus), ceux qui font débattre
+   (Débat, Tu préfères, Red flag, C'est un 10), le drama (Sans filtre, Oui ou non, Paranoïa, Balance,
+   Podium), Coquin, et les jeux Couple, à deux (Nous deux, Qui de nous deux ?, Sous la couette).
+   Pas de score : on joue, l'app se charge de tirer les joueurs équitablement, de ne pas répéter les
+   cartes d'une soirée à l'autre, d'annoncer la fin des règles en cours, et fournit chrono, question
+   secrète et mots secrets. */
 import * as T from './logic.js';
 import { CARDS, TYPES, PACKS } from './cards.js';
 import { RULES_HTML } from './rules-fr.js';
 import { icon, plural, buzz } from '../../core/ui.js';
 
+/** Aide sous la liste des jeux : signale ceux qui ne se jouent pas au nombre de joueurs actuel. */
+function packsHint(o, n) {
+  const off = n >= 2 ? packsOf(o).filter(id => !T.fits(id, n)).map(id => PACKS.find(p => p.id === id).name) : [];
+  return off.length ? `${off.join(', ')} : pas à ${n} joueurs, ${off.length > 1 ? 'leurs cartes sont mises' : 'ses cartes sont mises'} de côté.`
+    : 'Choisissez un ou plusieurs jeux : leurs cartes se mélangent à parts égales.';
+}
 const OPTIONS = [
-  { key: 'packs', label: 'Jeux', type: 'multi', prominent: true, def: ['soiree', 'debat'], choices: PACKS,
-    desc: o => (packsOf(o).includes('hot')
-      ? 'Coquin : personne n’est obligé de répondre ou d’agir, on peut toujours boire à la place. Un défi à deux demande l’accord des deux.'
-      : 'Choisissez un ou plusieurs jeux : leurs cartes se mélangent à parts égales.') },
+  { key: 'packs', label: 'Jeux', type: 'multi', prominent: true, def: ['soiree', 'debat'], choices: PACKS, desc: o => packsHint(o, 0) },
   { key: 'level', label: 'Gorgées', type: 'choice', prominent: true, def: 'normal',
     choices: [['soft', 'Légères'], ['normal', 'Normales'], ['strong', 'Corsées']],
     desc: o => ({ soft: '1 ou 2 gorgées par carte.', normal: '1 à 3 gorgées par carte.', strong: '2 à 4 gorgées par carte (le double pour les gages).' })[o.level] },
@@ -25,7 +30,10 @@ const OPTIONS = [
 ];
 const BLOCKED = { dares: ['dare', 'duel'], virus: ['virus'] };
 const ICON = { all: 'players', never: 'glass', vote: 'players', most: 'players', duel: 'star', dare: 'star', tod: 'star', give: 'glass', game: 'cards',
-  prefer: 'split', virus: 'alert', end: 'check', debat: 'scale', filtre: 'chat', dix: 'heart', para: 'eye', chrono: 'timer' };
+  prefer: 'split', virus: 'alert', end: 'check', debat: 'scale', filtre: 'chat', dix: 'heart', para: 'eye', chrono: 'timer',
+  ouinon: 'yesno', flag: 'flag', podium: 'podium', balance: 'megaphone', intrus: 'mask', couple: 'rings', deux: 'duo', couette: 'moon' };
+/** Jeux coquins : la carte porte le nom du jeu en plus de son type (« Coquin · Vote »). */
+const BADGE = { hot: 'Coquin', couette: 'Sous la couette' };
 
 const BY_ID = new Map(CARDS.map(c => [c.id, c]));
 const byId = id => BY_ID.get(id);
@@ -52,7 +60,10 @@ const COUNTED = {
   duel: ['duel', 'duels'], dare: ['défi', 'défis'], give: ['cadeau', 'cadeaux'], game: ['mini-jeu', 'mini-jeux'],
   prefer: ['dilemme', 'dilemmes'], virus: ['règle lancée', 'règles lancées'], tod: ['action ou vérité', 'actions ou vérités'],
   debat: ['débat', 'débats'], filtre: ['question sans filtre', 'questions sans filtre'], dix: ['« C’est un 10 »', '« C’est un 10 »'],
-  para: ['question secrète', 'questions secrètes'], chrono: ['chrono', 'chronos']
+  para: ['question secrète', 'questions secrètes'], chrono: ['chrono', 'chronos'],
+  ouinon: ['oui ou non', 'oui ou non'], flag: ['red flag', 'red flags'], podium: ['podium', 'podiums'], balance: ['dossier balancé', 'dossiers balancés'],
+  intrus: ['intrus', 'intrus'], couple: ['question à deux', 'questions à deux'], deux: ['« Qui de nous deux »', '« Qui de nous deux »'],
+  couette: ['question coquine', 'questions coquines']
 };
 
 let anim = '';   // 'in' (carte suivante) ou 'back' (précédente)
@@ -100,8 +111,8 @@ function roundScreen(api, game) {
   const k = st.shown.slice(0, st.cur + 1).filter(x => x.t !== 'end').length;
   const rules = st.active.length;
   const html = c ? `
-    <div class="tc tc-${c.t} ${c.p === 'hot' ? 'tc-hot' : ''} ${anim}" data-act="to.next">
-      <span class="tc-k">${c.p === 'hot' ? `${icon('flame', 18)}Coquin · ` : icon(ICON[c.t] || 'cards', 18)}${TYPES[c.t]}</span>
+    <div class="tc tc-${c.t} ${BADGE[c.p] ? 'tc-hot' : ''} ${anim}" data-act="to.next">
+      <span class="tc-k">${BADGE[c.p] ? `${icon('flame', 18)}${BADGE[c.p]}${c.t === c.p ? '' : ` · ${TYPES[c.t]}`}` : `${icon(ICON[c.t] || 'cards', 18)}${TYPES[c.t]}`}</span>
       <span class="tc-x">${c.html}</span>
       <span class="tc-h" aria-hidden="true">Touchez la carte pour continuer</span>
     </div>
@@ -123,8 +134,10 @@ export default {
   kind: 'drink',
   free: true,            // pas de score : l'écran de jeu est le paquet de cartes
   name: 'Tournée',
-  tagline: 'Défis, débats, questions sans filtre…',
+  tagline: 'Débats, drama, défis, couple…',
   players: { min: 2, max: 16 },
+  // on peut toujours ajouter des joueurs ; c'est « Commencer » qui attend un jeu qui leur convienne
+  startBlock: (o, n) => T.startBlock(packsOf(o), n),
   winner: 'highest',
   formats: [],
   options: OPTIONS,
@@ -132,7 +145,7 @@ export default {
   rulesHtml: RULES_HTML,
 
   defaultOptions() { return Object.fromEntries(OPTIONS.map(d => [d.key, d.def])); },
-  visibleOptions() { return OPTIONS; },
+  visibleOptions(o, n) { return OPTIONS.map(d => (d.key === 'packs' ? { ...d, desc: x => packsHint(x, n) } : d)); },
   optionsSummary(o) {
     const off = OPTIONS.filter(d => d.type === 'toggle' && o[d.key] === false).map(d => d.label.toLowerCase());
     const names = packsOf(o).map(id => PACKS.find(p => p.id === id).name);

@@ -8,17 +8,27 @@ export const RULES_HTML = `
 <div class="rule-p"><b>Classiques</b><br>
 <b>Soirée</b> : défis, votes, duels, mini-jeux et règles qui durent quelques cartes.<br>
 <b>Je n'ai jamais</b> : ceux qui l'ont déjà fait boivent… et racontent.<br>
-<b>Qui de nous ?</b> : à trois, chacun pointe quelqu'un ; les plus désignés boivent.<br>
+<b>Qui pourrait…</b> : « Qui de nous… ? » À trois, chacun pointe quelqu'un ; les plus désignés boivent.<br>
 <b>Action ou vérité</b> : le joueur cité choisit ; s'il refuse les deux, il boit double.<br>
-<b>7 secondes</b> : trois réponses avant la fin du chrono, sinon on boit.</div>
+<b>7 secondes</b> : trois réponses avant la fin du chrono, sinon on boit.<br>
+<b>L'intrus</b> (dès 3 joueurs) : chacun maintient le doigt sur son prénom pour lire son mot en secret. Tout le monde a le même mot, sauf un joueur, qui a un mot voisin… sans le savoir. Chacun décrit son mot en un seul mot, puis on vote. L'intrus démasqué boit double ; s'il s'en sort, tous les autres boivent.</div>
 <div class="rule-p"><b>Pour débattre</b><br>
 <b>Débat</b> : pour ou contre ? À trois, pouce en haut ou en bas. Le camp le moins nombreux a 30 secondes (chrono sur la carte) pour faire changer d'avis quelqu'un d'en face ; sinon il boit. À égalité, personne ne boit.<br>
-<b>Sans filtre</b> : une question directe au joueur cité, sur lui ou sur la table. Il répond franchement, ou boit double.<br>
 <b>Tu préfères</b> : un dilemme, deux options. À trois, chacun montre 1 ou 2 doigts ; la minorité boit et se justifie.<br>
-<b>C'est un 10, mais…</b> : la personne parfaite, à un détail près. Chacun la note avec ses doigts ; la note la plus basse et la plus haute s'expliquent, la moins convaincante boit.<br>
-<b>Paranoïa</b> (dès 3 joueurs) : le joueur cité prend le téléphone et maintient le doigt sur la carte pour lire la question en secret. Il répond à voix haute par un prénom. La personne désignée peut boire pour connaître la question.</div>
-<div class="rule-p"><b>18+</b><br>
-<b>Coquin</b> : séduction, sexe et confidences, sans rien d'explicite.</div>
+<b>Red flag</b> : un comportement en couple ou en amitié. Rédhibitoire (pouce en bas) ou ça passe (pouce en haut) ? La minorité boit et se défend.<br>
+<b>C'est un 10, mais…</b> : la personne parfaite, à un détail près. Chacun la note avec ses doigts ; la note la plus basse et la plus haute s'expliquent, la moins convaincante boit.</div>
+<div class="rule-p"><b>Drama</b><br>
+<b>Sans filtre</b> : une question directe au joueur cité, sur lui ou sur la table. Il répond franchement, ou boit double.<br>
+<b>Oui ou non</b> : le joueur cité répond par oui ou par non, sans se justifier. Quelqu'un veut l'histoire ? Il boit, et le joueur doit tout raconter.<br>
+<b>Paranoïa</b> (dès 3 joueurs) : le joueur cité prend le téléphone et maintient le doigt sur la carte pour lire la question en secret. Il répond à voix haute par un prénom. La personne désignée peut boire pour connaître la question.<br>
+<b>Balance</b> : un joueur doit révéler quelque chose sur un autre. La cible peut boire double pour le faire taire ; s'il n'a rien à balancer, c'est lui qui boit.<br>
+<b>Podium</b> (dès 4 joueurs) : le joueur cité classe trois amis sur un critère, sans se justifier. La première place boit double, les deux autres boivent. Sur les podiums flatteurs, ils distribuent.</div>
+<div class="rule-p"><b>Hot</b><br>
+<b>Coquin</b> : séduction, sexe et confidences.</div>
+<div class="rule-p"><b>Couple</b> (à deux)<br>
+<b>Nous deux</b> : une question intime au joueur cité, puis son ou sa partenaire répond à la même. Celui ou celle qui esquive boit double.<br>
+<b>Qui de nous deux ?</b> : à trois, chacun pointe l'un des deux. Même réponse : la personne désignée boit. Pas d'accord : vous buvez tous les deux, et chacun plaide sa cause.<br>
+<b>Sous la couette</b> : envies, fantasmes, défis et dilemmes coquins, à deux.</div>
 
 <div class="rule-h">Les cartes de Soirée</div>
 <div class="rule-p"><b>Tout le monde</b> : ceux qui sont concernés boivent.<br>
@@ -30,12 +40,8 @@ export const RULES_HTML = `
 <b>Règle</b> : elle reste active quelques cartes ; l'app annonce sa fin. Le lien « règles en cours » les rappelle.</div>
 
 <div class="rule-h">Ce que l'app fait pour vous</div>
-<div class="rule-p">Elle cite chaque joueur à tour de rôle, sans favori. Elle évite de remontrer les cartes déjà vues lors des dernières soirées. Elle chronomètre quand il le faut. Et on peut revenir sur la carte précédente si quelqu'un n'a pas suivi.</div>
+<div class="rule-p">Elle cite chaque joueur à tour de rôle, sans favori. Elle évite de remontrer les cartes déjà vues lors des dernières soirées. Elle chronomètre quand il le faut, cache les questions et les mots secrets. Et on peut revenir sur la carte précédente si quelqu'un n'a pas suivi.</div>
 
 <div class="rule-h">Réglages</div>
 <div class="rule-p">Gorgées légères, normales ou corsées ; 40 cartes, 80 cartes ou sans fin ; et on peut retirer les défis et duels, ou les règles.</div>
-
-<div class="note">Les questions des jeux « Pour débattre » sont franches, parfois gênantes : c'est voulu, c'est là que naissent les meilleures discussions. Mais personne n'est obligé de répondre : on peut toujours boire à la place, sans se justifier.</div>
-<div class="note"><b>Coquin</b> : on joue entre adultes qui sont d'accord. Personne n'est obligé de répondre ou d'agir : on peut toujours boire à la place, sans se justifier. Une action à deux ne se fait qu'avec l'accord des deux.</div>
-<div class="note">Personne n'est obligé de boire de l'alcool, ni de relever un défi qui le met mal à l'aise : de l'eau ou un soft comptent aussi.</div>
 `;

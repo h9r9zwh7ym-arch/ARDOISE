@@ -50,7 +50,8 @@ par exemple avec les équipes pour le Jass ou une fin de partie à score cible p
 ```js
 export default {
   id, name, tagline,
-  players: { min, max },
+  players: { min, max } | (opts) => ({ min, max }),
+  startBlock?(opts, n),                    // raison de bloquer « Commencer », ou null (Tournée : aucun jeu pour n joueurs)
   winner: 'highest' | 'lowest',
   formats, defaultFormat,                  // ex. Classique, Éclair…
   options,                                 // variantes : { key, label, type, def, when?, desc, prominent? }
@@ -70,7 +71,7 @@ export default {
   actions(api),                            // gestionnaires des boutons du module
   rulesHtml,
   // jeux à boire
-  kind?: 'drink',                          // section « Jeux à boire · 18+ », scores en gorgées, pas de victoire
+  kind?: 'drink',                          // section « Jeux à boire », scores en gorgées, pas de victoire
   free?: true,                             // pas de score : l'écran de jeu est tout le jeu (Tournée)
   summary?(game, names),                   // écran de fin d'un jeu « free »
   manualEnd?, roundChart?: false, optionsSub?, roundsLabel?(n, game), unit?(v),
@@ -142,6 +143,7 @@ est conservée intacte, par sécurité.
 | 8 | Thème sombre noir ; section « Jeux à boire » : Purple, Pyramide, Tournée (façon Picolo, 184 cartes originales) | ✅ fait (à valider) |
 | 9 | « Autre jeu » : compteur pour tous les autres jeux (pavé calculateur, score cible ou manches, somme nulle, jeux enregistrés) ; Tournée en 5 catégories dont Coquin (538 cartes) ; historique filtrable par jeu et par joueur, avec statistiques | ✅ fait (à valider) |
 | 10 | Tournée : plus de cartes « bateau » ; 11 jeux en 3 groupes (Classiques, Pour débattre, 18+) dont Débat, Sans filtre, Tu préfères, C'est un 10, Paranoïa (question secrète à maintenir appuyé) et 7 secondes (chrono sur la carte) ; 740 cartes | ✅ fait (à valider) |
+| 11 | Président : une seule carte échangée à 2 et 3 joueurs ; plus aucun avertissement (alcool, 18+) ; Tournée : 19 jeux en 5 groupes (Classiques, Pour débattre, Drama, Hot, Couple), dont L'intrus (mots secrets), Red flag, Oui ou non, Balance et Podium, et une section Couple (Nous deux, Qui de nous deux ?, Sous la couette) ; environ 230 cartes trop sages remplacées, Coquin plus osé ; 1177 cartes | ✅ fait (à valider) |
 
 Pour chaque jeu, on suit les mêmes étapes :
 
@@ -243,6 +245,9 @@ classement, saisie d'une manche, fin de partie, joueurs).
 - La Tigresse jouée comme Pirate puis capturée par le Skull King vaut +30.
 - Boulet de canon : la règle de l'app d'origine est confirmée par les règles officielles
   (voir `RULES.md`).
+- Président : à 2 et 3 joueurs, on n'échange qu'une carte ; dès 4 joueurs, 2 cartes entre Président
+  et Trou du cul, 1 entre Vice-président et Vice-trou du cul.
+- Usage personnel : les jeux à boire n'affichent aucun avertissement (alcool, 18+).
 - Hébergement : GitHub Pages (<https://h9r9zwh7ym-arch.github.io/ARDOISE/>), servi depuis
   `main`. Les parties enregistrées sur le téléphone (`skullking.v3`) sont reprises
   automatiquement.

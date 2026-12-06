@@ -20,5 +20,5 @@ export const RULES_HTML = `
 <div class="rule-h">Variante : étages à boire</div>
 <div class="rule-p">Un étage sur deux, en commençant par la base, on ne donne pas : chacun boit les gorgées de l'étage pour chaque carte de même valeur qu'il a en main. L'app le calcule toute seule.</div>
 
-<div class="note">Jeu traditionnel, sans règle officielle. Personne n'est obligé de boire de l'alcool : de l'eau ou un soft comptent aussi.</div>
+<div class="note">Jeu traditionnel, sans règle officielle.</div>
 `;
