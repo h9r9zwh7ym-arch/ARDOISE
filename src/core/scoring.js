@@ -57,13 +57,15 @@ export function playerStats(db, getMod, playerId) {
     if (i < 0 || g.status !== 'done' || !mod) continue;
     // jeux à boire et cartes défis : ni victoire ni défaite, on compte seulement les gorgées
     if (mod.free) continue;
-    if (mod.kind === 'drink') { s.drinkGames++; s.sips += totals(mod, g)[i] || 0; continue; }
+    let t, w;
+    try { t = totals(mod, g); w = winners(mod, g); } catch (e) { continue; }   // partie abîmée : ignorée
+    if (mod.kind === 'drink') { s.drinkGames++; s.sips += t[i] || 0; continue; }
     // un jeu libre compte sous son nom (« Tarot », « Belote »…)
     const key = mod.statKey ? mod.statKey(g) : g.gameId;
     const bg = s.byGame[key] || (s.byGame[key] = { played: 0, wins: 0, label: mod.title ? mod.title(g) : mod.name });
     s.played++; bg.played++;
     const side = mod.sideOf ? mod.sideOf(g, i) : i;   // équipe du joueur (Jass)
-    if (winners(mod, g).includes(side)) { s.wins++; bg.wins++; }
+    if (w.includes(side)) { s.wins++; bg.wins++; }
     s.lastPlayed = Math.max(s.lastPlayed || 0, g.endedAt || g.startedAt || 0);
   }
   s.winRate = s.played ? Math.round(s.wins / s.played * 100) : 0;

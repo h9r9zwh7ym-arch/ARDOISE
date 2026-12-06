@@ -1,15 +1,18 @@
 /* Ardoise — coquille de l'application : navigation, écrans communs, modification des manches.
    Chaque jeu (src/games/<jeu>/) fournit sa logique de points et son écran de saisie. */
-import { createStore, playerByName, normName, uid } from './core/store.js';
+import { createStore, playerByName, normName, uid, emptyDb, parseBackup } from './core/store.js';
 import { played, totals, ranking, winners, playerStats, recentPlayers, winnerMode } from './core/scoring.js';
 import { GAMES, getGame } from './games/registry.js';
 import { lineChart, barChart, placeChart, installChartTips } from './core/charts.js';
 import {
   on, installDispatcher, esc, sign, num, plural, icon, LOGO, avatar, toggle, segmented,
-  toast, openSheet, closeSheet, shake, buzz, shortDate
+  toast, openSheet, closeSheet, shake, buzz, shortDate, warmDates, ask, run, setErrorHandler, reducedMotion
 } from './core/ui.js';
 
-const VERSION = '1.10';
+const VERSION = '2.0';
+// Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
+window.ardoiseReady = true;
+try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
 const store = createStore(localStorage);
 let db = store.load();
 let route = { name: 'home', params: {} };
@@ -17,7 +20,9 @@ let setup = null;      // brouillon de nouvelle partie
 let draft = null;      // brouillon de modification de manche
 const lastOrder = {};  // ordre du classement affiché, pour animer les changements de place
 
-const save = () => { if (!store.save(db)) toast('Enregistrement impossible : stockage plein ?'); };
+// Verdict « partie lisible » gardé par partie entre deux enregistrements : naviguer ne recalcule pas tout l'historique.
+let okSeen = new WeakMap();
+const save = () => { okSeen = new WeakMap(); if (!store.save(db)) toast('Enregistrement impossible : stockage plein ?'); };
 const gameById = id => db.games.find(g => g.id === id);
 const playerById = id => db.players.find(p => p.id === id);
 const nameOf = id => (playerById(id) || { name: '?' }).name;
@@ -39,6 +44,16 @@ const isDrink = mod => !!mod && mod.kind === 'drink';
 // Jeux sans score (cartes défis) : pas de classement, l'écran de jeu est le paquet de cartes
 const isFree = mod => !!mod && !!mod.free;
 const gameTotals = (game, upto) => totals(modOf(game), game, upto);
+/* Partie lisible : son jeu existe et ses manches se calculent. Une partie abîmée (données modifiées à la main,
+   jeu retiré de l'app…) est écartée des listes au lieu de tout faire planter ; les Réglages proposent de l'effacer. */
+const okGame = g => {
+  if (okSeen.has(g)) return okSeen.get(g);
+  const m = modOf(g); let ok = false;
+  if (m) try { if (!isFree(m)) totals(m, g); progressOf(g); ok = true; } catch (e) { ok = false; }
+  okSeen.set(g, ok);
+  return ok;
+};
+const liveGames = () => db.games.filter(okGame);
 function progressOf(game) {
   const p = modOf(game).progress(game, gameTotals(game));
   return { ...p, ratio: 'ratio' in p ? p.ratio : played(game) / p.total };
@@ -46,15 +61,23 @@ function progressOf(game) {
 
 /* ═══════════════ Navigation et rendu ═══════════════ */
 // Profondeur de navigation : on glisse vers la gauche en avançant, vers la droite en revenant
-const DEPTH = { home: 0, players: 0, history: 1, newgame: 1, newgamePick: 1, game: 1, end: 1, round: 2 };
+const DEPTH = { home: 0, players: 0, history: 1, newgame: 1, newgamePick: 1, game: 2, end: 2, round: 3 };
+// En revenant sur une liste (accueil, historique, joueurs), on retrouve l'endroit où l'on était
+const scrollMem = {};
+let histFilters = {};   // filtres de l'historique, retrouvés en revenant d'une partie ouverte depuis lui
 function go(name, params = {}) {
   closeSheet(true);
+  scrollMem[route.name] = window.scrollY;
+  if (route.name === 'history') histFilters = { game: route.params.game || null, player: route.params.player || null };
   const from = DEPTH[route.name] ?? 0, to = DEPTH[name] ?? 0;
+  const dir = to > from ? 'fwd' : to < from ? 'back' : 'fade';
   route = { name, params };
-  render({ enter: to > from ? 'fwd' : to < from ? 'back' : 'fade' });
-  window.scrollTo(0, 0);
+  render({ enter: dir });
+  const keep = dir === 'back' && ['home', 'history', 'players'].includes(name);
+  window.scrollTo(0, keep ? scrollMem[name] || 0 : 0);
 }
-const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Retour depuis une partie : vers l'historique si on l'a ouverte de là, sinon vers l'accueil. */
+const backFrom = p => (p.from === 'history' ? { to: 'history', keep: 1, label: 'Historique' } : { to: 'home', label: 'Accueil' });
 /** Compteur animé (totaux du classement) : de from à to, en ralentissant à l'arrivée. */
 function countUp(el, from, to, ms = 700) {
   if (reducedMotion() || from === to) { el.textContent = num(to); return; }
@@ -86,28 +109,85 @@ function applyTick() {
   pendingTick = null;
 }
 
-function render(opts = {}) {
+function paint(opts = {}) {
   const screen = SCREENS[route.name] || SCREENS.home;
   const s = screen(route.params, opts);
   if (!s) return;
+  const enter = opts.enter === true ? 'fade' : opts.enter || '';
   const tb = document.getElementById('topbar');
   tb.classList.toggle('large', !!s.large);
+  tb.classList.remove('fwd', 'back', 'fade');
+  if (enter) tb.classList.add(enter);
   tb.innerHTML = s.large
     ? `${LOGO}<div class="tb-txt"><h1 class="tb-title">${s.title}</h1></div>${s.right || ''}`
-    : `${s.back ? `<button class="icon-btn" data-act="go" data-to="${s.back.to}" ${s.back.id ? `data-id="${s.back.id}"` : ''} aria-label="${s.back.label || 'Retour'}">${icon('back')}</button>` : ''}
+    : `${s.back ? `<button class="icon-btn" data-act="go" data-to="${s.back.to}" ${s.back.id ? `data-id="${s.back.id}"` : ''} ${s.back.keep ? 'data-keep="1"' : ''} aria-label="${s.back.label || 'Retour'}">${icon('back')}</button>` : ''}
        <div class="tb-txt">${s.sub ? `<span class="tb-sub">${s.sub}</span>` : ''}<h1 class="tb-title">${s.title}</h1></div>${s.right || ''}`;
   const view = document.getElementById('view');
   view.innerHTML = s.body;
   view.classList.remove('enter', 'fwd', 'back', 'fade');
-  if (opts.enter) { void view.offsetWidth; view.classList.add('enter', opts.enter === true ? 'fade' : opts.enter); }
+  if (enter) { void view.offsetWidth; view.classList.add('enter', enter); }
   document.getElementById('bar').innerHTML = s.bar || '';
   const tabs = document.getElementById('tabs');
   tabs.hidden = !s.tab;
-  if (s.tab) ['home', 'players'].forEach(t => document.getElementById('tab-' + t).classList.toggle('on', t === s.tab));
+  if (s.tab) {
+    ['home', 'players'].forEach(t => document.getElementById('tab-' + t).classList.toggle('on', t === s.tab));
+    tabs.style.setProperty('--tab', s.tab === 'players' ? 1 : 0);
+  }
   document.title = s.large ? 'Ardoise' : `${s.title.replace(/<[^>]+>/g, '')} · Ardoise`;
   applyTick();
-  if (s.after) requestAnimationFrame(s.after);
+  keepAwake(['game', 'round'].includes(route.name));
+  // les animations d'après affichage sont un plus : une erreur dedans ne casse pas l'écran
+  if (s.after) requestAnimationFrame(() => { try { s.after(); } catch (e) { console.error(e); } });
 }
+
+/* ═══════════════ Filets de sécurité ═══════════════
+   Un écran qui ne s'affiche pas renvoie à l'accueil ; si l'accueil non plus, un écran de secours
+   permet de recharger ou d'exporter les données. Une action qui échoue est signalée, l'écran redessiné. */
+let lastRenderFail = 0, lastActionFail = 0;
+function render(opts = {}) {
+  try { paint(opts); } catch (e) {
+    console.error(e);
+    const loop = Date.now() - lastRenderFail < 2000; lastRenderFail = Date.now();
+    try { closeSheet(true); } catch (x) { /* rien */ }
+    if (!loop && route.name !== 'home') {
+      try { route = { name: 'home', params: {} }; paint({ enter: 'fade' }); toast('Cet écran n’a pas pu s’afficher', 3600); return; } catch (x) { console.error(x); }
+    }
+    crashScreen();
+  }
+}
+function crashScreen() {
+  const tb = document.getElementById('topbar');
+  tb.className = 'topbar large';
+  tb.innerHTML = `${LOGO}<div class="tb-txt"><h1 class="tb-title">Ardoise</h1></div>`;
+  document.getElementById('view').innerHTML = `<div class="empty"><p><b>Un problème empêche l’affichage.</b><br>Vos parties restent enregistrées sur cet appareil.</p></div>
+    <button class="btn btn-primary" data-act="reload">Recharger l’app</button>
+    <button class="btn btn-secondary" data-act="export">Exporter une sauvegarde</button>`;
+  document.getElementById('bar').innerHTML = '';
+  document.getElementById('tabs').hidden = true;
+}
+setErrorHandler(e => {
+  console.error(e);
+  if (Date.now() - lastActionFail < 1500) return;
+  lastActionFail = Date.now();
+  toast('Cette action n’a pas abouti', 3000);
+  render();   // l'écran reflète de nouveau l'état réel des données
+});
+
+/* L'écran reste allumé pendant une partie (si le téléphone le permet). */
+let wake = null, wakeWanted = false, wakeBusy = false, wakeFails = 0;
+async function keepAwake(on) {
+  wakeWanted = on;
+  if (wakeBusy || wakeFails > 2 || !('wakeLock' in navigator)) return;
+  wakeBusy = true;
+  try {
+    if (on && !wake && document.visibilityState === 'visible') {
+      wake = await navigator.wakeLock.request('screen');
+      wake.addEventListener('release', () => { wake = null; });
+    } else if (!on && wake) { const w = wake; wake = null; await w.release(); }
+  } catch (e) { wake = null; wakeFails++; } finally { wakeBusy = false; }
+  if (wakeWanted !== on) keepAwake(wakeWanted);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && wakeWanted) keepAwake(true); });
 
 window.addEventListener('scroll', () => {
   document.getElementById('topbar').classList.toggle('scrolled', window.scrollY > 4);
@@ -121,8 +201,10 @@ const tone = (mod, game, v) => (plainScore(mod, game) ? '' : v > 0 ? 'pos' : v <
 const roundsLabel = (mod, n, g) => (mod.roundsLabel ? mod.roundsLabel(n, g) : plural(n, 'manche', 'manches'));
 function rankCard(game, animate) {
   const mod = modOf(game), names = namesOf(game), rows = ranking(mod, game), n = played(game);
+  // colonne Total à la largeur du plus long total affiché (décompte animé compris) : la place libérée revient aux prénoms
+  const tw = Math.max(2, ...rows.map(r => Math.max(num(r.total).length, animate ? num(r.total - r.delta).length : 0)));
   const html = `<section class="section"><div class="section-h"><h2 class="label">${isDrink(mod) ? 'Gorgées' : 'Classement'}</h2><span class="label">Total</span></div>
-    <div class="card rank">${rows.map((r, k) => `
+    <div class="card rank" style="--tw:${tw}">${rows.map((r, k) => `
     <div class="rank-row ${r.rank === 1 ? 'first' : ''}" data-pi="${r.i}">
       <span class="rank-pos">${r.rank === 1 && n && !isDrink(mod) ? icon('crown', 20, 'role="img" aria-label="En tête"') : r.rank}</span>
       ${avatar(names[r.i], r.rank === 1 && n ? 'lead' : '')}
@@ -202,22 +284,23 @@ const SCREENS = {
   home() {
     // Partie à reprendre : la dernière ouverte, sinon la plus récente encore en cours
     const cur = db.current && gameById(db.current);
-    const playing = cur && cur.status === 'playing' ? cur
-      : db.games.filter(g => g.status === 'playing').sort((a, b) => b.startedAt - a.startedAt)[0] || null;
+    const playing = cur && cur.status === 'playing' && okGame(cur) ? cur
+      : liveGames().filter(g => g.status === 'playing').sort((a, b) => b.startedAt - a.startedAt)[0] || null;
     let body = '';
     if (playing) {
       const mod = modOf(playing), rows = ranking(mod, playing), names = namesOf(playing), p = progressOf(playing);
-      const lead = isFree(mod) ? '' : !played(playing) ? 'Aucune manche jouée' : isDrink(mod) ? `${esc(names[rows[0].i])} a le plus bu` : `${esc(names[rows[0].i])} mène`;
+      const lead = isFree(mod) ? '' : !played(playing) ? '' : isDrink(mod) ? `${esc(names[rows[0].i])} a le plus bu` : `${esc(names[rows[0].i])} mène`;
       body += `<button class="resume" data-act="go" data-to="game" data-id="${playing.id}">
         <span class="resume-k">Partie en cours</span>
-        <span class="resume-main"><span><span class="resume-t">${esc(titleOf(playing))}</span><br><span class="resume-s">${p.label} · ${esc(playerNamesOf(playing).join(', '))}</span></span>
-          <span><span class="resume-s">${lead}</span><br><span class="resume-v">${played(playing) && !isFree(mod) ? num(rows[0].total) : ''}</span></span></span>
+        <span class="resume-main"><span class="resume-l"><span class="resume-t">${esc(titleOf(playing))}</span><span class="resume-s">${p.label}</span>
+            <span class="resume-s resume-who">${esc(playerNamesOf(playing).join(', '))}</span></span>
+          ${lead ? `<span class="resume-r"><span class="resume-v">${num(rows[0].total)}</span><span class="resume-s">${lead}</span></span>` : ''}</span>
         ${p.ratio === null ? '' : `<span class="track"><i style="width:${p.ratio * 100}%"></i></span>`}
         <span class="resume-go">Reprendre ${icon('next', 20)}</span>
       </button>`;
     }
     body += `<button class="btn ${playing ? 'btn-secondary' : 'btn-primary'}" data-act="newGame">${icon('plus', 22)} Nouvelle partie</button>`;
-    const others = db.games.filter(g => g !== playing).sort((a, b) => b.startedAt - a.startedAt);
+    const others = liveGames().filter(g => g !== playing).sort((a, b) => b.startedAt - a.startedAt);
     if (others.length) {
       body += `<section class="section"><div class="section-h"><h2 class="label">Dernières parties</h2>
         ${others.length > 3 ? '<button class="link" data-act="go" data-to="history">Tout voir</button>' : ''}</div>
@@ -273,15 +356,15 @@ const SCREENS = {
 
   game(p, opts) {
     const g = gameById(p.id);
-    if (!g) return SCREENS.home();
-    if (g.status === 'done') { route = { name: 'end', params: { id: g.id } }; return SCREENS.end(route.params, opts); }
-    if (isFree(modOf(g))) { route = { name: 'round', params: { id: g.id } }; return SCREENS.round(route.params, opts); }
+    if (!g || !modOf(g)) return SCREENS.home();
+    if (g.status === 'done') { route = { name: 'end', params: { id: g.id, from: p.from } }; return SCREENS.end(route.params, opts); }
+    if (isFree(modOf(g))) { route = { name: 'round', params: { id: g.id, from: p.from } }; return SCREENS.round(route.params, opts); }
     const mod = modOf(g), pr = progressOf(g);
     const prevRatio = p.animate && played(g) > 0 ? progressOf({ ...g, cur: played(g) - 1 }).ratio : pr.ratio;
     const rk = rankCard(g, p.animate);
     p.animate = false;
     return {
-      title: esc(titleOf(g)), sub: pr.label, back: { to: 'home', label: 'Accueil' },
+      title: esc(titleOf(g)), sub: pr.label, back: backFrom(p),
       right: `<button class="icon-btn" data-act="menu" aria-label="Options de la partie">${icon('more')}</button>`,
       body: `${pr.ratio === null ? '' : `<div class="track" role="progressbar" aria-label="Progression de la partie" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pr.ratio * 100)}"><i id="prog" style="width:${(prevRatio ?? pr.ratio) * 100}%"></i></div>`}
         ${rk.html}${scoreSheet(g)}
@@ -293,56 +376,43 @@ const SCREENS = {
 
   round(p) {
     const g = gameById(p.id);
-    if (!g || g.status === 'done') return SCREENS.home();
+    if (!g || g.status === 'done' || !modOf(g)) return SCREENS.home();
     const s = modOf(g).roundScreen(api, g);
-    s.back = isFree(modOf(g)) ? { to: 'home', label: 'Accueil' } : { to: 'game', id: g.id, label: isDrink(modOf(g)) ? 'Gorgées' : 'Classement' };
+    s.back = isFree(modOf(g)) ? backFrom(p) : { to: 'game', id: g.id, label: isDrink(modOf(g)) ? 'Gorgées' : 'Classement' };
     return s;
   },
 
   end(p) {
     const g = gameById(p.id);
-    if (!g) return SCREENS.home();
+    if (!g || !modOf(g)) return SCREENS.home();
     const mod = modOf(g), names = namesOf(g), t = gameTotals(g), w = winners(mod, g);
     const tie = w.length > 1;
     const celebrate = p.celebrate; p.celebrate = false;
-    const head = { title: 'Fin de partie', sub: `${esc(titleOf(g))} · ${shortDate(g.endedAt || g.startedAt)}`, back: { to: 'home', label: 'Accueil' },
+    const head = { title: 'Fin de partie', sub: `${esc(titleOf(g))} · ${shortDate(g.endedAt || g.startedAt)}`, back: backFrom(p),
       right: `<button class="icon-btn" data-act="menu" aria-label="Options de la partie">${icon('more')}</button>` };
+    const win = (ic, k, n, sub) => `<section class="win ${celebrate ? 'celebrate' : ''}">${chalkIcon(ic)}
+        <span class="win-k">${k}</span><h2 class="win-n">${n}</h2><span class="win-p">${sub}</span></section>`;
+    const who = w.map(i => underline(names[i])).join(' et ');
     if (isFree(mod)) {
       const s = mod.summary(g, names);
       return { ...head,
-        body: `<section class="win">${icon('glass', 40)}<span class="win-k">${esc(titleOf(g))}</span>
-            <h2 class="win-n">${s.title}</h2><span class="win-p">${s.sub}</span></section>
+        body: `${win('glass', esc(titleOf(g)), s.title, s.sub)}
           <div class="tiles">${s.tiles.map(x => `<div class="tile"><b>${x.v}</b><span>${x.l}</span></div>`).join('')}</div>${s.body || ''}`,
         bar: `<button class="btn btn-primary" data-act="rematch">Rejouer</button>` };
     }
+    const tiles = `<div class="tiles">${mod.endStats(g, names).map(s => `<div class="tile"><b>${s.v}</b><span>${s.l}</span></div>`).join('')}</div>`;
     if (isDrink(mod)) {
       return { ...head,
-        body: `<section class="win">${celebrate ? '<div class="conf" id="conf"></div>' : ''}${icon('glass', 40)}
-            <span class="win-k">${esc(titleOf(g))} · ${roundsLabel(mod, g.rounds.length, g)}</span>
-            <h2 class="win-n">${w.map(i => esc(names[i])).join(' et ')}</h2>
-            <span class="win-p">${tie ? 'ont' : 'a'} le plus bu · ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}</span></section>
-          ${rankCard(g, false).html}
-          <div class="tiles">${mod.endStats(g, names).map(s => `<div class="tile"><b>${s.v}</b><span>${s.l}</span></div>`).join('')}</div>
-          ${endCharts(g, p)}${scoreSheet(g)}`,
-        bar: `<button class="btn btn-primary" data-act="rematch">Rejouer</button>`,
-        after: celebrate ? confetti : null };
+        body: `${win('glass', `${esc(titleOf(g))} · ${roundsLabel(mod, g.rounds.length, g)}`, who,
+            `${tie ? 'ont' : 'a'} le plus bu · ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}`)}
+          ${rankCard(g, false).html}${tiles}${endCharts(g, p)}${scoreSheet(g)}`,
+        bar: `<button class="btn btn-primary" data-act="rematch">Rejouer</button>` };
     }
-    const body = `
-      <section class="win">${celebrate ? '<div class="conf" id="conf"></div>' : ''}
-        ${icon('crown', 40)}
-        <span class="win-k">${esc(titleOf(g))} · ${roundsLabel(mod, g.rounds.length, g)}</span>
-        <h2 class="win-n">${tie ? `${w.map(i => esc(names[i])).join(' et ')}` : `${esc(names[w[0]])} ${teamGame(g) ? 'gagnent' : 'gagne'}`}</h2>
-        <span class="win-p">${tie ? `Égalité à ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}${mod.tieHint ? ` — ${mod.tieHint}` : ''}` : `${num(t[w[0]])} ${unitOf(mod, t[w[0]])}`}</span>
-      </section>
-      ${rankCard(g, false).html}
-      <div class="tiles">${mod.endStats(g, names).map(s => `<div class="tile"><b>${s.v}</b><span>${s.l}</span></div>`).join('')}</div>
-      ${endCharts(g, p)}
-      ${scoreSheet(g)}`;
-    return { ...head,
-      body,
-      bar: `<button class="btn btn-primary" data-act="rematch">Revanche</button>`,
-      after: celebrate ? confetti : null
-    };
+    const body = `${win('crown', `${esc(titleOf(g))} · ${roundsLabel(mod, g.rounds.length, g)}`,
+        tie ? who : `${who} ${teamGame(g) ? 'gagnent' : 'gagne'}`,
+        tie ? `Égalité à ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}${mod.tieHint ? ` — ${mod.tieHint}` : ''}` : `${num(t[w[0]])} ${unitOf(mod, t[w[0]])}`)}
+      ${rankCard(g, false).html}${tiles}${endCharts(g, p)}${scoreSheet(g)}`;
+    return { ...head, body, bar: `<button class="btn btn-primary" data-act="rematch">Revanche</button>` };
   },
 
   players() {
@@ -360,7 +430,7 @@ const SCREENS = {
   },
 
   history(p) {
-    const all = db.games.filter(g => modOf(g)).sort((a, b) => b.startedAt - a.startedAt);
+    const all = liveGames().sort((a, b) => b.startedAt - a.startedAt);
     const f = { game: p.game || null, player: p.player && playerById(p.player) ? p.player : null };
     const list = all.filter(g => (!f.game || gameKey(g) === f.game) && (!f.player || g.playerIds.includes(f.player)));
     const pill = (act, label, on) => `<button class="pill ${on ? 'on' : ''}" data-act="${act}" aria-haspopup="dialog">${esc(label)}${icon('caret', 16)}</button>`;
@@ -375,11 +445,11 @@ const SCREENS = {
 SCREENS.newgamePick = () => { if (setup) setup.gameId = null; route = { name: 'newgame', params: {} }; return SCREENS.newgame(); };
 
 /* ═══════════════ Historique : filtres et statistiques ═══════════════ */
-const keyLabel = k => { const g = db.games.find(x => modOf(x) && gameKey(x) === k); return g ? titleOf(g) : '?'; };
+const keyLabel = k => { const g = liveGames().find(x => gameKey(x) === k); return g ? titleOf(g) : '?'; };
 /** Feuille de choix d'un filtre (jeu ou joueur), avec le nombre de parties de chaque choix. */
 function filterSheet(kind) {
   const f = route.params, isGame = kind === 'game';
-  const base = db.games.filter(g => modOf(g) && (isGame ? (!f.player || g.playerIds.includes(f.player)) : (!f.game || gameKey(g) === f.game)));
+  const base = liveGames().filter(g => (isGame ? (!f.player || g.playerIds.includes(f.player)) : (!f.game || gameKey(g) === f.game)));
   const m = new Map();
   base.forEach(g => (isGame ? [gameKey(g)] : g.playerIds).forEach(v => {
     const e = m.get(v) || { v, label: isGame ? titleOf(g) : nameOf(v), n: 0, at: 0 };
@@ -451,18 +521,10 @@ function histStats(list, f) {
   return `<section class="section"><h2 class="label">Statistiques</h2><div class="tiles">${tiles.join('')}</div></section>${extra}`;
 }
 
-function confetti() {
-  const box = document.getElementById('conf'); if (!box) return;
-  const cols = ['#E3B04B', '#F3EFE6', '#C9D1D8'];
-  for (let k = 0; k < 28; k++) {
-    const c = document.createElement('i');
-    c.style.left = Math.random() * 100 + '%';
-    c.style.background = cols[k % cols.length];
-    c.style.animationDelay = (Math.random() * .6) + 's';
-    c.style.animationDuration = (1.2 + Math.random() * .8) + 's';
-    box.appendChild(c);
-  }
-}
+/* Fin de partie : l'icône se trace comme un trait de craie (pathLength normalise la longueur des traits),
+   le nom du gagnant reçoit le trait ocre du logo. */
+const chalkIcon = name => icon(name, 40).replace(/<(path|circle) /g, '<$1 pathLength="1" ');
+const underline = name => `<span class="win-nm">${esc(name)}<svg class="win-ul" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M1.5 6.6C24 4.4 58 3.5 98.5 5.2"/></svg></span>`;
 
 /* ═══════════════ Graphiques ═══════════════ */
 const roundWord = mod => { const w = roundsLabel(mod, 1).replace(/^1 /, ''); return w[0].toUpperCase() + w.slice(1); };
@@ -481,7 +543,7 @@ function endCharts(g, p) {
       <div class="card pad">${barChart({ id: 'ch-rounds', values: per, polarity: !plainScore(mod, g), animate, roundLabel: rl })}</div></section>` : ''}`;
 }
 function playerPlaces(id) {
-  return db.games.filter(g => g.status === 'done' && g.playerIds.includes(id) && modOf(g) && !isDrink(modOf(g)) && !isFree(modOf(g)))
+  return liveGames().filter(g => g.status === 'done' && g.playerIds.includes(id) && !isDrink(modOf(g)) && !isFree(modOf(g)))
     .sort((a, b) => (a.endedAt || a.startedAt) - (b.endedAt || b.startedAt)).slice(-10)
     .map(g => {
       const mod = modOf(g), i = g.playerIds.indexOf(id), side = mod.sideOf ? mod.sideOf(g, i) : i;
@@ -526,6 +588,7 @@ function applyTheme() {
 
 const ruleRow = m => `<li><button class="row" data-act="rules" data-game="${m.id}"><div class="row-txt"><span class="row-t">${m.name}</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
 function settingsSheet() {
+  const broken = db.games.length - liveGames().length;
   openSheet({
     title: 'Réglages',
     body: `<section class="section"><h3 class="label">Apparence</h3>
@@ -537,8 +600,11 @@ function settingsSheet() {
       <section class="section"><h3 class="label">Données</h3>
         <ul class="card list">
           <li><button class="row" data-act="go" data-to="history"><div class="row-txt"><span class="row-t">Historique des parties</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>
-          <li><button class="row" data-act="export"><div class="row-txt"><span class="row-t">Exporter une sauvegarde</span><span class="row-s">Fichier à conserver en lieu sûr</span></div>${icon('share', 20, 'class="ic chev"')}</button></li>
+          <li><button class="row" data-act="export"><div class="row-txt"><span class="row-t">Exporter une sauvegarde</span><span class="row-s">Un fichier à garder dans Fichiers ou à envoyer</span></div>${icon('share', 20, 'class="ic chev"')}</button></li>
+          <li><button class="row" data-act="importPick"><div class="row-txt"><span class="row-t">Restaurer une sauvegarde</span><span class="row-s">Reprendre les parties d’un fichier exporté</span></div>${icon('down', 20, 'class="ic chev"')}</button></li>
         </ul>
+        ${broken ? `<div class="note">${plural(broken, 'partie illisible est mise', 'parties illisibles sont mises')} de côté (données abîmées ou jeu disparu).
+          <button class="link" data-act="purgeBroken">${broken > 1 ? 'Les effacer' : 'L’effacer'}</button></div>` : ''}
         <button class="btn btn-danger" data-act="wipe">Effacer toutes les données</button></section>
       <p class="hint center">Ardoise ${VERSION} · données enregistrées sur cet appareil uniquement</p>`
   });
@@ -743,8 +809,13 @@ function addSetupPlayer(id) {
 }
 
 on({
-  go: d => go(d.to, d.id ? { id: d.id } : {}),
-  open: d => { const g = gameById(d.id); if (!g) return; if (g.status === 'playing') db.current = g.id, save(); go(g.status === 'done' ? 'end' : 'game', { id: g.id }); },
+  go: d => go(d.to, d.id ? { id: d.id } : d.to === 'history' && d.keep ? { ...histFilters } : {}),
+  reload: () => location.reload(),
+  open: d => {
+    const g = gameById(d.id); if (!g || !okGame(g)) return;
+    if (g.status === 'playing') { db.current = g.id; save(); }
+    go(g.status === 'done' ? 'end' : 'game', { id: g.id, from: route.name === 'history' ? 'history' : undefined });
+  },
   newGame: () => { startSetup(); go('newgame'); },
   pickGame: d => {
     setup.template = null;
@@ -792,9 +863,12 @@ on({
     save(); toast(`« ${name} » retiré de vos jeux`);
     setup.gameId = null; setup.template = null; render({ enter: 'back' });
   },
-  endGame: () => {
+  endGame: async () => {
     const g = gameById(route.params.id);
-    if (!g || !confirm(isFree(modOf(g)) ? 'Terminer la partie maintenant ?' : 'Terminer la partie maintenant ? Le classement actuel devient le résultat final.')) return;
+    if (!g) return;
+    const ok = await ask({ title: 'Terminer la partie ?', text: isFree(modOf(g)) ? 'La tournée s’arrête sur cette carte.' : 'Le classement actuel devient le résultat final.',
+      ok: 'Terminer', cancel: 'Continuer' });
+    if (!ok || gameById(g.id) !== g || g.status !== 'playing') return;
     closeSheet(true);
     if (!isFree(modOf(g))) { g.rounds.length = Math.min(g.cur, g.rounds.length); g.cur = g.rounds.length; }
     g.status = 'done'; g.endedAt = Date.now();
@@ -872,29 +946,52 @@ on({
     if (navigator.share) navigator.share({ title: 'Ardoise', text: txt }).catch(() => {});
     else if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => toast('Scores copiés')).catch(() => toast('Copie impossible'));
   },
+  // pas de confirmation : la suppression s'annule depuis le message qui suit
   deleteGame: () => {
-    const g = gameById(route.params.id);
-    if (!confirm(g.status === 'done' ? 'Supprimer cette partie de l’historique ?' : 'Abandonner la partie en cours ? Les scores seront perdus.')) return;
-    db.games = db.games.filter(x => x !== g);
-    if (db.current === g.id) db.current = null;
-    save(); toast(g.status === 'done' ? 'Partie supprimée' : 'Partie abandonnée');
-    go('home');
+    const g = gameById(route.params.id); if (!g) return;
+    const k = db.games.indexOf(g), wasCurrent = db.current === g.id, done = g.status === 'done';
+    db.games.splice(k, 1);
+    if (wasCurrent) db.current = null;
+    save();
+    go(route.params.from === 'history' ? 'history' : 'home', route.params.from === 'history' ? { ...histFilters } : {});
+    toast(done ? 'Partie supprimée' : 'Partie abandonnée', { ms: 6000, action: { label: 'Annuler', fn: () => run(() => {
+      if (gameById(g.id)) return;
+      db.games.splice(Math.min(k, db.games.length), 0, g);
+      if (wasCurrent && !db.current) db.current = g.id;
+      save(); render(); toast(done ? 'Partie restaurée' : 'Partie reprise');
+    }) } });
   },
   settings: settingsSheet,
   theme: d => { db.prefs.theme = d.v; save(); applyTheme(); settingsSheet(); },
-  export: () => {
-    const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `ardoise-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  export: exportData,
+  purgeBroken: async () => {
+    const bad = db.games.filter(g => !okGame(g));
+    if (!bad.length) return;
+    const ok = await ask({ title: bad.length > 1 ? `Effacer ${bad.length} parties illisibles ?` : 'Effacer la partie illisible ?',
+      text: 'Elles ne peuvent plus être affichées. Pensez à exporter une sauvegarde d’abord si vous voulez les garder.', ok: 'Effacer', danger: true });
+    if (!ok) return;
+    db.games = db.games.filter(g => !bad.includes(g));
+    if (db.current && !gameById(db.current)) db.current = null;
+    save(); toast(bad.length > 1 ? 'Parties illisibles effacées' : 'Partie illisible effacée'); render();
   },
-  wipe: () => {
-    if (!confirm('Effacer toutes les parties et tous les joueurs ? Cette action est définitive.')) return;
-    const theme = db.prefs.theme;
-    db = { schema: 1, players: [], games: [], current: null, prefs: { theme }, legacyImported: true };
-    save(); toast('Données effacées'); go('home');
+  importPick: () => {
+    // un champ fichier caché, réutilisé ; la restauration demande confirmation
+    let inp = document.getElementById('imp-file');
+    if (!inp) {
+      inp = Object.assign(document.createElement('input'), { type: 'file', id: 'imp-file', accept: '.json,application/json', hidden: true });
+      inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; inp.value = ''; if (f) run(importFile, f); });
+      document.body.appendChild(inp);
+    }
+    inp.click();
+  },
+  wipe: async () => {
+    const ok = await ask({ title: 'Tout effacer ?', text: `${plural(db.games.length, 'partie', 'parties')} et ${plural(db.players.length, 'joueur', 'joueurs')} seront supprimés de cet appareil.`,
+      ok: 'Tout effacer', danger: true });
+    if (!ok) return;
+    const old = db;
+    db = { ...emptyDb(), prefs: { theme: old.prefs.theme }, legacyImported: true };
+    save(); go('home');
+    toast('Données effacées', { ms: 7000, action: { label: 'Annuler', fn: () => run(() => { db = old; save(); applyTheme(); render(); toast('Données rétablies'); }) } });
   },
   player: d => playerSheet(d.id),
   playerNew: () => openSheet({
@@ -916,17 +1013,59 @@ on({
     playerById(id).name = name; save(); closeSheet(true); toast('Nom enregistré'); render();
   },
   playerDelete: d => {
-    db.players = db.players.filter(p => p.id !== d.id);
+    const p = playerById(d.id); if (!p) return;
+    const k = db.players.indexOf(p);
+    db.players.splice(k, 1);
     save(); closeSheet(true); render();
+    toast(`${p.name} retiré des joueurs`, { ms: 5000, action: { label: 'Annuler', fn: () => run(() => {
+      if (playerById(p.id)) return;
+      db.players.splice(Math.min(k, db.players.length), 0, p); save(); render();
+    }) } });
   }
 });
+
+/* ═══════════════ Sauvegarde : export (feuille de partage d'iOS) et restauration ═══════════════ */
+function exportData() {
+  const name = `ardoise-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`, text = JSON.stringify(db, null, 2);
+  // iPhone : la feuille de partage propose « Enregistrer dans Fichiers », AirDrop, Messages…
+  try {
+    const file = new File([text], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      return navigator.share({ files: [file], title: 'Sauvegarde Ardoise' }).catch(e => { if (!e || e.name !== 'AbortError') download(text, name); });
+    }
+  } catch (e) { /* pas de partage de fichiers : téléchargement classique */ }
+  download(text, name);
+}
+function download(text, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('Sauvegarde téléchargée');
+}
+async function importFile(f) {
+  if (f.size > 20e6) { toast('Ce fichier est bien trop gros pour une sauvegarde'); return; }
+  let next;
+  try { next = parseBackup(await f.text()); } catch (e) { toast(e.message || 'Fichier illisible', 3600); return; }
+  const ok = await ask({ title: 'Restaurer la sauvegarde ?',
+    text: `Elle contient ${plural(next.games.length, 'partie', 'parties')} et ${plural(next.players.length, 'joueur', 'joueurs')}. Elle remplace les données actuelles de cet appareil.`,
+    ok: 'Restaurer', danger: true });
+  if (!ok) return;
+  const old = db;
+  db = next;
+  save(); applyTheme(); go('home');
+  toast('Sauvegarde restaurée', { ms: 7000, action: { label: 'Annuler', fn: () => run(() => { db = old; save(); applyTheme(); render(); toast('Données d’avant rétablies'); }) } });
+}
 
 /* ═══════════════ Démarrage ═══════════════ */
 installDispatcher();
 installChartTips();
 applyTheme();
-if (db.current && gameById(db.current)?.status === 'playing') route = { name: 'home', params: {} };
 render();
+if (store.recovered) setTimeout(() => toast('Données illisibles mises de côté : Ardoise repart d’une page blanche', 6000), 900);
+// formats de date prêts avant le premier passage à l'historique
+(window.requestIdleCallback || (f => setTimeout(f, 1200)))(() => { try { warmDates(); } catch (e) { /* un plus */ } });
 const splash = document.getElementById('splash');
 const justUpdated = (() => { try { const v = sessionStorage.getItem('ardoise.updated'); sessionStorage.removeItem('ardoise.updated'); return !!v; } catch (e) { return false; } })();
 if (justUpdated) { splash.remove(); setTimeout(() => toast('Ardoise est à jour'), 300); }

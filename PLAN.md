@@ -144,6 +144,7 @@ est conservée intacte, par sécurité.
 | 9 | « Autre jeu » : compteur pour tous les autres jeux (pavé calculateur, score cible ou manches, somme nulle, jeux enregistrés) ; Tournée en 5 catégories dont Coquin (538 cartes) ; historique filtrable par jeu et par joueur, avec statistiques | ✅ fait (à valider) |
 | 10 | Tournée : plus de cartes « bateau » ; 11 jeux en 3 groupes (Classiques, Pour débattre, 18+) dont Débat, Sans filtre, Tu préfères, C'est un 10, Paranoïa (question secrète à maintenir appuyé) et 7 secondes (chrono sur la carte) ; 740 cartes | ✅ fait (à valider) |
 | 11 | Président : une seule carte échangée à 2 et 3 joueurs ; plus aucun avertissement (alcool, 18+) ; Tournée : 19 jeux en 5 groupes (Classiques, Pour débattre, Drama, Hot, Couple), dont L'intrus (mots secrets), Red flag, Oui ou non, Balance et Podium, et une section Couple (Nous deux, Qui de nous deux ?, Sous la couette) ; environ 230 cartes trop sages remplacées, Coquin plus osé ; 1177 cartes | ✅ fait (à valider) |
+| 12 | Version 2.0 « Ultime » : sauvegarde et restauration des données (fichier), parties abîmées mises de côté au lieu de bloquer l'app, « Annuler » après chaque suppression, filet de sécurité au démarrage ; gestes (glisser les cartes Tournée, fermer les feuilles vers le bas) ; animations douces (paquet de cartes, titre et onglets qui glissent, écran du vainqueur dessiné à la craie), sans confettis ; historique plus rapide ; Tournée : 1505 cartes | ✅ fait (à valider) |
 
 Pour chaque jeu, on suit les mêmes étapes :
 
@@ -206,6 +207,14 @@ Pour chaque jeu, on suit les mêmes étapes :
   - Chiffres tabulaires, pour que les scores restent alignés.
   - Thème clair, sombre ou automatique.
   - Animations courtes, désactivées si l'iPhone demande de réduire les animations.
+  - Lisible dès 320 px de large : rien ne déborde, les choix passent à la ligne au besoin.
+- **Rien n'est perdu par erreur.** Chaque suppression (partie, joueur, toutes les données)
+  propose « Annuler » pendant quelques secondes ; « Tout effacer » et la restauration d'une
+  sauvegarde demandent en plus une confirmation. Les Réglages permettent de télécharger une
+  sauvegarde et de la restaurer. Une partie abîmée est mise de côté (les Réglages proposent de
+  l'effacer) au lieu de bloquer l'app.
+- **Gestes.** Les feuilles se ferment en les glissant vers le bas ; dans Tournée, on glisse la
+  carte vers la gauche pour la suivante, vers la droite pour revenir en arrière.
 - **Le total n'est affiché qu'à un endroit**, dans le classement. La feuille de score montre les
   points de chaque manche, et toucher une manche permet de la modifier.
 
@@ -222,6 +231,9 @@ Le fonctionnement est le même que dans Zeste et ASCEN :
    s'affiche. Sans rien toucher, la nouvelle version s'applique au lancement suivant.
 5. Quand l'app revient au premier plan, elle revérifie s'il y a une mise à jour, au plus toutes
    les 30 minutes.
+6. Si une mise à jour a été interrompue et que l'app reste bloquée sur l'écran d'ouverture, elle
+   se recharge une fois d'elle-même, puis propose « Réessayer ». Ce bouton ne vide que le cache
+   d'Ardoise (`ardoise-…`), jamais ceux de Zeste ou d'ASCEN.
 
 Il n'y a rien à faire à chaque mise en ligne. Les fichiers modifiés sont détectés par leur
 empreinte (ETag). Le nom du cache dans `sw.js` ne change que si la liste des fichiers change.

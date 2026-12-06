@@ -4,22 +4,41 @@
 const ACTIONS = {};
 export function on(map) { Object.assign(ACTIONS, map); }
 
+/* Une action qui plante ne doit jamais figer l'app : l'erreur part au gestionnaire (app.js),
+   qui prévient et redessine l'écran. */
+let onError = e => console.error(e);
+export function setErrorHandler(fn) { onError = fn; }
+export function run(fn, ...args) {
+  try {
+    const r = fn(...args);
+    if (r && typeof r.then === 'function') r.then(null, onError);
+  } catch (e) { onError(e); }
+}
+export const reducedMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+
+let noClickUntil = 0;   // après un geste (carte balayée, feuille glissée), le « clic » qui suit est ignoré
 export function installDispatcher(root = document) {
+  root.addEventListener('click', e => {
+    if (performance.now() < noClickUntil) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
   root.addEventListener('click', e => {
     const el = e.target.closest('[data-act]');
     if (!el || el.disabled) return;
     const fn = ACTIONS[el.dataset.act];
-    if (fn) { e.preventDefault(); fn(el.dataset, el, e); }
+    if (fn) { e.preventDefault(); run(fn, el.dataset, el, e); }
   });
   root.addEventListener('input', e => {
     const el = e.target.closest('[data-input]');
     const fn = el && ACTIONS[el.dataset.input];
-    if (fn) fn(el.value, el, e);
+    if (fn) run(fn, el.value, el, e);
   });
   root.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && sheetOpen()) { closeSheet(); return; }
     const el = e.target.closest('[data-enter]');
-    if (el && e.key === 'Enter') { const fn = ACTIONS[el.dataset.enter]; if (fn) { e.preventDefault(); fn(el.value, el, e); } }
+    if (el && e.key === 'Enter') { const fn = ACTIONS[el.dataset.enter]; if (fn) { e.preventDefault(); run(fn, el.value, el, e); } }
   });
+  installSheetDrag();
+  installSwipe(root);
   // [data-hold] : la classe « held » reste posée tant que le doigt appuie (contenu secret à lire)
   root.addEventListener('pointerdown', e => {
     const el = e.target.closest('[data-hold]');
@@ -37,6 +56,8 @@ export const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&l
 export const num = v => (Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10).replace('.', ','));
 export const sign = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + num(Math.abs(v));
 export const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+/** Typographie française : l'espace devant ? ! : ; » (et après «) devient insécable, le signe ne passe jamais seul à la ligne. */
+export const fr = s => String(s ?? '').replace(/ ([?!:;»])/g, '\u202f$1').replace(/« /g, '«\u202f');
 export const initial = name => (String(name || '?').trim()[0] || '?').toUpperCase();
 
 export function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms || 8); } catch (e) { /* iOS : pas de vibration */ } }
@@ -122,7 +143,7 @@ export function toggle(on, act, data = {}, label = '') {
 
 export function segmented(items, current, act, label = '', data = {}) {
   const d = dataAttrs(data);
-  return `<div class="seg" role="radiogroup" aria-label="${esc(label)}">${items.map(([v, l]) =>
+  return `<div class="seg ${items.length > 3 ? 'seg-many' : ''}" role="radiogroup" aria-label="${esc(label)}">${items.map(([v, l]) =>
     `<button class="seg-i ${v === current ? 'on' : ''}" role="radio" aria-checked="${v === current}" data-act="${act}" data-v="${esc(v)}" ${d}>${l}</button>`).join('')}</div>`;
 }
 
@@ -150,7 +171,7 @@ export function openSheet({ title, sub = '', body, foot = '', onClose = null }) 
   const wasOpen = sh.classList.contains('on');
   const scroll = wasOpen ? sh.querySelector('.sh-body').scrollTop : 0;
   sh.innerHTML = `<div class="sh-grab" aria-hidden="true"></div>
-    <header class="sh-hd"><div class="sh-tt"><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>
+    <header class="sh-hd"><div class="sh-tt"><h2>${fr(title)}</h2>${sub ? `<p>${sub}</p>` : ''}</div>
     <button class="icon-btn" data-act="sheetClose" aria-label="Fermer">${icon('close')}</button></header>
     <div class="sh-body">${body}</div>${foot ? `<footer class="sh-foot">${foot}</footer>` : ''}`;
   sh.querySelector('.sh-body').scrollTop = scroll;
@@ -174,9 +195,128 @@ export function closeSheet(silent) {
 export const sheetOpen = () => document.getElementById('sheet').classList.contains('on');
 on({ sheetClose: () => closeSheet() });
 
+/** Confirmation dans une feuille (à la place de confirm()) : renvoie une promesse, vraie si l'on confirme. */
+let askDone = null;
+export function ask({ title, text = '', ok = 'Confirmer', cancel = 'Annuler', danger = false }) {
+  return new Promise(resolve => {
+    askDone = resolve;
+    openSheet({
+      title, body: text ? `<p class="ask-t">${text}</p>` : '',
+      foot: `<div class="btn-row"><button class="btn btn-secondary" data-act="askNo">${cancel}</button>
+        <button class="btn btn-primary ${danger ? 'danger' : ''}" data-act="askYes">${ok}</button></div>`,
+      onClose: () => { const r = askDone; askDone = null; if (r) r(false); }
+    });
+  });
+}
+on({
+  askYes: () => { const r = askDone; askDone = null; closeSheet(true); if (r) r(true); },
+  askNo: () => closeSheet()
+});
+
+/* La feuille se referme en la tirant vers le bas par sa poignée ou son en-tête. */
+function installSheetDrag() {
+  const sh = document.getElementById('sheet'), scrim = document.getElementById('scrim');
+  if (!sh) return;
+  let d = null;
+  sh.addEventListener('pointerdown', e => {
+    if (!e.target.closest('.sh-grab, .sh-hd') || e.target.closest('button, input, a') || e.button > 0) return;
+    d = { id: e.pointerId, y0: e.clientY, dy: 0, t0: performance.now(), h: sh.offsetHeight };
+    try { sh.setPointerCapture(e.pointerId); } catch (err) { /* sans capture, le geste reste possible */ }
+  });
+  sh.addEventListener('pointermove', e => {
+    if (!d || e.pointerId !== d.id) return;
+    const dy = e.clientY - d.y0;
+    d.dy = dy > 0 ? dy : dy / 6;   // vers le haut : simple résistance
+    if (Math.abs(d.dy) < 3) return;
+    sh.classList.add('drag');
+    sh.style.transform = `translateY(${d.dy}px)`;
+    scrim.style.opacity = String(Math.max(0, 1 - Math.max(0, d.dy) / d.h));
+  });
+  const end = e => {
+    if (!d || e.pointerId !== d.id) return;
+    const { dy, t0, h } = d; d = null;
+    sh.classList.remove('drag'); sh.style.transform = ''; scrim.style.opacity = '';
+    if (Math.abs(dy) > 3) noClickUntil = performance.now() + 350;
+    const v = dy / Math.max(1, performance.now() - t0);
+    if (dy > Math.min(140, h * .3) || (dy > 24 && v > .55)) closeSheet();
+  };
+  sh.addEventListener('pointerup', end);
+  sh.addEventListener('pointercancel', end);
+}
+
+/* Cartes à balayer (Tournée) : data-swipe-l / data-swipe-r = action lancée en glissant la carte vers la
+   gauche / la droite. La carte suit le doigt, revient en place si le geste est trop court. */
+function installSwipe(root) {
+  let s = null;
+  root.addEventListener('pointerdown', e => {
+    const el = e.target.closest('[data-swipe-l]');
+    if (!el || e.button > 0 || e.target.closest('button, input, a, [data-hold]')) return;
+    s = { el, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, t0: performance.now(), on: false };
+  });
+  root.addEventListener('pointermove', e => {
+    if (!s || e.pointerId !== s.id) return;
+    const dx = e.clientX - s.x0, dy = e.clientY - s.y0;
+    if (!s.on) {
+      if (Math.abs(dx) < 8) return;
+      if (Math.abs(dy) > Math.abs(dx)) { s = null; return; }   // c'est un défilement vertical
+      s.on = true;
+      s.el.classList.remove('in', 'back');                      // l'entrée en cours ne doit pas bloquer la carte
+      s.el.classList.add('drag');
+      try { s.el.setPointerCapture(s.id); } catch (err) { /* rien */ }
+    }
+    const act = dx < 0 ? s.el.dataset.swipeL : s.el.dataset.swipeR;
+    s.dx = act ? dx : dx / 5;                                   // pas d'action de ce côté : la carte résiste
+    s.el.style.transform = `translateX(${s.dx}px) rotate(${s.dx / 28}deg)`;
+  });
+  const end = e => {
+    if (!s || e.pointerId !== s.id) return;
+    const { el, dx, on: moved, t0 } = s; s = null;
+    if (!moved) return;
+    noClickUntil = performance.now() + 350;
+    el.classList.remove('drag');
+    const act = dx < 0 ? el.dataset.swipeL : el.dataset.swipeR;
+    const v = Math.abs(dx) / Math.max(1, performance.now() - t0);
+    if (act && ACTIONS[act] && (Math.abs(dx) > el.offsetWidth * .25 || (Math.abs(dx) > 40 && v > .45))) run(ACTIONS[act], el.dataset, el, e);
+    else el.style.transform = '';
+  };
+  root.addEventListener('pointerup', end);
+  root.addEventListener('pointercancel', end);
+  // un glisser-déposer natif (texte, image) annulerait le geste
+  root.addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('[data-swipe-l]')) e.preventDefault(); });
+}
+
+/** La carte part hors de l'écran (dir = -1 vers la gauche, 1 vers la droite) pendant que la suivante s'affiche :
+    on anime une copie, la vraie carte est remplacée tout de suite. */
+export function flyOut(el, dir) {
+  if (!el || !el.isConnected || reducedMotion() || !el.animate) return;
+  const r = el.getBoundingClientRect();
+  if (!r.width) return;
+  const from = el.style.transform || 'none';
+  const g = el.cloneNode(true);
+  g.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+  ['data-act', 'data-swipe-l', 'data-swipe-r', 'id'].forEach(a => g.removeAttribute(a));
+  g.classList.remove('in', 'back', 'drag');
+  g.classList.add('ghost');
+  g.setAttribute('aria-hidden', 'true');
+  Object.assign(g.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`,
+    margin: '0', zIndex: '20', pointerEvents: 'none', transform: from });
+  document.body.appendChild(g);
+  // la copie reste opaque (elle cache la carte suivante en partant) et ne s'efface qu'une fois presque sortie
+  const to = `translateX(${dir * Math.max(innerWidth, r.width) * 1.05}px) rotate(${dir * 9}deg)`;
+  const a = g.animate([{ transform: from, opacity: 1 }, { opacity: 1, offset: .75 }, { transform: to, opacity: 0 }],
+    { duration: 300, easing: 'cubic-bezier(.4, 0, .7, .6)', fill: 'forwards' });
+  a.onfinish = a.oncancel = () => g.remove();
+  setTimeout(() => g.remove(), 600);   // filet de sécurité
+}
+
 export function shake(el) { if (!el) return; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
 
-/** Date courte en français : « aujourd'hui », « hier », « samedi », « 3 oct. ». */
+/* Formats de date créés une seule fois : en recréer un à chaque ligne coûtait la moitié du rendu de l'historique. */
+const FMT = {}, FMT_OPTS = { w: { weekday: 'long' }, d: { day: 'numeric', month: 'short' }, y: { day: 'numeric', month: 'short', year: 'numeric' } };
+const fmt = k => (FMT[k] ||= new Intl.DateTimeFormat('fr-FR', FMT_OPTS[k]));
+/** Prépare les formats de date dans un moment calme (le premier coûte cher sur téléphone). */
+export const warmDates = () => Object.keys(FMT_OPTS).forEach(fmt);
+/** Date courte en français : « aujourd'hui », « hier », « samedi », « 3 oct. », « 3 oct. 2025 » (autre année). */
 export function shortDate(ts, now = Date.now()) {
   if (!ts) return '';
   const d = new Date(ts), n = new Date(now);
@@ -184,6 +324,6 @@ export function shortDate(ts, now = Date.now()) {
   const diff = Math.round((day(n) - day(d)) / 864e5);
   if (diff === 0) return 'aujourd’hui';
   if (diff === 1) return 'hier';
-  if (diff < 7) return d.toLocaleDateString('fr-FR', { weekday: 'long' });
-  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  if (diff > 1 && diff < 7) return fmt('w').format(d);
+  return fmt(d.getFullYear() !== n.getFullYear() ? 'y' : 'd').format(d);
 }

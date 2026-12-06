@@ -9,7 +9,7 @@
 import * as T from './logic.js';
 import { CARDS, TYPES, PACKS } from './cards.js';
 import { RULES_HTML } from './rules-fr.js';
-import { icon, plural, buzz } from '../../core/ui.js';
+import { icon, plural, buzz, flyOut, fr } from '../../core/ui.js';
 
 /** Aide sous la liste des jeux : signale ceux qui ne se jouent pas au nombre de joueurs actuel. */
 function packsHint(o, n) {
@@ -93,9 +93,11 @@ function startTimer(el, s) {
 function fitCard() {
   const card = document.querySelector('.tc'), x = card && card.querySelector('.tc-x'), bar = document.getElementById('bar');
   if (!x || !bar) return;
-  let top = 0;
-  for (let el = card; el; el = el.offsetParent) top += el.offsetTop;   // position sans l'animation d'entrée
-  const room = innerHeight - bar.offsetHeight - (top - scrollY) - 12;
+  const absTop = el => { let t = 0; for (; el; el = el.offsetParent) t += el.offsetTop; return t; };   // sans l'animation d'entrée
+  const top = absTop(card), link = document.querySelector('#view > [data-act="to.rules"]');
+  // sous la carte : le paquet (18 px), ou le rappel « règles en cours », qui doit rester visible au-dessus de la barre
+  const below = link ? absTop(link) + link.offsetHeight - (top + card.offsetHeight) + 8 : 18;
+  const room = innerHeight - bar.offsetHeight - (top - scrollY) - below;
   if (card.offsetHeight > room) card.classList.add('tc-tight');
   for (let size = 26; card.offsetHeight > room && size >= 18; size--) x.style.fontSize = `${size}px`;
 }
@@ -110,12 +112,14 @@ function roundScreen(api, game) {
   const st = game.st, c = st.shown[st.cur], lim = limitOf(game);
   const k = st.shown.slice(0, st.cur + 1).filter(x => x.t !== 'end').length;
   const rules = st.active.length;
+  // le paquet s'amincit : plus de carte dessous à la dernière carte de la partie
+  const last = c && (c.t === 'end' || (lim && k >= lim && st.cur === st.shown.length - 1));
   const html = c ? `
-    <div class="tc tc-${c.t} ${BADGE[c.p] ? 'tc-hot' : ''} ${anim}" data-act="to.next">
+    <div class="deck ${last ? 'last' : ''}"><div class="tc tc-${c.t} ${BADGE[c.p] ? 'tc-hot' : ''} ${anim}" data-act="to.next" data-swipe-l="to.next" ${st.cur > 0 ? 'data-swipe-r="to.back"' : ''}>
       <span class="tc-k">${BADGE[c.p] ? `${icon('flame', 18)}${BADGE[c.p]}${c.t === c.p ? '' : ` · ${TYPES[c.t]}`}` : `${icon(ICON[c.t] || 'cards', 18)}${TYPES[c.t]}`}</span>
-      <span class="tc-x">${c.html}</span>
-      <span class="tc-h" aria-hidden="true">Touchez la carte pour continuer</span>
-    </div>
+      <span class="tc-x">${fr(c.html)}</span>
+      <span class="tc-h" aria-hidden="true">Touchez ou glissez pour continuer</span>
+    </div></div>
     ${rules ? `<button class="link center" data-act="to.rules">${icon('alert', 16, 'style="display:inline;vertical-align:-3px"')} ${plural(rules, 'règle en cours', 'règles en cours')}</button>` : ''}`
     : '<div class="empty"><p>Plus de cartes disponibles avec ces réglages.</p></div>';
   anim = '';
@@ -193,16 +197,23 @@ export default {
   actions(api) {
     const g = () => api.game();
     return {
+      // la carte jouée part vers la gauche (copie animée) pendant que la suivante remonte du paquet
       'to.next': () => {
         stopTimer();
-        const game = g(), st = game.st, lim = limitOf(game);
-        if (lim && T.playedCount(st) >= lim && st.cur === st.shown.length - 1) { api.endGame(game); return; }
+        const game = g(), st = game.st, lim = limitOf(game), card = document.querySelector('.tc');
+        if (lim && T.playedCount(st) >= lim && st.cur === st.shown.length - 1) { flyOut(card, -1); api.endGame(game); return; }
         const c = draw(api, game);
-        if (!c) { api.toast('Plus de cartes avec ces réglages'); return; }
+        if (!c) { if (card) card.style.transform = ''; api.toast('Plus de cartes avec ces réglages'); return; }
+        flyOut(card, -1);
         anim = 'in'; buzz(c.t === 'virus' || c.t === 'end' ? [20, 40, 20] : 8);
         api.save(); api.render();
       },
-      'to.back': () => { stopTimer(); const game = g(); T.back(game.st); anim = 'back'; api.save(); api.render(); },
+      'to.back': () => {
+        stopTimer();
+        const game = g(); if (game.st.cur <= 0) return;
+        flyOut(document.querySelector('.tc'), 1);
+        T.back(game.st); anim = 'back'; api.save(); api.render();
+      },
       'to.timer': (d, el) => startTimer(el, +d.s || 7),
       // question secrète : visible tant que le doigt appuie (ui.js, data-hold) ; au clavier, Entrée l'affiche ou la cache
       'to.peek': (d, el, e) => { if (e && e.detail === 0) el.classList.toggle('held'); },

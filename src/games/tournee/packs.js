@@ -109,7 +109,24 @@ const JAMAIS = [
   J('j124', 'Je n’ai jamais dit à un ami que j’adorais son ou sa partenaire alors que je ne le ou la supportais pas.'),
   J('j125', 'Je n’ai jamais ressorti une vieille dispute pour gagner la nouvelle.'),
   J('j126', 'Je n’ai jamais gardé le numéro d’un ex « au cas où ».'),
-  J('j127', 'Je n’ai jamais eu honte d’un ou une partenaire devant mes amis.')
+  J('j127', 'Je n’ai jamais eu honte d’un ou une partenaire devant mes amis.'),
+  J('j128', 'Je n’ai jamais relu une vieille conversation pour prouver que j’avais raison.'),
+  J('j129', 'Je n’ai jamais fait semblant d’être occupé ou occupée pour me faire désirer.'),
+  J('j130', 'Je n’ai jamais souhaité son anniversaire à un ex en espérant une réponse.'),
+  J('j131', 'Je n’ai jamais écrit trois brouillons d’un message avant de l’envoyer.'),
+  J('j132', 'Je n’ai jamais fait valider une réponse à un crush par mes amis.'),
+  J('j133', 'Je n’ai jamais été invité ou invitée quelque part juste pour faire nombre.', ARRIVE),
+  J('j134', 'Je n’ai jamais pris le parti de quelqu’un sans connaître toute l’histoire.'),
+  J('j135', 'Je n’ai jamais caché à un ami que je voyais son ex.'),
+  J('j136', 'Je n’ai jamais fait une déclaration qui est tombée complètement à plat.'),
+  J('j137', 'Je n’ai jamais menti pour obtenir un rendez-vous.'),
+  J('j138', 'Je n’ai jamais regretté d’avoir dit la vérité.'),
+  J('j139', 'Je n’ai jamais fait semblant d’aimer quelque chose pour plaire à quelqu’un.'),
+  J('j140', 'Je n’ai jamais écrit à quelqu’un d’autre en plein rendez-vous.'),
+  J('j141', 'Je n’ai jamais fait une grosse dépense juste pour impressionner quelqu’un.'),
+  J('j142', 'Je n’ai jamais menti à mon médecin.'),
+  J('j143', 'Je n’ai jamais su qu’un ami était trompé sans le lui dire.'),
+  J('j144', 'Je n’ai jamais acheté un cadeau à la dernière minute dans une station-service.')
 ];
 
 /* ─── Qui pourrait… (« Qui de nous … ? ») ─── */
@@ -183,7 +200,24 @@ const QUI = [
   Q('q117', 'ferait le parent le plus envahissant'),
   Q('q118', 'romprait le jour de l’anniversaire de l’autre'),
   Q('q119', 'a failli ne pas venir ce soir'),
-  Q('q120', 'se croit le ou la préférée de tout le monde ici')
+  Q('q120', 'se croit le ou la préférée de tout le monde ici'),
+  Q('q121', 'se mariera en secret, sans prévenir personne'),
+  Q('q122', 'deviendra célèbre pour une très mauvaise raison'),
+  Q('q123', 'dirait oui à n’importe quel plan à 2 h du matin'),
+  Q('q124', 'se tairait pour ne pas perdre un ami, même en ayant raison'),
+  Q('q125', 'paierait cher pour connaître les secrets de tout le monde ici'),
+  Q('q126', 'oserait faire le premier pas avec quelqu’un de cette table'),
+  Q('q127', 'a déjà quitté quelqu’un pour une autre personne'),
+  Q('q128', 's’inventerait une vie sur une appli de rencontre'),
+  Q('q129', 'serait le confident idéal', GOOD),
+  Q('q130', 'sauverait la soirée si tout partait en vrille', GOOD),
+  Q('q131', 'a le plus de mal à dire « je t’aime »'),
+  Q('q132', 'tomberait dans le piège d’une arnaque sentimentale'),
+  Q('q133', 'serait capable de rompre en plein milieu des vacances'),
+  Q('q134', 'a le plus de regrets amoureux'),
+  Q('q135', 'se vexe le plus quand on ne l’invite pas'),
+  Q('q136', 'a déjà fait une crise de jalousie en public'),
+  Q('q137', 'dit toujours la vérité, même quand personne ne la demande')
 ];
 
 /* ─── Action ou vérité ─── */
@@ -248,7 +282,22 @@ const ACTION = [
   AV('av88', 'Qui ici a le plus d’influence sur toi, et est-ce une bonne chose ?', 'Lis à voix haute, avec le ton, ton dernier message à quelqu’un de cette table.'),
   AV('av89', 'Quand as-tu été le plus injuste avec quelqu’un ?', 'Laisse {B} répondre à ta place à la prochaine vérité qu’on te demande.'),
   AV('av90', 'As-tu déjà été attiré ou attirée par l’ex de quelqu’un ici ?', 'Raconte ta dernière nuit blanche, sans rien arranger.'),
-  AV('av91', 'Quel est le pire conseil que tu aies donné à un ami ? L’a-t-il suivi ?', 'Fais à {B} un reproche que tu gardes depuis longtemps.')
+  AV('av91', 'Quel est le pire conseil que tu aies donné à un ami ? L’a-t-il suivi ?', 'Fais à {B} un reproche que tu gardes depuis longtemps.'),
+  AV('av92', 'Quelle est la décision la plus lâche que tu aies prise ?', 'Laisse {B} te poser trois questions rapides : tu réponds sans réfléchir.'),
+  AV('av93', 'Qui ici connaît ton plus gros secret ?', 'Montre la dernière photo que tu as prise de quelqu’un ici, et raconte le contexte.'),
+  AV('av94', 'Quel est le dernier mensonge que tu as dit à quelqu’un avec qui tu sortais ?', 'Laisse la table écrire ton statut de messagerie pour 24 heures.'),
+  AV('av95', 'À quel moment de ta vie t’es-tu senti le plus seul ou sentie la plus seule ?', 'Fais un compliment sincère à la personne de la table que tu connais depuis le moins longtemps.'),
+  AV('av96', 'Quelle relation de ton passé as-tu le plus idéalisée ?', 'Raconte ta pire anecdote de travail en imitant ton patron ou ta patronne.'),
+  AV('av97', 'Qu’est-ce qui te fait le plus peur chez toi ?', 'Laisse {B} faire défiler les notes de ton téléphone pendant 10 secondes.'),
+  AV('av98', 'Sur quoi as-tu changé d’avis récemment, alors que tu étais sûr ou sûre de toi ?', 'Note sur 10 chaque personne de la table comme compagnon de voyage, sans te justifier.'),
+  AV('av99', 'Qui ici as-tu déjà envié en silence ?', 'Mime ta dernière dispute, sans un mot : la table devine le sujet.'),
+  AV('av100', 'Quelle est la chose la plus injuste qu’on t’ait faite ? As-tu pardonné ?', 'Imite le rire de chaque personne de la table.'),
+  AV('av101', 'Quel est le pire moment de ta vie amoureuse ?', 'Dis à {B} ce que tu as pensé de lui ou d’elle la première fois, sans rien adoucir.'),
+  AV('av102', 'Qu’est-ce que tu n’arrives pas à te pardonner ?', 'Raconte un souvenir d’enfance gênant, en faisant toutes les voix.'),
+  AV('av103', 'Si tu devais rompre avec un ami ici, qui serait-ce, et pourquoi ?', 'Cite tous tes ex à voix haute, du plus récent au plus ancien.'),
+  AV('av104', 'Quelle est la plus grosse somme que tu aies perdue bêtement ?', 'Montre la dernière vidéo de ta galerie, sans la choisir.'),
+  AV('av105', 'De qui as-tu été amoureux ou amoureuse sans jamais le dire ?', 'Écris un poème de quatre vers sur {B}, puis lis-le avec émotion.'),
+  AV('av106', 'Quel trait de caractère de tes parents as-tu peur d’avoir ?', 'Laisse {B} t’imiter pendant 20 secondes, sans protester.')
 ];
 
 /* ─── Coquin ─── */
@@ -400,7 +449,19 @@ const COQUIN = [
   HP('h164', 'renoncer au sexe pendant un an', 'renoncer à ton téléphone pendant un an'),
   HP('h165', 'être surpris ou surprise par tes parents en pleine action', 'surprendre tes parents en pleine action'),
   HP('h166', 'un plan à trois avec deux inconnus', 'avec deux personnes que tu connais'),
-  HP('h167', 'savoir exactement à quoi pense ton ou ta partenaire pendant l’amour', 'qu’il ou elle sache exactement à quoi tu penses')
+  HP('h167', 'savoir exactement à quoi pense ton ou ta partenaire pendant l’amour', 'qu’il ou elle sache exactement à quoi tu penses'),
+  HJ('h168', 'Je n’ai jamais eu un rendez-vous coquin pendant ma pause déjeuner.'),
+  HJ('h169', 'Je n’ai jamais menti sur mon expérience pour paraître plus sage.'),
+  HQ('h170', 'est le plus doué ou la plus douée pour les messages coquins'),
+  HQ('h171', 'a le plus de messages à effacer avant de prêter son téléphone'),
+  HAV('h172', 'Quel compliment t’a le plus troublé ou troublée ?', 'Fais deviner à la table, en mimant, ton endroit préféré pour un baiser.'),
+  HAV('h173', 'As-tu déjà eu une aventure que tu n’as racontée à personne ?', 'Raconte ton premier baiser, avec tous les détails, sans aucun nom.'),
+  HP('h174', 'que ton ou ta partenaire fantasme sur quelqu’un ici', 'que quelqu’un ici fantasme sur ton ou ta partenaire'),
+  H('h175', 'all', 'Ceux qui ont déjà dû partir discrètement au petit matin boivent {s}. Ceux qui ont oublié quelque chose sur place boivent {S}.'),
+  H('h176', 'dare', '{A}, montre à la table ta photo la plus séduisante… parmi celles que tu oses montrer. Sinon, bois {S}.'),
+  H('h177', 'give', '{A}, offre {s} à la personne qui a le plus de charme quand elle rit.'),
+  H('h178', 'virus', '{A} joue Cupidon : avant chaque carte, il ou elle désigne deux joueurs qui trinquent en se regardant dans les yeux. Refuser coûte {s}.',
+    { end: '{A} range ses flèches. Les cœurs peuvent se calmer.' })
 ];
 
 export const MORE = [...JAMAIS, ...QUI, ...ACTION, ...COQUIN];

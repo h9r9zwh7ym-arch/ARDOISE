@@ -1,7 +1,7 @@
 /* Règles affichées dans l'app — Tournée (jeux de cartes à boire, textes originaux d'Ardoise). */
 export const RULES_HTML = `
 <div class="rule-h">Le principe</div>
-<div class="rule-p">On pose le téléphone au milieu de la table. Une carte s'affiche : quelqu'un la lit à voix haute, tout le monde suit la consigne, puis on touche la carte pour passer à la suivante.</div>
+<div class="rule-p">On pose le téléphone au milieu de la table. Une carte s'affiche : quelqu'un la lit à voix haute, tout le monde suit la consigne, puis on touche la carte (ou on la fait glisser vers la gauche) pour passer à la suivante. Glisser vers la droite revient à la carte d'avant.</div>
 
 <div class="rule-h">Les jeux</div>
 <div class="rule-p">Choisissez-en un ou plusieurs avant de commencer : leurs cartes se mélangent à parts égales.</div>
