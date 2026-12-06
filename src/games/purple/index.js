@@ -3,7 +3,7 @@
    réponse, et le premier qui se trompe boit la pile. Les gorgées sont comptées toutes seules. */
 import * as P from './logic.js';
 import { RULES_HTML } from './rules-fr.js';
-import { cardHtml, sipsRows, sipsActions, sipsStatus } from '../_shared/cards.js';
+import { cardHtml, sipsRows, sipsActions, sipsStatus } from '../shared/cards.js';
 import { esc, avatar, icon, plural, buzz } from '../../core/ui.js';
 
 const OPTIONS = [

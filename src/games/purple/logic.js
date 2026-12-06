@@ -1,6 +1,6 @@
 /* Purple — logique pure (testée). Règles : voir RULES.md dans ce dossier.
    L'app tire les cartes : pas besoin de jeu physique. */
-import { newDeck, shuffle, isRed, rankOf } from '../_shared/cards.js';
+import { newDeck, shuffle, isRed, rankOf } from '../shared/cards.js';
 
 /** Bonnes réponses d'affilée pour pouvoir passer la main. */
 export const NEED = { 2: 2, 3: 3, 5: 5 };
