@@ -64,9 +64,17 @@ export default {
   roundScreen(api, game),                  // écran de saisie de la manche en cours
   editorBody(api, game, draft),            // contenu de « Modifier la manche »
   actions(api),                            // gestionnaires des boutons du module
-  rulesHtml
+  rulesHtml,
+  // jeux à boire
+  kind?: 'drink',                          // section « Jeux à boire · 18+ », scores en gorgées, pas de victoire
+  free?: true,                             // pas de score : l'écran de jeu est tout le jeu (Tournée)
+  summary?(game, names),                   // écran de fin d'un jeu « free »
+  manualEnd?, roundChart?: false, optionsSub?, roundsLabel?(n, game), unit?(v)
 };
 ```
+
+Les jeux à boire utilisent un paquet virtuel commun (`src/games/_shared/cards.js`) : l'app tire
+et affiche les cartes, et compte les gorgées toute seule.
 
 Le noyau gère tout ce qui est commun aux jeux, et un module ne contient que ce qui est propre au
 jeu. Le noyau s'occupe de :
@@ -122,7 +130,7 @@ est conservée intacte, par sécurité.
 | 5 | Menteur | ✅ fait (version à valider) |
 | 6 | Blackjack (jetons et gains) | ✅ fait (à valider) |
 | 7 | Graphiques (fin de partie, joueurs), optimisation, animations | ✅ fait |
-| — | Pas de nouveau jeu pour l'instant : l'app reste légère. Icônes définitives à venir. | — |
+| 8 | Thème sombre noir ; section « Jeux à boire » : Purple, Pyramide, Tournée (façon Picolo, 184 cartes originales) | ✅ fait (à valider) |
 
 Pour chaque jeu, on suit les mêmes étapes :
 
@@ -215,6 +223,7 @@ classement, saisie d'une manche, fin de partie, joueurs).
   (`icons/logo.svg`).
 - **Couleurs** : ardoise `#2E3A44`, craie `#F3EFE6`, ocre `#E3B04B` (seul accent),
   encre `#1D252C`, fond papier `#F5F2EB`, gain `#2E7D57`, perte `#B8433A`.
+  Le thème sombre est noir pur (`#000000`) avec des surfaces gris très foncé (`#141414`).
 - **Polices** : Fraunces (serif douce) pour les titres, Manrope pour le texte et les chiffres
   (tabulaires). Elles sont hébergées dans l'app (`fonts/`), pour qu'elle marche hors ligne.
 

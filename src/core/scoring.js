@@ -50,11 +50,14 @@ export function winners(mod, game) {
 
 /** Statistiques d'un joueur sur toutes les parties terminées. getMod(gameId) → module. */
 export function playerStats(db, getMod, playerId) {
-  const s = { played: 0, wins: 0, byGame: {}, lastPlayed: null };
+  const s = { played: 0, wins: 0, byGame: {}, lastPlayed: null, sips: 0, drinkGames: 0 };
   for (const g of db.games) {
     const i = g.playerIds.indexOf(playerId);
     const mod = getMod(g.gameId);
     if (i < 0 || g.status !== 'done' || !mod) continue;
+    // jeux à boire et cartes défis : ni victoire ni défaite, on compte seulement les gorgées
+    if (mod.free) continue;
+    if (mod.kind === 'drink') { s.drinkGames++; s.sips += totals(mod, g)[i] || 0; continue; }
     const bg = s.byGame[g.gameId] || (s.byGame[g.gameId] = { played: 0, wins: 0 });
     s.played++; bg.played++;
     const side = mod.sideOf ? mod.sideOf(g, i) : i;   // équipe du joueur (Jass)

@@ -51,7 +51,9 @@ const P = {
   book: '<path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6"/>',
   history: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/><path d="M12 8v4l3 2"/>',
   trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/>',
-  star: '<path d="M12 3.5l2.5 5.3 5.8.7-4.3 4 1.1 5.7L12 16.4l-5.1 2.8 1.1-5.7-4.3-4 5.8-.7z"/>'
+  star: '<path d="M12 3.5l2.5 5.3 5.8.7-4.3 4 1.1 5.7L12 16.4l-5.1 2.8 1.1-5.7-4.3-4 5.8-.7z"/>',
+  glass: '<path d="M7 4h10l-1.2 7.2A3.9 3.9 0 0 1 12 14.5a3.9 3.9 0 0 1-3.8-3.3z"/><path d="M12 14.5V20M8.5 20h7M7.6 8h8.8"/>',
+  cards: '<rect x="4" y="5" width="11" height="15" rx="2"/><path d="M9 3.6l9.4 2.5a1.6 1.6 0 0 1 1.1 2l-3 11"/>'
 };
 export function icon(name, size = 22, extra = '') {
   return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${P[name] || ''}</svg>`;
