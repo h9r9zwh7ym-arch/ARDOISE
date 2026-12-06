@@ -16,5 +16,5 @@ export const RULES_HTML = `
 <div class="rule-p"><b>Plus ou moins :</b> on peut aussi parier que la carte sera plus forte ou plus faible que celle du dessus de la pile. L'As est la plus forte ; une carte de même valeur est un raté.</div>
 <div class="rule-p"><b>Plafond :</b> un raté coûte au plus 5 ou 10 gorgées.</div>
 
-<div class="note">Jeu traditionnel, sans règle officielle. Personne n'est obligé de boire de l'alcool : de l'eau ou un soft comptent aussi.</div>
+<div class="note">Jeu traditionnel, sans règle officielle.</div>
 `;

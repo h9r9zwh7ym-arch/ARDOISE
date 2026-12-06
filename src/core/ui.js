@@ -74,7 +74,15 @@ const P = {
   chat: '<path d="M20.5 11.5a8.5 8 0 0 1-12.2 7.2L3.5 20l1.4-4a8.5 8 0 1 1 15.6-4.5z"/>',
   split: '<path d="M6 3.5v4.5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V3.5M12 14v7M3.5 6L6 3.5 8.5 6M15.5 6L18 3.5 20.5 6"/>',
   heart: '<path d="M12 20l-7.4-7.2a4.7 4.7 0 0 1 7.4-5.8 4.7 4.7 0 0 1 7.4 5.8z"/>',
-  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+  flag: '<path d="M5.5 21V4M5.5 4.5h12l-2.6 4.2 2.6 4.3h-12"/>',
+  yesno: '<path d="M3.5 12.5l3 3 5-6.5"/><path d="M14.5 9l6 6M20.5 9l-6 6"/>',
+  megaphone: '<path d="M3.5 10v4h3.5l9.5 5.5v-15L7 10z"/><path d="M19.5 9.2a3.6 3.6 0 0 1 0 5.6M9 14.5l1 5h2.6l-1-4"/>',
+  podium: '<path d="M2.5 20h19"/><path d="M4 20v-6h5.5v6M9.5 20V8.5h5V20M14.5 20v-8.5H20V20"/>',
+  mask: '<path d="M3 10.5h18M6.5 10.5l1.8-5.5h7.4l1.8 5.5"/><circle cx="8" cy="15.5" r="3"/><circle cx="16" cy="15.5" r="3"/><path d="M11 15.5h2"/>',
+  rings: '<circle cx="9" cy="13.5" r="5.5"/><circle cx="15" cy="13.5" r="5.5"/><path d="M10.5 4.5l1.5-2 1.5 2-1.5 1.5z"/>',
+  duo: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2.8 19.5c.6-3.2 2.6-5 5.2-5s4.6 1.8 5.2 5M10.8 19.5c.6-3.2 2.6-5 5.2-5s4.6 1.8 5.2 5"/>',
+  moon: '<path d="M19.5 14.6A7.8 7.8 0 1 1 9.4 4.5a6.3 6.3 0 0 0 10.1 10.1z"/>'
 };
 export function icon(name, size = 22, extra = '') {
   return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${P[name] || ''}</svg>`;

@@ -583,6 +583,14 @@ button.row:active, a.row:active { opacity: .7; }
 .tc-tight .tc-o { margin-top: 7px; padding: 8px 12px 9px; }
 .tc-tight .tc-timer { min-height: 46px; margin-top: 10px; }
 .tc-tight .tc-sec { min-height: 96px; margin-top: 10px; padding: 12px; }
+/* L'intrus : un bouton par joueur, son mot n'apparaît que tant que le doigt appuie */
+.tc-mots { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+@media (max-width: 359px) { .tc-mots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tc-mot { min-height: 62px; margin-top: 0; padding: 10px 8px; border-radius: 14px; }
+.tc-mot .tc-sec-h { font-size: 14px; overflow-wrap: anywhere; }
+.tc-mot .tc-sec-q { font-size: max(15px, .64em); overflow-wrap: anywhere; }
+.tc-tight .tc-mots { margin-top: 10px; gap: 6px; }
+.tc-tight .tc-mot { min-height: 50px; margin-top: 0; padding: 8px 6px; }
 
 /* ═══ Autre jeu : réglages ═══ */
 .row-ic { width: 38px; height: 38px; flex-shrink: 0; border-radius: 12px; border: 1.5px dashed var(--line-2);

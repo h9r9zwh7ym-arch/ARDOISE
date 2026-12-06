@@ -9,7 +9,7 @@ import {
   toast, openSheet, closeSheet, shake, buzz, shortDate
 } from './core/ui.js';
 
-const VERSION = '1.9';
+const VERSION = '1.10';
 const store = createStore(localStorage);
 let db = store.load();
 let route = { name: 'home', params: {} };
@@ -236,9 +236,8 @@ const SCREENS = {
       const { soft, drink, other } = pickerEntries();
       return { title: 'Nouvelle partie', sub: 'Choisir un jeu', back: { to: 'home' },
         body: `<ul class="card list">${soft.map(li).join('')}${other ? li(other) : ''}</ul>
-          ${drink.length ? `<div class="divider" role="separator" aria-label="Jeux à boire"><span>Jeux à boire · 18+</span></div>
-          <ul class="card list">${drink.map(li).join('')}</ul>
-          <p class="hint center">L’abus d’alcool est dangereux pour la santé. Buvez avec modération, et de l’eau entre deux tournées.</p>` : ''}` };
+          ${drink.length ? `<div class="divider" role="separator" aria-label="Jeux à boire"><span>Jeux à boire</span></div>
+          <ul class="card list">${drink.map(li).join('')}</ul>` : ''}` };
     }
     const mod = getGame(setup.gameId), n = setup.playerIds.length, range = rangeOf(mod, setup.options);
     const sel = setup.playerIds.map((id, k) => `<li class="prow"><div class="prow-main">${avatar(nameOf(id))}
@@ -265,9 +264,11 @@ const SCREENS = {
         </ul></section>
       ${setup.template ? `<button class="link center" data-act="tplRemove">Retirer « ${esc(setup.template)} » de mes jeux</button>` : ''}`;
     const ok = n >= range.min && n <= range.max;
+    // un module peut aussi retenir le départ (Tournée : aucun des jeux choisis ne se joue à n joueurs)
+    const block = ok && mod.startBlock ? mod.startBlock(setup.options, n) : null;
     const need = n < range.min ? (range.min === range.max ? `Il faut ${range.min} joueurs` : `Ajoutez au moins ${range.min} joueur${range.min > 1 ? 's' : ''}`) : `${range.max} joueurs au maximum`;
     return { title: esc(mod.title ? mod.title({ options: setup.options }) : mod.name), sub: 'Nouvelle partie', back: GAMES.length > 1 ? { to: 'newgamePick' } : { to: 'home' }, body,
-      bar: `<button class="btn btn-primary" data-act="startGame" ${ok ? '' : 'disabled'}>${ok ? `Commencer · ${plural(n, 'joueur', 'joueurs')}` : need}</button>` };
+      bar: `<button class="btn btn-primary" data-act="startGame" ${ok && !block ? '' : 'disabled'}>${!ok ? need : block ? esc(block) : `Commencer · ${plural(n, 'joueur', 'joueurs')}`}</button>` };
   },
 
   game(p, opts) {
@@ -747,19 +748,10 @@ on({
   newGame: () => { startSetup(); go('newgame'); },
   pickGame: d => {
     setup.template = null;
-    if (isDrink(getGame(d.g)) && !db.prefs.adult) {
-      openSheet({ title: 'Jeux à boire',
-        body: `<p class="rule-p">Ces jeux sont réservés aux personnes majeures.</p>
-          <p class="rule-p">L’abus d’alcool est dangereux pour la santé. Personne n’est obligé de boire : de l’eau ou un soft comptent aussi. Et on ne prend pas le volant.</p>`,
-        foot: `<div class="btn-row"><button class="btn btn-secondary" data-act="sheetClose">Annuler</button>
-          <button class="btn btn-primary" data-act="adultOk" data-g="${d.g}">J’ai 18 ans ou plus</button></div>` });
-      return;
-    }
     initSetupGame(d.g, db.games.slice().sort((a, b) => b.startedAt - a.startedAt)[0]);
     if (d.g === 'libre') applyTemplate(d.t);
     render({ enter: true });
   },
-  adultOk: d => { db.prefs.adult = true; save(); closeSheet(true); initSetupGame(d.g, db.games.slice().sort((a, b) => b.startedAt - a.startedAt)[0]); render({ enter: true }); },
   setupName: v => { setup.typing = v; },
   setupAdd: () => {
     const name = normName(setup.typing || (document.getElementById('np') || {}).value);
@@ -817,6 +809,7 @@ on({
   },
   startGame: () => {
     const mod = getGame(setup.gameId);
+    if (mod.startBlock && mod.startBlock(setup.options, setup.playerIds.length)) return;
     if (setup.options.deck) db.prefs.deck = setup.options.deck;
     const g = { id: uid('g'), gameId: mod.id, status: 'playing', startedAt: Date.now(), endedAt: null,
       playerIds: setup.playerIds.slice(), format: setup.format, options: { ...setup.options }, dealer: 0 };

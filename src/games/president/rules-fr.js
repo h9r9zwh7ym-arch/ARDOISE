@@ -21,8 +21,11 @@ export const RULES_HTML = `
 <div class="rule-p">À <b>2 joueurs</b>, il n'y a qu'un Président et un Trou du cul.</div>
 
 <div class="rule-h">Échanges de cartes</div>
-<div class="rule-p">Au début de chaque manche, sauf la première : le <b>Trou du cul</b> donne ses <b>2 meilleures cartes</b> au Président, qui lui rend 2 cartes de son choix. Le <b>Vice-trou du cul</b> donne sa <b>meilleure carte</b> au Vice-président, qui lui en rend une. Le Neutre n'échange rien. Le Trou du cul distribue.</div>
-<div class="rule-p">À <b>2 joueurs</b>, le Trou du cul ne donne qu'<b>une carte</b>, sa meilleure, et le Président lui en rend une.</div>
+<div class="rule-p">Au début de chaque manche, sauf la première. Le Neutre n'échange rien. Le Trou du cul distribue.</div>
+<table class="bonus-tbl">
+  <tr><td>À 2 ou 3 joueurs</td><td>Le <b>Trou du cul</b> donne sa <b>meilleure carte</b> au Président, qui lui en rend 1 de son choix.</td></tr>
+  <tr><td>Dès 4 joueurs</td><td>Le <b>Trou du cul</b> donne ses <b>2 meilleures cartes</b> au Président, qui lui en rend 2. Le <b>Vice-trou du cul</b> donne sa <b>meilleure carte</b> au Vice-président, qui lui en rend 1.</td></tr>
+</table>
 
 <div class="rule-h">Points</div>
 <div class="rule-p">À chaque manche, le Président marque <b>n−1 points</b> (n = nombre de joueurs), le suivant un de moins, et ainsi de suite jusqu'au Trou du cul qui marque 0. Le plus grand total gagne.</div>

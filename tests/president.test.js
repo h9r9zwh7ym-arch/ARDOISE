@@ -39,3 +39,11 @@ test('À 2 joueurs : Président et Trou du cul, échange d’une seule carte', (
   const ex = exchanges({ order: [1, 0] }, 2, ['Ana', 'Bob']);
   assert.deepEqual(ex, ['Ana donne sa meilleure carte à Bob, qui lui en rend 1 de son choix']);
 });
+
+test('À 3 joueurs : pas de Vice, échange d’une seule carte ; dès 4 joueurs, 2 cartes puis 1', () => {
+  const ex3 = exchanges({ order: [2, 0, 1] }, 3, ['Ana', 'Bob', 'Cid']);
+  assert.deepEqual(ex3, ['Bob donne sa meilleure carte à Cid, qui lui en rend 1 de son choix']);
+  const ex5 = exchanges({ order: [4, 3, 2, 1, 0] }, 5, ['Ana', 'Bob', 'Cid', 'Dom', 'Eve']);
+  assert.deepEqual(ex5, ['Ana donne ses 2 meilleures cartes à Eve, qui lui en rend 2 de son choix',
+    'Bob donne sa meilleure carte à Dom, qui lui en rend 1 de son choix']);
+});

@@ -53,8 +53,8 @@ export function exchanges(prev, n, names) {
   const who = role => { const k = Array.from({ length: n }, (_, p) => p).find(p => roleOf(p, n) === role); return k === undefined ? null : names[prev.order[k]]; };
   const out = [];
   const p = who('p'), t = who('tdc'), vp = who('vp'), vt = who('vtdc');
-  // À 2 joueurs (ni Vice-président ni Vice-trou du cul), l'échange se fait sur une seule carte.
-  if (p && t) out.push(n === 2 ? `${t} donne sa meilleure carte à ${p}, qui lui en rend 1 de son choix`
+  // À 2 et 3 joueurs (pas de Vice), l'échange se fait sur une seule carte ; dès 4 joueurs, sur deux.
+  if (p && t) out.push(n < 4 ? `${t} donne sa meilleure carte à ${p}, qui lui en rend 1 de son choix`
     : `${t} donne ses 2 meilleures cartes à ${p}, qui lui en rend 2 de son choix`);
   if (vp && vt) out.push(`${vt} donne sa meilleure carte à ${vp}, qui lui en rend 1 de son choix`);
   return out;

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CARDS, TYPES, PACKS } from '../src/games/tournee/cards.js';
-import { slotsOf, makeOrder, pickPlayers, resolve, rollSips, makeState, next, back, playedCount, MAX_ACTIVE, templ, RULE, TIMER } from '../src/games/tournee/logic.js';
+import { slotsOf, makeOrder, pickPlayers, resolve, rollSips, makeState, next, back, playedCount, MAX_ACTIVE, templ, RULE, TIMER, words, fits, startBlock } from '../src/games/tournee/logic.js';
 
 const byId = id => CARDS.find(c => c.id === id);
 const packOf = c => c.p || 'soiree';
@@ -16,36 +16,42 @@ test('Paquet : identifiants uniques, types connus, chaque règle a sa fin', () =
     assert.ok(TYPES[c.t], c.id);
     if (c.t === 'virus') assert.ok(c.end, c.id);
     if (c.t === 'tod') assert.ok(c.v && c.a, c.id);
-    else if (c.t === 'prefer') assert.ok(c.a && c.b, c.id);
+    else if (['prefer', 'intrus'].includes(c.t)) assert.ok(c.a && c.b, c.id);
     else assert.ok(c.x, c.id);
-    assert.ok(!/\{[^ABCsS]\}/.test(templ(c)), c.id);
+    assert.ok(!/\{[^ABCPWsS]\}/.test(templ(c)), c.id);
     assert.ok(/\{[sS]\}/.test(templ(c)) || ['game', 'virus', 'give'].includes(c.t), `${c.id} : pas de gorgées`);
   });
 });
 
 test('Jeux : chaque carte a un jeu connu, chaque jeu est bien fourni et rangé dans un groupe', () => {
   const ids = PACKS.map(p => p.id);
-  assert.deepEqual(ids, ['soiree', 'jamais', 'qui', 'av', 'chrono', 'debat', 'filtre', 'prefer', 'dix', 'para', 'hot']);
+  assert.deepEqual(ids, ['soiree', 'jamais', 'qui', 'av', 'chrono', 'intrus', 'debat', 'prefer', 'flag', 'dix',
+    'filtre', 'ouinon', 'para', 'balance', 'podium', 'hot', 'nous', 'deux', 'couette']);
   CARDS.forEach(c => assert.ok(ids.includes(packOf(c)), c.id));
   PACKS.forEach(p => assert.ok(CARDS.filter(c => packOf(c) === p.id).length >= 40, p.id));
-  assert.deepEqual(PACKS.filter(p => p.hot).map(p => p.id), ['hot']);
-  // groupes contigus (un intertitre par groupe dans la liste), 18+ à part et en dernier
+  assert.deepEqual(PACKS.filter(p => p.hot).map(p => p.id), ['hot', 'couette']);
+  // groupes contigus (un intertitre par groupe dans la liste), Couple en dernier
   const groups = PACKS.map(p => p.group);
   assert.ok(groups.every(Boolean));
-  assert.deepEqual([...new Set(groups)], ['Classiques', 'Pour débattre', '18+']);
+  assert.deepEqual([...new Set(groups)], ['Classiques', 'Pour débattre', 'Drama', 'Hot', 'Couple']);
   assert.ok(groups.every((g, k) => k === 0 || g === groups[k - 1] || !groups.slice(0, k).includes(g)));
-  assert.equal(PACKS.find(p => p.group === '18+').id, 'hot');
+  assert.deepEqual(PACKS.filter(p => p.group === 'Couple').map(p => p.id), ['nous', 'deux', 'couette']);
 });
 
 test('Pas de cartes « bateau »', () => {
   const text = c => [c.x, c.v, c.a, c.b, c.end].filter(Boolean).join(' ');
   const cliches = [/main gauche/i, /capitaine/i, /pierre-feuille-ciseaux/i, /petit doigt/i, /^Thème/, /pouce contre pouce/i,
     /chaussettes/i, /dauphin/i, /squats/i, /portent quelque chose de noir/i, /nés en hiver/i, /touche[rz]? son nez/i,
-    /Tout le monde boit \{s\}\. Pas de raison/, /dernier à lever la main/i, /concours de regard/i, /pile ou face/i];
+    /Tout le monde boit \{s\}\. Pas de raison/, /dernier à lever la main/i, /concours de regard/i, /pile ou face/i,
+    /film préféré/i, /plat préféré/i, /qui riment/i, /couleur des yeux/i, /pigeons/i, /commentateur sportif/i, /guide de musée/i,
+    /coucher de soleil/i, /son réveil/i, /météo/i, /tour de magie/i, /au karaoké/i];
   CARDS.forEach(c => cliches.forEach(re => assert.ok(!re.test(text(c)), `${c.id} : ${re}`)));
   // une même phrase ne revient pas deux fois
   const seen = new Map();
   CARDS.forEach(c => { const k = text(c).toLowerCase(); assert.ok(!seen.has(k), `${c.id} = ${seen.get(k)}`); seen.set(k, c.id); });
+  // Coquin et Sous la couette restent suggestifs : pas de vocabulaire cru (« un baiser », « plan cul » passent)
+  const crude = [/\bbais(e|es|ent|é|ée|és)\b/i, /\bsuce/i, /(?<!plan )\bcul\b(?! sec)/i, /\bbite/i, /\bchatte/i, /porno/i];
+  CARDS.forEach(c => crude.forEach(re => assert.ok(!re.test(text(c)), `${c.id} : ${re}`)));
 });
 
 test('Jeux qui font débattre : consigne, chrono et question secrète ajoutés par l’app', () => {
@@ -150,10 +156,13 @@ test('Ordre : les cartes déjà vues passent en dernier, pas deux types identiqu
 
 test('Partie : règles limitées, fin de règle automatique, retour en arrière', () => {
   const names = ['Ana', 'Bob'];
-  const st = makeState(makeOrder(CARDS), 2);
+  // jeux riches en règles (Soirée, Coquin), plus des jeux qui ne se jouent pas à deux ; hasard reproductible
+  const mix = CARDS.filter(c => ['soiree', 'hot', 'para', 'podium', 'intrus', 'nous'].includes(packOf(c)));
+  const rnd = rng(11);
+  const st = makeState(makeOrder(mix, [], rnd), 2);
   let ends = 0;
-  for (let k = 0; k < 120; k++) {
-    const c = next(st, { byId, names, refill: () => makeOrder(CARDS) });
+  for (let k = 0; k < 150; k++) {
+    const c = next(st, { byId, names, rnd, refill: () => makeOrder(mix, [], rnd) });
     assert.ok(c);
     assert.ok(st.active.length <= MAX_ACTIVE);
     assert.ok(!/\{/.test(c.html));
@@ -161,8 +170,9 @@ test('Partie : règles limitées, fin de règle automatique, retour en arrière'
     if (c.t === 'end') ends++;
   }
   assert.ok(ends > 0);
-  // à 2 joueurs, aucune carte à 3 joueurs, ni Paranoïa
-  assert.ok(st.shown.every(c => c.t === 'end' || (slotsOf(byId(c.id)) <= 2 && c.t !== 'para')));
+  // à 2 joueurs, aucune carte à 3 joueurs, ni Paranoïa, ni Podium, ni L'intrus ; les jeux Couple, oui
+  assert.ok(st.shown.every(c => c.t === 'end' || (slotsOf(byId(c.id)) <= 2 && !['para', 'podium', 'intrus'].includes(c.t))));
+  assert.ok(st.shown.some(c => c.p === 'nous'));
   const before = st.shown.length, cur = st.cur;
   back(st); back(st);
   assert.equal(st.cur, cur - 2);
@@ -175,4 +185,87 @@ test('Options : un type désactivé n’apparaît jamais', () => {
   const st = makeState(makeOrder(CARDS), 3);
   for (let k = 0; k < 80; k++) next(st, { byId, names: ['A', 'B', 'C'], allow: c => c.t !== 'virus', refill: () => makeOrder(CARDS) });
   assert.ok(st.shown.every(c => c.t !== 'virus' && c.t !== 'end'));
+});
+
+test('Mini-jeux façon TOZ : amorce et consigne ajoutées par l’app', () => {
+  const one = t => CARDS.find(c => c.t === t);
+  const on = one('ouinon');
+  assert.equal(templ(on), `<span class="tc-q">{A}, oui ou non ?</span>${on.x}<span class="tc-r">${RULE.ouinon}</span>`);
+  assert.ok(templ(one('flag')).startsWith('<span class="tc-q">Red flag ou pas ?</span>'));
+  assert.ok(templ(one('podium')).startsWith('<span class="tc-q">{A}, ton podium :</span>'));
+  const ba = one('balance');
+  assert.ok(templ(ba).startsWith('<span class="tc-q">{A}, balance sur {B} :</span>') && slotsOf(ba) === 2);
+  // podiums flatteurs : la première place distribue
+  const nice = CARDS.find(c => c.t === 'podium' && c.r);
+  assert.ok(templ(nice).includes('distribue {S}') && !templ(nice).includes(RULE.podium));
+  CARDS.filter(c => c.t === 'ouinon').forEach(c => assert.ok(/^[A-ZÀ-Ý].+ \?$/.test(c.x), c.id));
+  CARDS.filter(c => ['podium', 'balance'].includes(c.t)).forEach(c => assert.ok(/^[a-zà-ÿ].+\.$/.test(c.x), c.id));
+  CARDS.filter(c => c.t === 'flag').forEach(c => assert.ok(/^(Ton |Un ami |Après |Tu )/.test(c.x) && /[.»]$/.test(c.x), c.id));
+  CARDS.filter(c => c.t === 'intrus').forEach(c => assert.ok(c.a && c.b && c.a !== c.b, c.id));
+});
+
+test('L’intrus : un bouton par joueur, un seul mot différent, prénoms échappés', () => {
+  const card = { id: 'z', p: 'intrus', t: 'intrus', a: 'Ex', b: 'Crush' };
+  const names = ['Ana', 'Bob', 'Cléo', 'D<n'];
+  for (let seed = 1; seed < 30; seed++) {
+    const h = words(card, names, rng(seed));
+    const got = [...h.matchAll(/<span class="tc-sec-q">([^<]*)<\/span>/g)].map(m => m[1]);
+    assert.equal(got.length, names.length);
+    const count = w => got.filter(x => x === w).length;
+    assert.deepEqual([count('Ex'), count('Crush')].sort(), [1, 3]);
+    assert.ok(h.includes('D&lt;n') && (h.match(/data-hold/g) || []).length === 4);
+  }
+  // dans une partie : jamais à deux, les mots remplacent {W}
+  const intrus = CARDS.filter(c => c.p === 'intrus');
+  assert.equal(next(makeState(makeOrder(intrus), 2), { byId, names: ['Ana', 'Bob'] }), null);
+  const c = next(makeState(makeOrder(intrus), 3), { byId, names: ['Ana', 'Bob', 'Cléo'] });
+  assert.ok(c && !c.html.includes('{W}') && (c.html.match(/class="tc-sec tc-mot"/g) || []).length === 3);
+});
+
+test('Couple : {P} est l’autre joueur, et ces jeux ne se jouent qu’à deux', () => {
+  assert.equal(resolve('{A}, et {P} ?', ['Ana', 'Bob'], [1], 1), '<b>Bob</b>, et <b>Ana</b>\u202f?');
+  assert.equal(resolve('{A} et {P}', ['Ana', 'Bob', 'Cléo'], [0], 1), '<b>Ana</b> et ta moitié');
+  ['nous', 'deux', 'couette'].forEach(p => {
+    assert.ok(fits(p, 2) && !fits(p, 3), p);
+    const cards = CARDS.filter(c => c.p === p);
+    assert.equal(next(makeState(makeOrder(cards), 3), { byId, names: ['Ana', 'Bob', 'Cléo'] }), null, p);
+    const st = makeState(makeOrder(cards), 2);
+    for (let k = 0; k < cards.length; k++) {
+      const c = next(st, { byId, names: ['Ana', 'Bob'] });
+      assert.ok(c && !/\{/.test(c.html), `${p} ${c && c.id}`);
+    }
+    // l'app cite les deux joueurs à tour de rôle
+    if (p !== 'deux') assert.ok(Math.abs(st.named[0] - st.named[1]) <= 1, p);
+  });
+  // chaque question s'adresse au joueur cité, et parle de l'autre ({P}) ou du couple
+  CARDS.filter(c => ['couple', 'couette'].includes(c.t)).forEach(c => assert.ok(c.x.startsWith('{A}, ') && /\?/.test(c.x), c.id));
+  CARDS.filter(c => c.p === 'couette' && c.t === 'dare').forEach(c => assert.ok(c.x.includes('{P}'), c.id));
+  CARDS.filter(c => c.t === 'deux').forEach(c => assert.ok(/^[a-zé]/.test(c.x) && !/[?.]$/.test(c.x), c.id));
+  assert.ok(templ(CARDS.find(c => c.t === 'deux')).startsWith('Qui de nous deux '));
+  // les dilemmes à deux ont leur propre consigne (à deux, il n'y a pas de minorité)
+  CARDS.filter(c => c.p === 'couette' && c.t === 'prefer').forEach(c => assert.ok(c.r && templ(c).includes(c.r), c.id));
+});
+
+test('Nombre de joueurs par jeu : Podium dès 4, Paranoïa et L’intrus dès 3', () => {
+  assert.ok(!fits('podium', 3) && fits('podium', 4) && fits('podium', 12));
+  assert.ok(!fits('para', 2) && fits('para', 3) && !fits('intrus', 2) && fits('intrus', 3));
+  assert.ok(fits('soiree', 2) && fits('hot', 16));
+  const podium = CARDS.filter(c => c.p === 'podium');
+  assert.equal(next(makeState(makeOrder(podium), 3), { byId, names: ['A', 'B', 'C'] }), null);
+  assert.ok(next(makeState(makeOrder(podium), 4), { byId, names: ['A', 'B', 'C', 'D'] }));
+});
+
+test('« Commencer » attend qu’au moins un des jeux choisis se joue à ce nombre de joueurs', () => {
+  assert.equal(startBlock(['soiree', 'debat'], 2), null);
+  assert.equal(startBlock(['soiree'], 16), null);
+  assert.equal(startBlock(['nous', 'deux', 'couette'], 2), null);
+  assert.equal(startBlock(['nous', 'deux', 'couette'], 3), '2 joueurs au maximum');
+  assert.equal(startBlock(['nous', 'soiree'], 5), null);
+  assert.equal(startBlock(['podium'], 3), 'Ajoutez au moins 4 joueurs');
+  assert.equal(startBlock(['podium', 'para'], 3), null);
+  assert.equal(startBlock(['podium', 'para'], 2), 'Ajoutez au moins 3 joueurs');
+  // trou entre deux jeux : Nous deux (à deux) et Podium (dès 4) ne se jouent pas à 3
+  assert.equal(startBlock(['nous', 'podium'], 3), 'Aucun jeu pour 3 joueurs');
+  assert.equal(startBlock(['nous', 'podium'], 2), null);
+  assert.equal(startBlock(['nous', 'podium'], 4), null);
 });
