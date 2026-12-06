@@ -58,7 +58,9 @@ export function playerStats(db, getMod, playerId) {
     // jeux à boire et cartes défis : ni victoire ni défaite, on compte seulement les gorgées
     if (mod.free) continue;
     if (mod.kind === 'drink') { s.drinkGames++; s.sips += totals(mod, g)[i] || 0; continue; }
-    const bg = s.byGame[g.gameId] || (s.byGame[g.gameId] = { played: 0, wins: 0 });
+    // un jeu libre compte sous son nom (« Tarot », « Belote »…)
+    const key = mod.statKey ? mod.statKey(g) : g.gameId;
+    const bg = s.byGame[key] || (s.byGame[key] = { played: 0, wins: 0, label: mod.title ? mod.title(g) : mod.name });
     s.played++; bg.played++;
     const side = mod.sideOf ? mod.sideOf(g, i) : i;   // équipe du joueur (Jass)
     if (winners(mod, g).includes(side)) { s.wins++; bg.wins++; }

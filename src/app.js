@@ -9,7 +9,7 @@ import {
   toast, openSheet, closeSheet, shake, buzz, shortDate
 } from './core/ui.js';
 
-const VERSION = '1.7.1';
+const VERSION = '1.8';
 const store = createStore(localStorage);
 let db = store.load();
 let route = { name: 'home', params: {} };
@@ -29,6 +29,11 @@ const teamGame = game => { const m = modOf(game); return !!(m && m.sides && m.si
 const rangeOf = (mod, options) => (typeof mod.players === 'function' ? mod.players(options || {}) : mod.players);
 const unitOf = (mod, n) => (mod.unit ? mod.unit(n) : (Math.abs(n) > 1 ? 'points' : 'point'));
 const modOf = game => getGame(game.gameId);
+// Nom affiché d'une partie : celui du jeu, ou celui choisi par les joueurs (compteur libre)
+const titleOf = g => { const m = modOf(g); return m ? (m.title ? m.title(g) : m.name) : '?'; };
+// Clé d'un jeu pour l'historique et les statistiques (un jeu libre = son nom)
+const gameKey = g => { const m = modOf(g); return m && m.statKey ? m.statKey(g) : g.gameId; };
+const manualOf = (mod, g) => (typeof mod.manualEnd === 'function' ? mod.manualEnd(g) : !!mod.manualEnd);
 // Jeux à boire : le « score » compte des gorgées (pas de vert/rouge, pas de « victoire »)
 const isDrink = mod => !!mod && mod.kind === 'drink';
 // Jeux sans score (cartes défis) : pas de classement, l'écran de jeu est le paquet de cartes
@@ -173,7 +178,7 @@ function gameRow(g) {
   let title, val = '';
   if (isFree(mod)) {
     return `<li><button class="row" data-act="open" data-id="${g.id}">
-    <div class="row-txt"><span class="row-t">${mod.name} · ${g.status === 'done' ? 'terminée' : 'En cours'}</span>
+    <div class="row-txt"><span class="row-t">${esc(titleOf(g))} · ${g.status === 'done' ? 'terminée' : 'En cours'}</span>
     <span class="row-s">${shortDate(g.startedAt)} · ${plural(names.length, 'joueur', 'joueurs')} · ${mod.progress(g).label}</span></div>
     ${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
   }
@@ -187,7 +192,7 @@ function gameRow(g) {
     val = `<span class="row-v">${num(t[w[0]])}</span>`;
   } else title = 'En cours';
   return `<li><button class="row" data-act="open" data-id="${g.id}">
-    <div class="row-txt"><span class="row-t">${mod.name} · ${title}</span>
+    <div class="row-txt"><span class="row-t">${esc(titleOf(g))} · ${title}</span>
     <span class="row-s">${shortDate(g.startedAt)} · ${plural(names.length, 'joueur', 'joueurs')} · ${roundsLabel(mod, n, g)}</span></div>
     ${val}${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
 }
@@ -205,7 +210,7 @@ const SCREENS = {
       const lead = isFree(mod) ? '' : !played(playing) ? 'Aucune manche jouée' : isDrink(mod) ? `${esc(names[rows[0].i])} a le plus bu` : `${esc(names[rows[0].i])} mène`;
       body += `<button class="resume" data-act="go" data-to="game" data-id="${playing.id}">
         <span class="resume-k">Partie en cours</span>
-        <span class="resume-main"><span><span class="resume-t">${mod.name}</span><br><span class="resume-s">${p.label} · ${esc(playerNamesOf(playing).join(', '))}</span></span>
+        <span class="resume-main"><span><span class="resume-t">${esc(titleOf(playing))}</span><br><span class="resume-s">${p.label} · ${esc(playerNamesOf(playing).join(', '))}</span></span>
           <span><span class="resume-s">${lead}</span><br><span class="resume-v">${played(playing) && !isFree(mod) ? num(rows[0].total) : ''}</span></span></span>
         ${p.ratio === null ? '' : `<span class="track"><i style="width:${p.ratio * 100}%"></i></span>`}
         <span class="resume-go">Reprendre ${icon('next', 20)}</span>
@@ -226,11 +231,11 @@ const SCREENS = {
   newgame() {
     if (!setup) return SCREENS.home();
     if (!setup.gameId) {
-      const li = m => `<li><button class="row" data-act="pickGame" data-g="${m.id}">
-          <div class="row-txt"><span class="row-t">${m.name}</span><span class="row-s">${m.tagline}</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
-      const all = gamesByRecency(), soft = all.filter(m => !isDrink(m)), drink = all.filter(isDrink);
+      const li = e => `<li><button class="row" data-act="pickGame" data-g="${e.id}" ${e.t ? `data-t="${esc(e.t)}"` : ''}>
+          ${e.ic ? `<span class="row-ic">${icon(e.ic, 20)}</span>` : ''}<div class="row-txt"><span class="row-t">${esc(e.name)}</span><span class="row-s">${esc(e.tagline)}</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
+      const { soft, drink, other } = pickerEntries();
       return { title: 'Nouvelle partie', sub: 'Choisir un jeu', back: { to: 'home' },
-        body: `<ul class="card list">${soft.map(li).join('')}</ul>
+        body: `<ul class="card list">${soft.map(li).join('')}${other ? li(other) : ''}</ul>
           ${drink.length ? `<div class="divider" role="separator" aria-label="Jeux à boire"><span>Jeux à boire · 18+</span></div>
           <ul class="card list">${drink.map(li).join('')}</ul>
           <p class="hint center">L’abus d’alcool est dangereux pour la santé. Buvez avec modération, et de l’eau entre deux tournées.</p>` : ''}` };
@@ -250,18 +255,18 @@ const SCREENS = {
           <button class="icon-btn" data-act="setupAdd" aria-label="Ajouter le joueur">${icon('plus')}</button></div>
           ${sugg.length ? `<div class="row-extra" style="padding-left:0">${sugg.map(p => `<button class="chip add" data-act="setupPick" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>` : ''}`}
       </section>
-      ${mod.options.filter(o => o.prominent).map(o => `<section class="section"><h2 class="label">${o.label}</h2>
-        ${segmented(o.choices, setup.options[o.key], 'setOptMain', o.label, { k: o.key })}<p class="hint">${o.desc(setup.options)}</p></section>`).join('')}
+      ${mod.visibleOptions(setup.options, n).filter(o => o.prominent).map(mainOption).join('')}
       <section class="section"><h2 class="label">Partie</h2>
         <ul class="card list">
           ${mod.formats.length > 1 ? `<li><button class="row" data-act="setupFormat"><div class="row-txt"><span class="row-t">${mod.formats.find(f => f.id === setup.format).name}</span>
             <span class="row-s">${mod.formatSummary(setup, Math.max(n, range.min))}</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>` : ''}
           ${mod.visibleOptions(setup.options, n).some(o => !o.prominent) ? `<li><button class="row" data-act="setupOptions"><div class="row-txt"><span class="row-t">Règles et variantes</span>
             <span class="row-s">${mod.optionsSummary(setup.options, n)}</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>` : ''}
-        </ul></section>`;
+        </ul></section>
+      ${setup.template ? `<button class="link center" data-act="tplRemove">Retirer « ${esc(setup.template)} » de mes jeux</button>` : ''}`;
     const ok = n >= range.min && n <= range.max;
     const need = n < range.min ? (range.min === range.max ? `Il faut ${range.min} joueurs` : `Ajoutez au moins ${range.min} joueur${range.min > 1 ? 's' : ''}`) : `${range.max} joueurs au maximum`;
-    return { title: mod.name, sub: 'Nouvelle partie', back: GAMES.length > 1 ? { to: 'newgamePick' } : { to: 'home' }, body,
+    return { title: esc(mod.title ? mod.title({ options: setup.options }) : mod.name), sub: 'Nouvelle partie', back: GAMES.length > 1 ? { to: 'newgamePick' } : { to: 'home' }, body,
       bar: `<button class="btn btn-primary" data-act="startGame" ${ok ? '' : 'disabled'}>${ok ? `Commencer · ${plural(n, 'joueur', 'joueurs')}` : need}</button>` };
   },
 
@@ -275,11 +280,11 @@ const SCREENS = {
     const rk = rankCard(g, p.animate);
     p.animate = false;
     return {
-      title: mod.name, sub: pr.label, back: { to: 'home', label: 'Accueil' },
+      title: esc(titleOf(g)), sub: pr.label, back: { to: 'home', label: 'Accueil' },
       right: `<button class="icon-btn" data-act="menu" aria-label="Options de la partie">${icon('more')}</button>`,
       body: `${pr.ratio === null ? '' : `<div class="track" role="progressbar" aria-label="Progression de la partie" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pr.ratio * 100)}"><i id="prog" style="width:${(prevRatio ?? pr.ratio) * 100}%"></i></div>`}
         ${rk.html}${scoreSheet(g)}
-        ${(typeof mod.manualEnd === 'function' ? mod.manualEnd(g) : mod.manualEnd) && played(g) ? `<button class="btn btn-secondary" data-act="endGame">Terminer la partie</button>` : ''}`,
+        ${manualOf(mod, g) && played(g) ? `<button class="btn btn-secondary" data-act="endGame">Terminer la partie</button>` : ''}`,
       bar: `<button class="btn btn-primary" data-act="go" data-to="round" data-id="${g.id}">${mod.nextLabel(g)} ${icon('next', 20)}</button>`,
       after: () => { rk.after(); const bar = document.getElementById('prog'); if (bar && pr.ratio !== null) requestAnimationFrame(() => { bar.style.width = `${pr.ratio * 100}%`; }); }
     };
@@ -299,12 +304,12 @@ const SCREENS = {
     const mod = modOf(g), names = namesOf(g), t = gameTotals(g), w = winners(mod, g);
     const tie = w.length > 1;
     const celebrate = p.celebrate; p.celebrate = false;
-    const head = { title: 'Fin de partie', sub: `${mod.name} · ${shortDate(g.endedAt || g.startedAt)}`, back: { to: 'home', label: 'Accueil' },
+    const head = { title: 'Fin de partie', sub: `${esc(titleOf(g))} · ${shortDate(g.endedAt || g.startedAt)}`, back: { to: 'home', label: 'Accueil' },
       right: `<button class="icon-btn" data-act="menu" aria-label="Options de la partie">${icon('more')}</button>` };
     if (isFree(mod)) {
       const s = mod.summary(g, names);
       return { ...head,
-        body: `<section class="win">${icon('glass', 40)}<span class="win-k">${mod.name}</span>
+        body: `<section class="win">${icon('glass', 40)}<span class="win-k">${esc(titleOf(g))}</span>
             <h2 class="win-n">${s.title}</h2><span class="win-p">${s.sub}</span></section>
           <div class="tiles">${s.tiles.map(x => `<div class="tile"><b>${x.v}</b><span>${x.l}</span></div>`).join('')}</div>${s.body || ''}`,
         bar: `<button class="btn btn-primary" data-act="rematch">Rejouer</button>` };
@@ -312,7 +317,7 @@ const SCREENS = {
     if (isDrink(mod)) {
       return { ...head,
         body: `<section class="win">${celebrate ? '<div class="conf" id="conf"></div>' : ''}${icon('glass', 40)}
-            <span class="win-k">${mod.name} · ${roundsLabel(mod, g.rounds.length, g)}</span>
+            <span class="win-k">${esc(titleOf(g))} · ${roundsLabel(mod, g.rounds.length, g)}</span>
             <h2 class="win-n">${w.map(i => esc(names[i])).join(' et ')}</h2>
             <span class="win-p">${tie ? 'ont' : 'a'} le plus bu · ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}</span></section>
           ${rankCard(g, false).html}
@@ -324,7 +329,7 @@ const SCREENS = {
     const body = `
       <section class="win">${celebrate ? '<div class="conf" id="conf"></div>' : ''}
         ${icon('crown', 40)}
-        <span class="win-k">${mod.name} · ${roundsLabel(mod, g.rounds.length, g)}</span>
+        <span class="win-k">${esc(titleOf(g))} · ${roundsLabel(mod, g.rounds.length, g)}</span>
         <h2 class="win-n">${tie ? `${w.map(i => esc(names[i])).join(' et ')}` : `${esc(names[w[0]])} ${teamGame(g) ? 'gagnent' : 'gagne'}`}</h2>
         <span class="win-p">${tie ? `Égalité à ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}${mod.tieHint ? ` — ${mod.tieHint}` : ''}` : `${num(t[w[0]])} ${unitOf(mod, t[w[0]])}`}</span>
       </section>
@@ -353,13 +358,97 @@ const SCREENS = {
       right: `<button class="icon-btn" data-act="playerNew" aria-label="Ajouter un joueur">${icon('plus')}</button>` };
   },
 
-  history() {
-    const list = db.games.slice().sort((a, b) => b.startedAt - a.startedAt);
+  history(p) {
+    const all = db.games.filter(g => modOf(g)).sort((a, b) => b.startedAt - a.startedAt);
+    const f = { game: p.game || null, player: p.player && playerById(p.player) ? p.player : null };
+    const list = all.filter(g => (!f.game || gameKey(g) === f.game) && (!f.player || g.playerIds.includes(f.player)));
+    const pill = (act, label, on) => `<button class="pill ${on ? 'on' : ''}" data-act="${act}" aria-haspopup="dialog">${esc(label)}${icon('caret', 16)}</button>`;
+    const pills = all.length > 1 ? `<div class="pills" role="group" aria-label="Filtrer l’historique">
+        ${pill('hfGame', f.game ? keyLabel(f.game) : 'Tous les jeux', !!f.game)}${pill('hfPlayer', f.player ? nameOf(f.player) : 'Tout le monde', !!f.player)}</div>` : '';
+    const games = list.length ? `<ul class="card list">${list.map(gameRow).join('')}</ul>` : '<div class="empty"><p>Aucune partie.</p></div>';
+    const stats = f.game || f.player ? histStats(list, f) : '';
     return { title: 'Historique', sub: plural(list.length, 'partie', 'parties'), back: { to: 'home', label: 'Accueil' },
-      body: list.length ? `<ul class="card list">${list.map(gameRow).join('')}</ul>` : '<div class="empty"><p>Aucune partie.</p></div>' };
+      body: pills + (stats ? `${stats}<section class="section"><h2 class="label">Parties</h2>${games}</section>` : games) };
   }
 };
 SCREENS.newgamePick = () => { if (setup) setup.gameId = null; route = { name: 'newgame', params: {} }; return SCREENS.newgame(); };
+
+/* ═══════════════ Historique : filtres et statistiques ═══════════════ */
+const keyLabel = k => { const g = db.games.find(x => modOf(x) && gameKey(x) === k); return g ? titleOf(g) : '?'; };
+/** Feuille de choix d'un filtre (jeu ou joueur), avec le nombre de parties de chaque choix. */
+function filterSheet(kind) {
+  const f = route.params, isGame = kind === 'game';
+  const base = db.games.filter(g => modOf(g) && (isGame ? (!f.player || g.playerIds.includes(f.player)) : (!f.game || gameKey(g) === f.game)));
+  const m = new Map();
+  base.forEach(g => (isGame ? [gameKey(g)] : g.playerIds).forEach(v => {
+    const e = m.get(v) || { v, label: isGame ? titleOf(g) : nameOf(v), n: 0, at: 0 };
+    e.n++; e.at = Math.max(e.at, g.startedAt || 0); m.set(v, e);
+  }));
+  const opts = [...m.values()].sort((a, b) => b.n - a.n || b.at - a.at);
+  const cur = (isGame ? f.game : f.player) || '';
+  const row = (v, label, n) => `<li><button class="opt-row ${v === cur ? 'on' : ''}" style="width:100%;text-align:left" data-act="hfSet" data-kind="${kind}" data-v="${esc(v)}" role="radio" aria-checked="${v === cur}">
+      <span class="radio"></span><span class="row-txt"><span class="row-t">${esc(label)}</span><span class="row-s">${plural(n, 'partie', 'parties')}</span></span></button></li>`;
+  openSheet({ title: isGame ? 'Filtrer par jeu' : 'Filtrer par joueur',
+    body: `<ul class="card list" role="radiogroup">${row('', isGame ? 'Tous les jeux' : 'Tout le monde', base.length)}${opts.map(o => row(o.v, o.label, o.n)).join('')}</ul>` });
+}
+/** Statistiques des parties filtrées : victoires, record, gorgées pour les jeux à boire. */
+function histStats(list, f) {
+  const done = list.filter(g => g.status === 'done' && !isFree(modOf(g)));
+  if (!done.length) return '';
+  const agg = new Map(), byKey = new Map();
+  let record = null, sips = 0;
+  for (const g of done) {
+    const mod = modOf(g), names = namesOf(g), t = gameTotals(g), drink = isDrink(mod);
+    const w = drink ? [] : winners(mod, g), sideOf = i => (mod.sideOf ? mod.sideOf(g, i) : i);
+    g.playerIds.forEach((id, i) => {
+      const a = agg.get(id) || { played: 0, wins: 0, sips: 0, drink: 0 };
+      if (drink) { a.drink++; a.sips += t[sideOf(i)] || 0; } else { a.played++; if (w.includes(sideOf(i))) a.wins++; }
+      agg.set(id, a);
+    });
+    if (drink) sips += t.reduce((x, y) => x + y, 0);
+    if (f.player && !drink) {
+      const k = gameKey(g), e = byKey.get(k) || { label: titleOf(g), played: 0, wins: 0 };
+      e.played++; if (w.includes(sideOf(g.playerIds.indexOf(f.player)))) e.wins++; byKey.set(k, e);
+    }
+    if (f.game && !drink) {
+      const low = winnerMode(mod, g) === 'lowest';
+      const sides = f.player ? [sideOf(g.playerIds.indexOf(f.player))] : t.map((_, i) => i);
+      sides.forEach(i => { if (record === null || (low ? t[i] < record.v : t[i] > record.v)) record = { v: t[i], who: names[i] }; });
+    }
+  }
+  const tile = (v, l) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`;
+  const bars = (title, rows, hint) => {
+    if (rows.length < 2 && !hint) return '';
+    const max = Math.max(1, ...rows.map(r => r.v));
+    return `<section class="section"><h3 class="label">${title}</h3><div class="card pad bars">${rows.slice(0, 8).map(r =>
+      `<div class="bar-row"><span class="bar-l">${esc(r.label)}</span><span class="track"><i style="width:${r.v / max * 100}%"></i></span><span class="num">${r.txt}</span></div>`).join('')}</div>${hint ? `<p class="hint">${hint}</p>` : ''}</section>`;
+  };
+  const ranked = key => [...agg.entries()].map(([id, a]) => ({ label: nameOf(id), v: a[key], a })).filter(r => r.a[key === 'sips' ? 'drink' : 'played']).sort((a, b) => b.v - a.v);
+  let tiles = [], extra = '';
+  const onlyDrink = done.every(g => isDrink(modOf(g)));
+  if (f.player) {
+    const a = agg.get(f.player) || { played: 0, wins: 0, sips: 0, drink: 0 };
+    if (a.played) {
+      tiles = [tile(a.played, a.played > 1 ? 'parties terminées' : 'partie terminée'), tile(a.wins, a.wins > 1 ? 'victoires' : 'victoire'),
+        record ? tile(num(record.v), 'meilleur score') : tile(`${Math.round(a.wins / a.played * 100)} %`, 'de victoires')];
+    } else tiles = [tile(a.drink, a.drink > 1 ? 'parties' : 'partie'), tile(a.sips, a.sips > 1 ? 'gorgées' : 'gorgée'), tile(num(Math.round(a.sips / Math.max(1, a.drink) * 10) / 10), 'gorgées par partie')];
+    if (!f.game) extra = bars('Par jeu', [...byKey.values()].sort((x, y) => y.played - x.played).map(e => ({ label: e.label, v: e.wins / e.played, txt: `${e.wins}/${e.played}` })), byKey.size ? 'Victoires / parties' : '');
+  } else if (onlyDrink) {
+    const r = ranked('sips');
+    tiles = [tile(done.length, done.length > 1 ? 'parties' : 'partie'), tile(sips, sips > 1 ? 'gorgées en tout' : 'gorgée'), r.length ? tile(r[0].v, `gorgées · ${esc(r[0].label)}`) : ''];
+    extra = bars('Gorgées', r.map(x => ({ label: x.label, v: x.v, txt: num(x.v) })));
+  } else {
+    const r = ranked('wins').sort((x, y) => y.v - x.v || y.v / y.a.played - x.v / x.a.played);
+    const top = r.filter(x => x.v && x.v === r[0].v);   // ex æquo : on les cite tous (au-delà de deux, leur nombre)
+    const who = top.length > 2 ? `${top.length} ex æquo` : top.map(x => esc(x.label)).join(', ');
+    tiles = [tile(done.length, done.length > 1 ? 'parties terminées' : 'partie terminée'),
+      top.length ? tile(top[0].v, `${top[0].v > 1 ? 'victoires' : 'victoire'} · ${who}`) : tile(0, 'victoire'),
+      record ? tile(num(record.v), `record · ${esc(record.who)}`) : ''];
+    // la barre montre le taux de victoire : « 1/2 » remplit la moitié
+    extra = bars('Victoires', r.map(x => ({ label: x.label, v: x.v / x.a.played, txt: `${x.v}/${x.a.played}` })), 'Victoires / parties jouées');
+  }
+  return `<section class="section"><h2 class="label">Statistiques</h2><div class="tiles">${tiles.join('')}</div></section>${extra}`;
+}
 
 function confetti() {
   const box = document.getElementById('conf'); if (!box) return;
@@ -396,7 +485,7 @@ function playerPlaces(id) {
     .map(g => {
       const mod = modOf(g), i = g.playerIds.indexOf(id), side = mod.sideOf ? mod.sideOf(g, i) : i;
       const rows = ranking(mod, g), row = rows.find(r => r.i === side);
-      return { place: row ? row.rank : rows.length, of: rows.length, label: `${mod.name} · ${shortDate(g.endedAt || g.startedAt)}` };
+      return { place: row ? row.rank : rows.length, of: rows.length, label: `${titleOf(g)} · ${shortDate(g.endedAt || g.startedAt)}` };
     });
 }
 
@@ -458,12 +547,12 @@ function menuSheet() {
   const g = gameById(route.params.id); if (!g) return;
   const done = g.status === 'done';
   openSheet({
-    title: modOf(g).name,
+    title: esc(titleOf(g)),
     sub: playerNamesOf(g).map(esc).join(', '),
     body: `<ul class="card list">
         <li><button class="row" data-act="rules" data-game="${g.gameId}">${icon('book')}<div class="row-txt"><span class="row-t">Règles du jeu</span></div></button></li>
         ${isFree(modOf(g)) ? '' : `<li><button class="row" data-act="share">${icon('share')}<div class="row-txt"><span class="row-t">Partager les scores</span></div></button></li>`}
-        ${!done && (isFree(modOf(g)) || (isDrink(modOf(g)) && played(g))) ? `<li><button class="row" data-act="endGame">${icon('check')}<div class="row-txt"><span class="row-t">Terminer la partie</span></div></button></li>` : ''}
+        ${!done && (isFree(modOf(g)) || ((isDrink(modOf(g)) || manualOf(modOf(g), g)) && played(g))) ? `<li><button class="row" data-act="endGame">${icon('check')}<div class="row-txt"><span class="row-t">Terminer la partie</span></div></button></li>` : ''}
         ${played(g) && !isFree(modOf(g)) ? `<li><button class="row" data-act="editList">${icon('edit')}<div class="row-txt"><span class="row-t">Modifier une manche</span></div></button></li>` : ''}
       </ul>
       <button class="btn btn-danger" data-act="deleteGame">${done ? 'Supprimer cette partie' : 'Abandonner la partie'}</button>`
@@ -510,8 +599,7 @@ function playerSheet(id) {
   const p = playerById(id); if (!p) return;
   const s = playerStats(db, getGame, id);
   const inGames = db.games.some(g => g.playerIds.includes(id));
-  const byGame = Object.entries(s.byGame);
-  const max = Math.max(1, ...byGame.map(([, v]) => v.played));
+  const byGame = Object.entries(s.byGame).sort(([, x], [, y]) => y.played - x.played);
   openSheet({
     title: esc(p.name),
     body: `<div class="tiles"><div class="tile"><b>${s.played}</b><span>parties terminées</span></div>
@@ -520,8 +608,9 @@ function playerSheet(id) {
       ${s.played > 1 ? `<section class="section"><h3 class="label">Places sur les dernières parties</h3>
         <div class="card pad">${placeChart({ id: 'ch-places', points: playerPlaces(id), animate: true })}</div></section>` : ''}
       ${byGame.length ? `<section class="section"><h3 class="label">Par jeu</h3><div class="card pad bars">${byGame.map(([gid, v]) =>
-        `<div class="bar-row"><span style="width:96px">${(getGame(gid) || { name: gid }).name}</span><span class="track"><i style="width:${v.played / max * 100}%"></i></span><span class="num">${v.wins}/${v.played}</span></div>`).join('')}
+        `<div class="bar-row"><span class="bar-l">${esc(v.label || (getGame(gid) || { name: gid }).name)}</span><span class="track"><i style="width:${v.wins / v.played * 100}%"></i></span><span class="num">${v.wins}/${v.played}</span></div>`).join('')}
         </div><p class="hint">Victoires / parties</p></section>` : ''}
+      ${inGames ? `<ul class="card list"><li><button class="row" data-act="histOf" data-id="${id}">${icon('history')}<div class="row-txt"><span class="row-t">Voir ses parties</span><span class="row-s">Historique et statistiques</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li></ul>` : ''}
       <section class="section"><h3 class="label">Nom</h3><div class="add-row">
         <input class="field" id="pname" type="text" maxlength="16" value="${esc(p.name)}" aria-label="Nom du joueur" data-enter="playerRename" data-id="${id}">
         <button class="icon-btn" data-act="playerRename" data-id="${id}" aria-label="Enregistrer le nom">${icon('check')}</button></div></section>
@@ -531,7 +620,7 @@ function playerSheet(id) {
 
 function shareText(g) {
   const mod = modOf(g), names = namesOf(g), rows = ranking(mod, g);
-  return `${mod.name} — ${progressOf(g).label}\n\n` + rows.map(r => `${r.rank}. ${names[r.i]} — ${r.total} pts`).join('\n') + '\n\nAvec Ardoise';
+  return `${titleOf(g)} — ${progressOf(g).label}\n\n` + rows.map(r => `${r.rank}. ${names[r.i]} — ${r.total} pts`).join('\n') + '\n\nAvec Ardoise';
 }
 
 /* ═══════════════ API offerte aux modules de jeu ═══════════════ */
@@ -574,10 +663,57 @@ const api = {
 GAMES.forEach(m => on(m.actions(api)));
 
 /* ═══════════════ Actions ═══════════════ */
-function gamesByRecency() {
+/** Option principale de l'écran « Nouvelle partie » : choix, texte (nom du jeu) ou nombre avec raccourcis. */
+function mainOption(o) {
+  const v = setup.options[o.key];
+  const lbl = `<h2 class="label"><label for="opt-${o.key}">${o.label}</label></h2>`;
+  if (o.type === 'text') return `<section class="section">${lbl}
+    <input class="field" id="opt-${o.key}" type="text" maxlength="${o.max || 20}" autocomplete="off" autocapitalize="sentences" enterkeyhint="done"
+      placeholder="${esc(o.placeholder || '')}" value="${esc(v || '')}" data-input="setOptText" data-k="${o.key}" data-enter="blurField"></section>`;
+  if (o.type === 'number') return `<section class="section">${lbl}
+    <div class="num-pick"><input class="field num" id="opt-${o.key}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done"
+      value="${esc(v ?? '')}" data-input="setOptNum" data-k="${o.key}" data-enter="blurField">
+      ${(o.presets || []).map(p => `<button class="chip ${+v === p ? 'on' : ''}" data-act="setOptPreset" data-k="${o.key}" data-v="${p}" aria-pressed="${+v === p}">${num(p)}</button>`).join('')}</div></section>`;
+  if (o.type === 'multi') {
+    const sel = Array.isArray(v) ? v : [];
+    return `<section class="section"><h2 class="label">${o.label}</h2>
+      <div class="packs" role="group" aria-label="${esc(o.label)}">${o.choices.map(c => {
+        const on = sel.includes(c.id);
+        return `<button class="pack ${on ? 'on' : ''} ${c.hot ? 'hot' : ''}" role="checkbox" aria-checked="${on}" data-act="setOptMulti" data-k="${o.key}" data-v="${c.id}">
+          ${icon(c.icon || 'cards', 22)}<span class="pack-t"><b>${c.name}</b><span class="pack-d">${c.desc}</span></span><span class="pack-ok">${icon('check', 16)}</span></button>`;
+      }).join('')}</div>${o.desc ? `<p class="hint">${o.desc(setup.options)}</p>` : ''}</section>`;
+  }
+  return `<section class="section"><h2 class="label">${o.label}</h2>
+    ${segmented(o.choices, v, 'setOptMain', o.label, { k: o.key })}${o.desc && o.desc(setup.options) ? `<p class="hint">${o.desc(setup.options)}</p>` : ''}</section>`;
+}
+/** Jeux proposés dans « Nouvelle partie » : les plus récents d'abord, les jeux enregistrés parmi eux. */
+function pickerEntries() {
   const last = {};
-  db.games.forEach(g => { last[g.gameId] = Math.max(last[g.gameId] || 0, g.startedAt || 0); });
-  return GAMES.slice().sort((a, b) => (last[b.id] || 0) - (last[a.id] || 0));
+  db.games.forEach(g => { const k = gameKey(g); last[k] = Math.max(last[k] || 0, g.startedAt || 0); });
+  const libre = getGame('libre');
+  const mods = GAMES.filter(m => m !== libre).map(m => ({ id: m.id, name: m.name, tagline: m.tagline, drink: isDrink(m), at: last[m.id] || 0 }));
+  const mine = libre ? (db.prefs.customGames || []).map(t => ({ id: 'libre', t: t.name, name: t.name, tagline: libre.describe(t.options),
+    at: Math.max(t.at || 0, last[`libre:${t.name.toLowerCase()}`] || 0) })) : [];
+  const byRecency = (a, b) => b.at - a.at;
+  return {
+    soft: [...mods.filter(e => !e.drink), ...mine].sort(byRecency),
+    drink: mods.filter(e => e.drink).sort(byRecency),
+    other: libre ? { id: 'libre', name: libre.name, tagline: libre.tagline, ic: 'plus' } : null
+  };
+}
+/** Compteur libre : reprend un jeu enregistré, ou part de zéro. */
+function applyTemplate(name) {
+  const mod = getGame('libre'), key = String(name || '').toLowerCase();
+  const t = key ? (db.prefs.customGames || []).find(x => x.name.toLowerCase() === key) : null;
+  setup.options = { ...mod.defaultOptions(), ...(t ? t.options : {}), name: t ? t.name : '' };
+  setup.template = t ? t.name : null;
+}
+/** Un jeu libre nommé est gardé avec ses réglages (12 au plus, le plus récent d'abord). */
+function saveTemplate(o) {
+  const { name, ...options } = o;
+  const list = (db.prefs.customGames || []).filter(t => t.name.toLowerCase() !== name.toLowerCase());
+  list.unshift({ name, options, at: Date.now() });
+  db.prefs.customGames = list.slice(0, 12);
 }
 function startSetup(gameId) {
   const last = db.games.slice().sort((a, b) => b.startedAt - a.startedAt)[0];
@@ -608,6 +744,7 @@ on({
   open: d => { const g = gameById(d.id); if (!g) return; if (g.status === 'playing') db.current = g.id, save(); go(g.status === 'done' ? 'end' : 'game', { id: g.id }); },
   newGame: () => { startSetup(); go('newgame'); },
   pickGame: d => {
+    setup.template = null;
     if (isDrink(getGame(d.g)) && !db.prefs.adult) {
       openSheet({ title: 'Jeux à boire',
         body: `<p class="rule-p">Ces jeux sont réservés aux personnes majeures.</p>
@@ -616,7 +753,9 @@ on({
           <button class="btn btn-primary" data-act="adultOk" data-g="${d.g}">J’ai 18 ans ou plus</button></div>` });
       return;
     }
-    initSetupGame(d.g, db.games.slice().sort((a, b) => b.startedAt - a.startedAt)[0]); render({ enter: true });
+    initSetupGame(d.g, db.games.slice().sort((a, b) => b.startedAt - a.startedAt)[0]);
+    if (d.g === 'libre') applyTemplate(d.t);
+    render({ enter: true });
   },
   adultOk: d => { db.prefs.adult = true; save(); closeSheet(true); initSetupGame(d.g, db.games.slice().sort((a, b) => b.startedAt - a.startedAt)[0]); render({ enter: true }); },
   setupName: v => { setup.typing = v; },
@@ -633,6 +772,32 @@ on({
   setFormat: d => { setup.format = d.v; closeSheet(true); render(); },
   setupOptions: optionsSheet,
   setOptMain: d => { setup.options[d.k] = d.v; render(); },
+  setOptText: (v, el) => {
+    setup.options[el.dataset.k] = v;
+    const mod = getGame(setup.gameId), t = document.querySelector('.tb-title');   // titre en direct (« Autre jeu » → « Mölkky »)
+    if (mod.title && t) t.textContent = mod.title({ options: { ...setup.options, name: String(v).trim() } });
+  },
+  setOptNum: (v, el) => {
+    const n = parseInt(String(v).replace(/\D/g, ''), 10);
+    setup.options[el.dataset.k] = Number.isFinite(n) ? n : '';
+    document.querySelectorAll(`.chip[data-act="setOptPreset"][data-k="${el.dataset.k}"]`).forEach(c => {
+      const on = +c.dataset.v === n; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on);
+    });
+  },
+  setOptPreset: d => { setup.options[d.k] = +d.v; render(); },
+  setOptMulti: d => {
+    const cur = Array.isArray(setup.options[d.k]) ? setup.options[d.k] : [];
+    const next = cur.includes(d.v) ? cur.filter(x => x !== d.v) : [...cur, d.v];
+    if (!next.length) { toast('Gardez au moins une catégorie'); return; }
+    setup.options[d.k] = next; render();
+  },
+  blurField: (v, el) => el.blur(),
+  tplRemove: () => {
+    const name = setup.template; if (!name) return;
+    db.prefs.customGames = (db.prefs.customGames || []).filter(t => t.name.toLowerCase() !== name.toLowerCase());
+    save(); toast(`« ${name} » retiré de vos jeux`);
+    setup.gameId = null; setup.template = null; render({ enter: 'back' });
+  },
   endGame: () => {
     const g = gameById(route.params.id);
     if (!g || !confirm(isFree(modOf(g)) ? 'Terminer la partie maintenant ?' : 'Terminer la partie maintenant ? Le classement actuel devient le résultat final.')) return;
@@ -654,6 +819,7 @@ on({
     const g = { id: uid('g'), gameId: mod.id, status: 'playing', startedAt: Date.now(), endedAt: null,
       playerIds: setup.playerIds.slice(), format: setup.format, options: { ...setup.options }, dealer: 0 };
     mod.setup(g);
+    if (mod.id === 'libre' && g.options.name) saveTemplate(g.options);
     db.games.push(g); db.current = g.id; setup = null; save();
     go('round', { id: g.id });
   },
@@ -684,7 +850,7 @@ on({
       return;
     }
     // une partie arrêtée à la main (« Terminer la partie ») reste terminée
-    const manual = typeof mod.manualEnd === 'function' ? mod.manualEnd(g) : mod.manualEnd;
+    const manual = manualOf(mod, g);
     if (g.status === 'done' && !over && mod.prepareRound && !manual) {
       g.status = 'playing'; g.endedAt = null; g.cur = g.rounds.length; mod.prepareRound(g); db.current = g.id;
       save(); toast(`Manche ${r + 1} modifiée · la partie reprend`);
@@ -696,6 +862,10 @@ on({
     render();
   },
   menu: menuSheet,
+  hfGame: () => filterSheet('game'),
+  hfPlayer: () => filterSheet('player'),
+  hfSet: d => { route.params[d.kind] = d.v || null; closeSheet(true); render({ enter: 'fade' }); window.scrollTo(0, 0); },
+  histOf: d => go('history', { player: d.id }),
   chartFocus: d => { route.params.focus = +d.i; render(); },
   rules: d => {
     const m = getGame(d.game);

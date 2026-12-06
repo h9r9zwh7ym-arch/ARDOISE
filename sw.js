@@ -3,7 +3,7 @@
 // est servi depuis la copie locale, puis sa dernière version est téléchargée discrètement.
 // Si un fichier a changé, la page est prévenue (« ardoise-updated ») et applique la mise à jour.
 // Hors réseau, le téléchargement échoue en silence et rien ne casse.
-const CACHE = 'ardoise-v10';
+const CACHE = 'ardoise-v11';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
   './src/styles.css', './src/app.js',
@@ -18,7 +18,8 @@ const CORE = [
   './src/games/shared/cards.js',
   './src/games/purple/index.js', './src/games/purple/logic.js', './src/games/purple/rules-fr.js',
   './src/games/pyramide/index.js', './src/games/pyramide/logic.js', './src/games/pyramide/rules-fr.js',
-  './src/games/tournee/index.js', './src/games/tournee/logic.js', './src/games/tournee/cards.js', './src/games/tournee/rules-fr.js',
+  './src/games/tournee/index.js', './src/games/tournee/logic.js', './src/games/tournee/cards.js', './src/games/tournee/packs.js', './src/games/tournee/rules-fr.js',
+  './src/games/libre/index.js', './src/games/libre/logic.js', './src/games/libre/rules-fr.js',
   './fonts/fraunces-latin.woff2', './fonts/manrope-latin.woff2',
   './icons/apple-touch-icon.png', './icons/icon-192.png'
 ];
