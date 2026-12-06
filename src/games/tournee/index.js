@@ -1,20 +1,19 @@
 /* Module « Tournée » (jeu à boire, façon Picolo) pour Ardoise.
-   Des cartes défis, votes, duels et règles qui citent les joueurs, en catégories à mélanger
-   (Soirée, Je n'ai jamais, Qui de nous ?, Action ou vérité, Coquin). Pas de score : on joue,
+   Des cartes qui citent les joueurs, réparties en jeux à mélanger : les classiques (Soirée,
+   Je n'ai jamais, Qui de nous ?, Action ou vérité, 7 secondes), ceux qui font débattre (Débat,
+   Sans filtre, Tu préfères, C'est un 10, Paranoïa) et Coquin (18+). Pas de score : on joue,
    l'app se charge de tirer les joueurs équitablement, de ne pas répéter les cartes d'une soirée
-   à l'autre et d'annoncer la fin des règles en cours. */
+   à l'autre, d'annoncer la fin des règles en cours, et fournit chrono et question secrète. */
 import * as T from './logic.js';
 import { CARDS, TYPES, PACKS } from './cards.js';
 import { RULES_HTML } from './rules-fr.js';
 import { icon, plural, buzz } from '../../core/ui.js';
 
-const packCount = id => CARDS.filter(c => (c.p || 'soiree') === id).length;
 const OPTIONS = [
-  { key: 'packs', label: 'Catégories', type: 'multi', prominent: true, def: ['soiree'],
-    choices: PACKS.map(p => ({ ...p, desc: `${p.desc} · ${packCount(p.id)} cartes` })),
+  { key: 'packs', label: 'Jeux', type: 'multi', prominent: true, def: ['soiree', 'debat'], choices: PACKS,
     desc: o => (packsOf(o).includes('hot')
       ? 'Coquin : personne n’est obligé de répondre ou d’agir, on peut toujours boire à la place. Un défi à deux demande l’accord des deux.'
-      : 'Choisissez une ou plusieurs catégories : elles se mélangent à parts égales.') },
+      : 'Choisissez un ou plusieurs jeux : leurs cartes se mélangent à parts égales.') },
   { key: 'level', label: 'Gorgées', type: 'choice', prominent: true, def: 'normal',
     choices: [['soft', 'Légères'], ['normal', 'Normales'], ['strong', 'Corsées']],
     desc: o => ({ soft: '1 ou 2 gorgées par carte.', normal: '1 à 3 gorgées par carte.', strong: '2 à 4 gorgées par carte (le double pour les gages).' })[o.level] },
@@ -22,16 +21,17 @@ const OPTIONS = [
     choices: [['40', '40 cartes'], ['80', '80 cartes'], ['0', 'Sans fin']],
     desc: o => (+o.length ? `La partie s’arrête après ${o.length} cartes.` : 'Vous arrêtez quand vous voulez, depuis le menu ⋯.') },
   { key: 'dares', label: 'Défis et duels', type: 'toggle', def: true, desc: () => 'Des gages à relever, seul ou à deux (hors « Action ou vérité »).' },
-  { key: 'virus', label: 'Règles', type: 'toggle', def: true, desc: () => 'Des règles qui durent quelques cartes (interdit de dire « oui »…). L’app annonce leur fin.' }
+  { key: 'virus', label: 'Règles', type: 'toggle', def: true, desc: () => 'Des règles qui durent quelques cartes (avocat du diable, téléphones au centre de la table…). L’app annonce leur fin.' }
 ];
 const BLOCKED = { dares: ['dare', 'duel'], virus: ['virus'] };
-const ICON = { all: 'players', never: 'glass', vote: 'players', most: 'players', duel: 'star', dare: 'star', tod: 'star', give: 'glass', game: 'cards', prefer: 'cards', virus: 'alert', end: 'check' };
+const ICON = { all: 'players', never: 'glass', vote: 'players', most: 'players', duel: 'star', dare: 'star', tod: 'star', give: 'glass', game: 'cards',
+  prefer: 'split', virus: 'alert', end: 'check', debat: 'scale', filtre: 'chat', dix: 'heart', para: 'eye', chrono: 'timer' };
 
 const BY_ID = new Map(CARDS.map(c => [c.id, c]));
 const byId = id => BY_ID.get(id);
 const limitOf = game => +game.options.length || 0;
-/** Catégories choisies (les parties d'avant les catégories jouent « Soirée »). */
-const packsOf = o => { const p = (Array.isArray(o.packs) ? o.packs : []).filter(id => PACKS.some(x => x.id === id)); return p.length ? p : ['soiree']; };
+/** Jeux choisis, dans l'ordre de la liste (les parties d'avant les jeux jouent « Soirée »). */
+const packsOf = o => { const sel = Array.isArray(o.packs) ? o.packs : [], p = PACKS.filter(x => sel.includes(x.id)).map(x => x.id); return p.length ? p : ['soiree']; };
 const cardsFor = game => { const p = packsOf(game.options); return CARDS.filter(c => p.includes(c.p || 'soiree')); };
 const allow = game => card => !Object.entries(BLOCKED).some(([k, types]) => game.options[k] === false && types.includes(card.t));
 
@@ -50,10 +50,44 @@ function markSeen(id) {
 const COUNTED = {
   all: ['carte collective', 'cartes collectives'], never: ['« Je n’ai jamais »', '« Je n’ai jamais »'], vote: ['vote', 'votes'],
   duel: ['duel', 'duels'], dare: ['défi', 'défis'], give: ['cadeau', 'cadeaux'], game: ['mini-jeu', 'mini-jeux'],
-  prefer: ['dilemme', 'dilemmes'], virus: ['règle lancée', 'règles lancées'], tod: ['action ou vérité', 'actions ou vérités']
+  prefer: ['dilemme', 'dilemmes'], virus: ['règle lancée', 'règles lancées'], tod: ['action ou vérité', 'actions ou vérités'],
+  debat: ['débat', 'débats'], filtre: ['question sans filtre', 'questions sans filtre'], dix: ['« C’est un 10 »', '« C’est un 10 »'],
+  para: ['question secrète', 'questions secrètes'], chrono: ['chrono', 'chronos']
 };
 
 let anim = '';   // 'in' (carte suivante) ou 'back' (précédente)
+
+/* Chrono intégré à certaines cartes (7 secondes, débat) : un seul à la fois, arrêté en changeant de carte. */
+let ticking = null;
+function stopTimer() { if (ticking) { clearInterval(ticking); ticking = null; } }
+function startTimer(el, s) {
+  stopTimer();
+  const end = Date.now() + s * 1000, n = el.querySelector('.tc-tn'), l = el.querySelector('.tc-tl');
+  el.style.setProperty('--t', `${s}s`);
+  el.classList.remove('run', 'done'); void el.offsetWidth; el.classList.add('run');   // relance la barre
+  l.textContent = 'Toucher pour relancer';
+  const tick = () => {
+    if (!el.isConnected) { stopTimer(); return; }
+    const left = Math.ceil((end - Date.now()) / 1000);
+    if (left > 0) { n.textContent = `${left} s`; return; }
+    stopTimer(); el.classList.remove('run'); el.classList.add('done');
+    l.textContent = 'Temps écoulé !'; n.textContent = '0 s'; buzz([70, 50, 70]);
+  };
+  tick(); ticking = setInterval(tick, 100);
+}
+
+/* Carte trop longue pour l'écran (petit téléphone, longue consigne) : on resserre la carte (marges, aide masquée),
+   puis on réduit le texte, au plus jusqu'à 18 px, jusqu'à ce qu'elle tienne au-dessus de la barre du bas.
+   Les consignes et options suivent (tailles en em). Au pire, la carte défile. */
+function fitCard() {
+  const card = document.querySelector('.tc'), x = card && card.querySelector('.tc-x'), bar = document.getElementById('bar');
+  if (!x || !bar) return;
+  let top = 0;
+  for (let el = card; el; el = el.offsetParent) top += el.offsetTop;   // position sans l'animation d'entrée
+  const room = innerHeight - bar.offsetHeight - (top - scrollY) - 12;
+  if (card.offsetHeight > room) card.classList.add('tc-tight');
+  for (let size = 26; card.offsetHeight > room && size >= 18; size--) x.style.fontSize = `${size}px`;
+}
 
 function draw(api, game) {
   const c = T.next(game.st, { byId, names: api.names(game), level: game.options.level, allow: allow(game), refill: () => T.makeOrder(cardsFor(game), loadSeen()) });
@@ -66,11 +100,11 @@ function roundScreen(api, game) {
   const k = st.shown.slice(0, st.cur + 1).filter(x => x.t !== 'end').length;
   const rules = st.active.length;
   const html = c ? `
-    <button class="tc tc-${c.t} ${c.p === 'hot' ? 'tc-hot' : ''} ${anim}" data-act="to.next" aria-label="Carte suivante">
+    <div class="tc tc-${c.t} ${c.p === 'hot' ? 'tc-hot' : ''} ${anim}" data-act="to.next">
       <span class="tc-k">${c.p === 'hot' ? `${icon('flame', 18)}Coquin · ` : icon(ICON[c.t] || 'cards', 18)}${TYPES[c.t]}</span>
       <span class="tc-x">${c.html}</span>
-      <span class="tc-h">Touchez pour continuer</span>
-    </button>
+      <span class="tc-h" aria-hidden="true">Touchez la carte pour continuer</span>
+    </div>
     ${rules ? `<button class="link center" data-act="to.rules">${icon('alert', 16, 'style="display:inline;vertical-align:-3px"')} ${plural(rules, 'règle en cours', 'règles en cours')}</button>` : ''}`
     : '<div class="empty"><p>Plus de cartes disponibles avec ces réglages.</p></div>';
   anim = '';
@@ -78,6 +112,7 @@ function roundScreen(api, game) {
     title: lim ? `Carte ${k} sur ${lim}` : `Carte ${k}`, sub: 'Tournée',
     right: `<button class="icon-btn" data-act="menu" aria-label="Options de la partie">${icon('more')}</button>`,
     body: `${lim ? `<div class="track" aria-hidden="true"><i style="width:${Math.min(1, k / lim) * 100}%"></i></div>` : ''}${html}`,
+    after: fitCard,
     bar: `<div class="tc-nav"><button class="btn btn-secondary" data-act="to.back" aria-label="Carte précédente" ${st.cur > 0 ? '' : 'disabled'}>${icon('back', 22)}</button>
       <button class="btn btn-primary" data-act="to.next">${lim && k >= lim && st.cur === st.shown.length - 1 ? 'Terminer la tournée' : 'Carte suivante'} ${icon('next', 20)}</button></div>`
   };
@@ -88,7 +123,7 @@ export default {
   kind: 'drink',
   free: true,            // pas de score : l'écran de jeu est le paquet de cartes
   name: 'Tournée',
-  tagline: 'Défis, votes, action ou vérité… · façon Picolo',
+  tagline: 'Défis, débats, questions sans filtre…',
   players: { min: 2, max: 16 },
   winner: 'highest',
   formats: [],
@@ -100,7 +135,8 @@ export default {
   visibleOptions() { return OPTIONS; },
   optionsSummary(o) {
     const off = OPTIONS.filter(d => d.type === 'toggle' && o[d.key] === false).map(d => d.label.toLowerCase());
-    const packs = packsOf(o).map(id => PACKS.find(p => p.id === id).name).join(', ');
+    const names = packsOf(o).map(id => PACKS.find(p => p.id === id).name);
+    const packs = names.length > 3 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ');
     return [packs, +o.length ? `${o.length} cartes` : 'Sans fin', off.length ? `sans ${off.join(', ')}` : ''].filter(Boolean).join(' · ');
   },
 
@@ -145,6 +181,7 @@ export default {
     const g = () => api.game();
     return {
       'to.next': () => {
+        stopTimer();
         const game = g(), st = game.st, lim = limitOf(game);
         if (lim && T.playedCount(st) >= lim && st.cur === st.shown.length - 1) { api.endGame(game); return; }
         const c = draw(api, game);
@@ -152,7 +189,10 @@ export default {
         anim = 'in'; buzz(c.t === 'virus' || c.t === 'end' ? [20, 40, 20] : 8);
         api.save(); api.render();
       },
-      'to.back': () => { const game = g(); T.back(game.st); anim = 'back'; api.save(); api.render(); },
+      'to.back': () => { stopTimer(); const game = g(); T.back(game.st); anim = 'back'; api.save(); api.render(); },
+      'to.timer': (d, el) => startTimer(el, +d.s || 7),
+      // question secrète : visible tant que le doigt appuie (ui.js, data-hold) ; au clavier, Entrée l'affiche ou la cache
+      'to.peek': (d, el, e) => { if (e && e.detail === 0) el.classList.toggle('held'); },
       'to.rules': () => {
         const st = g().st;
         api.sheet({ title: 'Règles en cours', body: `<ul class="card list claims">${st.active.map(v => `<li class="claim">${v.html}</li>`).join('')}</ul>

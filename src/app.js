@@ -9,7 +9,7 @@ import {
   toast, openSheet, closeSheet, shake, buzz, shortDate
 } from './core/ui.js';
 
-const VERSION = '1.8';
+const VERSION = '1.9';
 const store = createStore(localStorage);
 let db = store.load();
 let route = { name: 'home', params: {} };
@@ -676,10 +676,12 @@ function mainOption(o) {
       ${(o.presets || []).map(p => `<button class="chip ${+v === p ? 'on' : ''}" data-act="setOptPreset" data-k="${o.key}" data-v="${p}" aria-pressed="${+v === p}">${num(p)}</button>`).join('')}</div></section>`;
   if (o.type === 'multi') {
     const sel = Array.isArray(v) ? v : [];
+    // choix regroupés (c.group) : un intertitre discret à chaque nouveau groupe
+    const head = (c, k) => (c.group && c.group !== (o.choices[k - 1] || {}).group ? `<p class="packs-g">${esc(c.group)}</p>` : '');
     return `<section class="section"><h2 class="label">${o.label}</h2>
-      <div class="packs" role="group" aria-label="${esc(o.label)}">${o.choices.map(c => {
+      <div class="packs" role="group" aria-label="${esc(o.label)}">${o.choices.map((c, k) => {
         const on = sel.includes(c.id);
-        return `<button class="pack ${on ? 'on' : ''} ${c.hot ? 'hot' : ''}" role="checkbox" aria-checked="${on}" data-act="setOptMulti" data-k="${o.key}" data-v="${c.id}">
+        return `${head(c, k)}<button class="pack ${on ? 'on' : ''} ${c.hot ? 'hot' : ''}" role="checkbox" aria-checked="${on}" data-act="setOptMulti" data-k="${o.key}" data-v="${c.id}">
           ${icon(c.icon || 'cards', 22)}<span class="pack-t"><b>${c.name}</b><span class="pack-d">${c.desc}</span></span><span class="pack-ok">${icon('check', 16)}</span></button>`;
       }).join('')}</div>${o.desc ? `<p class="hint">${o.desc(setup.options)}</p>` : ''}</section>`;
   }
@@ -788,7 +790,7 @@ on({
   setOptMulti: d => {
     const cur = Array.isArray(setup.options[d.k]) ? setup.options[d.k] : [];
     const next = cur.includes(d.v) ? cur.filter(x => x !== d.v) : [...cur, d.v];
-    if (!next.length) { toast('Gardez au moins une catégorie'); return; }
+    if (!next.length) { toast('Gardez au moins un jeu'); return; }
     setup.options[d.k] = next; render();
   },
   blurField: (v, el) => el.blur(),

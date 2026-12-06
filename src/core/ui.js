@@ -20,6 +20,16 @@ export function installDispatcher(root = document) {
     const el = e.target.closest('[data-enter]');
     if (el && e.key === 'Enter') { const fn = ACTIONS[el.dataset.enter]; if (fn) { e.preventDefault(); fn(el.value, el, e); } }
   });
+  // [data-hold] : la classe « held » reste posée tant que le doigt appuie (contenu secret à lire)
+  root.addEventListener('pointerdown', e => {
+    const el = e.target.closest('[data-hold]');
+    if (!el) return;
+    el.classList.add('held');
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* pas de capture : tant pis */ }
+  });
+  const release = () => document.querySelectorAll('[data-hold].held').forEach(el => el.classList.remove('held'));
+  ['pointerup', 'pointercancel'].forEach(t => root.addEventListener(t, release));
+  root.addEventListener('contextmenu', e => { if (e.target.closest('[data-hold]')) e.preventDefault(); });
 }
 
 export const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -58,7 +68,13 @@ const P = {
   caret: '<path d="M7 10l5 5 5-5"/>',
   hand: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5V4a1.5 1.5 0 0 1 3 0v7.5M14 11.5V5.5a1.5 1.5 0 0 1 3 0V13"/><path d="M17 9.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.6a6 6 0 0 1-4.6-2.2L4.6 15a1.5 1.5 0 0 1 2.3-1.9L8 14.5"/>',
   flame: '<path d="M12 21c-3.8 0-6.5-2.7-6.5-6.3 0-3.2 2-5.2 3.4-7 .3 1.8 1.1 2.9 2.3 3.5-.1-3 1.2-5.6 3.5-7.2-.2 2.9 1.1 4.6 2.5 6.2 1.2 1.3 1.9 2.8 1.9 4.6 0 3.5-2.6 6.2-7.1 6.2z"/>',
-  cards: '<rect x="4" y="5" width="11" height="15" rx="2"/><path d="M9 3.6l9.4 2.5a1.6 1.6 0 0 1 1.1 2l-3 11"/>'
+  cards: '<rect x="4" y="5" width="11" height="15" rx="2"/><path d="M9 3.6l9.4 2.5a1.6 1.6 0 0 1 1.1 2l-3 11"/>',
+  timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 2.2M9.5 2.5h5M12 2.5V6M18.6 6.6l1.4-1.4"/>',
+  scale: '<path d="M12 4v16M8 20h8M5 7.5h14M5 7.5l-3 6.5a3 3 0 0 0 6 0zM19 7.5l-3 6.5a3 3 0 0 0 6 0z"/>',
+  chat: '<path d="M20.5 11.5a8.5 8 0 0 1-12.2 7.2L3.5 20l1.4-4a8.5 8 0 1 1 15.6-4.5z"/>',
+  split: '<path d="M6 3.5v4.5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V3.5M12 14v7M3.5 6L6 3.5 8.5 6M15.5 6L18 3.5 20.5 6"/>',
+  heart: '<path d="M12 20l-7.4-7.2a4.7 4.7 0 0 1 7.4-5.8 4.7 4.7 0 0 1 7.4 5.8z"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'
 };
 export function icon(name, size = 22, extra = '') {
   return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${P[name] || ''}</svg>`;
