@@ -1,6 +1,6 @@
 /* Pyramide — logique pure (testée). Règles : voir RULES.md dans ce dossier.
    L'app distribue les mains, retourne la pyramide et arbitre les bluffs (elle connaît les mains). */
-import { newDeck, shuffle, rankOf } from '../_shared/cards.js';
+import { newDeck, shuffle, rankOf } from '../shared/cards.js';
 
 export const HAND = 4;            // cartes par joueur
 export const MEMORY_SIPS = 2;     // gorgées par carte oubliée au test de mémoire

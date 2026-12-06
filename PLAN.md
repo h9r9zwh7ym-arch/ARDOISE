@@ -73,7 +73,7 @@ export default {
 };
 ```
 
-Les jeux à boire utilisent un paquet virtuel commun (`src/games/_shared/cards.js`) : l'app tire
+Les jeux à boire utilisent un paquet virtuel commun (`src/games/shared/cards.js`) : l'app tire
 et affiche les cartes, et compte les gorgées toute seule.
 
 Le noyau gère tout ce qui est commun aux jeux, et un module ne contient que ce qui est propre au

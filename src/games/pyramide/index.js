@@ -4,7 +4,7 @@
    À la fin, test de mémoire. Les gorgées sont comptées toutes seules. */
 import * as Y from './logic.js';
 import { RULES_HTML } from './rules-fr.js';
-import { cardHtml, rankOf, rankName, aRank, sipsRows, sipsActions, sipsStatus } from '../_shared/cards.js';
+import { cardHtml, rankOf, rankName, aRank, sipsRows, sipsActions, sipsStatus } from '../shared/cards.js';
 import { esc, avatar, icon, plural, buzz } from '../../core/ui.js';
 
 const OPTIONS = [
