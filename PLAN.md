@@ -38,7 +38,7 @@ src/
       RULES.md          règles retenues, variantes, sources, décisions
     skyjo/ jass/ president/ menteur/ blackjack/   même organisation (index.js, scoring.js, rules-fr.js, RULES.md)
     libre/              « Autre jeu » : compteur libre (pavé calculateur, jeux enregistrés)
-    purple/ pyramide/ tournee/   jeux à boire (logic.js testé ; tournee/cards.js + packs.js : 538 cartes)
+    purple/ pyramide/ tournee/   jeux à boire (logic.js testé ; tournee/cards.js + packs.js + talk.js : 740 cartes, 11 jeux)
 tests/                  npm test (node --test, sans dépendance)
 ```
 
@@ -55,7 +55,7 @@ export default {
   formats, defaultFormat,                  // ex. Classique, Éclair…
   options,                                 // variantes : { key, label, type, def, when?, desc, prominent? }
                                            //   type : 'toggle' | 'choice' | 'text' (nom) | 'number' (presets, max)
-                                           //        | 'multi' (choices { id, name, desc, icon, hot? }) ; prominent : sur l'écran principal
+                                           //        | 'multi' (choices { id, name, desc, icon, hot?, group? } ; group : intertitre) ; prominent : sur l'écran principal
   defaultOptions(), visibleOptions(opts, n), optionsSummary(opts, n), formatSummary(game, n),
   setup(game),                             // prépare les manches
   isOver(game),
@@ -141,6 +141,7 @@ est conservée intacte, par sécurité.
 | 7 | Graphiques (fin de partie, joueurs), optimisation, animations | ✅ fait |
 | 8 | Thème sombre noir ; section « Jeux à boire » : Purple, Pyramide, Tournée (façon Picolo, 184 cartes originales) | ✅ fait (à valider) |
 | 9 | « Autre jeu » : compteur pour tous les autres jeux (pavé calculateur, score cible ou manches, somme nulle, jeux enregistrés) ; Tournée en 5 catégories dont Coquin (538 cartes) ; historique filtrable par jeu et par joueur, avec statistiques | ✅ fait (à valider) |
+| 10 | Tournée : plus de cartes « bateau » ; 11 jeux en 3 groupes (Classiques, Pour débattre, 18+) dont Débat, Sans filtre, Tu préfères, C'est un 10, Paranoïa (question secrète à maintenir appuyé) et 7 secondes (chrono sur la carte) ; 740 cartes | ✅ fait (à valider) |
 
 Pour chaque jeu, on suit les mêmes étapes :
 

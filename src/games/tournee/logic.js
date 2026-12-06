@@ -1,6 +1,6 @@
 /* Tournée — logique pure (testée) : ordre des cartes, tirage équitable des joueurs,
    gorgées selon l'intensité, règles (virus) qui s'arrêtent d'elles-mêmes. */
-import { esc } from '../../core/ui.js';
+import { esc, icon } from '../../core/ui.js';
 
 /** Gorgées par carte selon l'intensité choisie : [min, max]. */
 export const LEVELS = { soft: [1, 2], normal: [1, 3], strong: [2, 4] };
@@ -8,21 +8,45 @@ export const LEVELS = { soft: [1, 2], normal: [1, 3], strong: [2, 4] };
 export const VIRUS_MIN = 6, VIRUS_MAX = 10, MAX_ACTIVE = 2;
 
 const SLOTS = ['A', 'B', 'C'];
-/** Consignes ajoutées par l'app aux cartes qui ne donnent que l'essentiel (catégories en plus de Soirée). */
+/** Consignes ajoutées par l'app aux cartes qui ne donnent que l'essentiel (tout sauf Soirée). */
 export const RULE = {
   never: 'Ceux qui l’ont déjà fait boivent {s}.',
   most: 'À trois, chacun pointe quelqu’un. Les plus désignés boivent {s}.',
-  tod: 'Ni l’un ni l’autre : {S}.'
+  tod: 'Ni l’un ni l’autre : {S}.',
+  prefer: 'À trois, chacun montre 1 ou 2 doigts. La minorité boit {s} et se justifie.',
+  debat: 'Pour ou contre ? À trois, pouce en haut ou en bas. Le camp le moins nombreux a 30 secondes pour convaincre quelqu’un d’en face, sinon il boit {s}.',
+  filtre: 'Réponds franchement, ou bois {S}.',
+  dix: 'À trois, chacun montre sa note avec ses doigts. La plus basse et la plus haute s’expliquent : la moins convaincante boit {s}.',
+  para: 'Réponds à voix haute par le prénom de quelqu’un ici. Il ou elle peut boire {s} pour connaître la question.',
+  chrono: 'Pas trois réponses avant la fin du chrono : {s}.'
 };
+/** Chrono intégré à la carte (secondes), par type. */
+export const TIMER = { debat: 30, chrono: 7 };
+/** Joueurs nécessaires, par type (Paranoïa : répondre par un prénom n'a de sens qu'à trois ou plus). */
+export const MIN_PLAYERS = { para: 3 };
+
+const timer = s => `<button type="button" class="tc-timer" data-act="to.timer" data-s="${s}">`
+  + `<span class="tc-tl" aria-live="polite">Lancer le chrono</span><span class="tc-tn">${s} s</span><i class="tc-tb" aria-hidden="true"></i></button>`;
+const secret = x => `<button type="button" class="tc-sec" data-act="to.peek" data-hold>`
+  + `<span class="tc-sec-h">${icon('eye', 22)}Maintenir pour lire</span><span class="tc-sec-q">${x}</span></button>`;
+
 /** Texte complet d'une carte, avant de remplacer les jetons ({A}, {s}…). */
 export function templ(card) {
-  if (card.t === 'tod') {
-    return `<span class="tc-q">{A}, action ou vérité ?</span><span class="tc-o"><i>Vérité</i>${card.v}</span>`
-      + `<span class="tc-o"><i>Action</i>${card.a}</span><span class="tc-r">${card.r || RULE.tod}</span>`;
+  const rule = def => `<span class="tc-r">${card.r || def}</span>`;
+  switch (card.t) {
+    case 'tod': return `<span class="tc-q">{A}, action ou vérité ?</span><span class="tc-o"><i>Vérité</i>${card.v}</span>`
+      + `<span class="tc-o"><i>Action</i>${card.a}</span>${rule(RULE.tod)}`;
+    case 'most': return `Qui de nous ${card.x} ?${rule(RULE.most)}`;
+    case 'prefer': return `<span class="tc-q">${card.q || 'Tu préfères…'}</span><span class="tc-o"><i>1</i>${card.a}</span>`
+      + `<span class="tc-o"><i>2</i>${card.b}</span>${rule(RULE.prefer)}`;
+    case 'debat': return `« ${card.x} »${rule(RULE.debat)}${timer(TIMER.debat)}`;
+    case 'filtre': return `${card.x}${rule(RULE.filtre)}`;
+    case 'dix': return `<span class="tc-q">C’est un 10, mais…</span>${card.x}${rule(RULE.dix)}`;
+    case 'para': return `<span class="tc-q">{A}, prends le téléphone et lis la question en secret.</span>${secret(card.x)}${rule(RULE.para)}`;
+    case 'chrono': return `${card.x}${rule(RULE.chrono)}${timer(TIMER.chrono)}`;
+    case 'never': return /\{[sS]\}/.test(card.x) ? card.x : `${card.x}${rule(RULE.never)}`;
+    default: return card.x;
   }
-  if (card.t === 'most') return `Qui de nous ${card.x} ?<span class="tc-r">${card.r || RULE.most}</span>`;
-  if (card.t === 'never' && !/\{[sS]\}/.test(card.x)) return `${card.x}<span class="tc-r">${card.r || RULE.never}</span>`;
-  return card.x;
 }
 /** Nombre de joueurs distincts cités par une carte ({A}, {B}, {C}). */
 export const slotsOf = card => SLOTS.filter(k => (templ(card) + (card.end || '')).includes(`{${k}}`)).length;
@@ -84,12 +108,14 @@ export function pickPlayers(k, named, rnd = Math.random) {
   return idx.sort((a, b) => named[a] - named[b]).slice(0, k);
 }
 
-const plural = n => `${n} gorgée${n > 1 ? 's' : ''}`;
+const plural = n => `${n}\u00a0gorgée${n > 1 ? 's' : ''}`;   // insécable : « 1 gorgée » jamais coupé
 /** Texte final : prénoms en gras, gorgées tirées selon l'intensité ({S} = le double). */
 export function resolve(text, names, picks, sips) {
   return text
     .replace(/\{([ABC])\}/g, (_, k) => `<b>${esc(names[picks[SLOTS.indexOf(k)]] ?? '?')}</b>`)
-    .replace(/\{s\}/g, plural(sips)).replace(/\{S\}/g, plural(2 * sips));
+    .replace(/\{s\}/g, plural(sips)).replace(/\{S\}/g, plural(2 * sips))
+    // typographie française : espace fine insécable avant « ? ! : ; » et dans les guillemets (pas de « ? » seul en début de ligne)
+    .replace(/ ([?!:;»])/g, '\u202f$1').replace(/« /g, '«\u202f');
 }
 export function rollSips(level, rnd = Math.random) {
   const [a, b] = LEVELS[level] || LEVELS.normal;
@@ -121,7 +147,7 @@ export function next(st, { byId, names, level = 'normal', allow = () => true, rn
   for (let guard = 0; guard < 2 * (st.order.length + 1); guard++) {
     if (st.pos >= st.order.length) { if (!refill) return null; st.order = refill(); st.pos = 0; }
     const card = byId(st.order[st.pos++]);
-    if (!card || slotsOf(card) > n || !allow(card)) continue;
+    if (!card || slotsOf(card) > n || (MIN_PLAYERS[card.t] || 0) > n || !allow(card)) continue;
     if (card.t === 'virus' && st.active.length >= MAX_ACTIVE) continue;
     const picks = pickPlayers(slotsOf(card), st.named, rnd);
     picks.forEach(i => { st.named[i]++; });

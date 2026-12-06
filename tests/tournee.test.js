@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CARDS, TYPES, PACKS } from '../src/games/tournee/cards.js';
-import { slotsOf, makeOrder, pickPlayers, resolve, rollSips, makeState, next, back, playedCount, MAX_ACTIVE, templ, RULE } from '../src/games/tournee/logic.js';
+import { slotsOf, makeOrder, pickPlayers, resolve, rollSips, makeState, next, back, playedCount, MAX_ACTIVE, templ, RULE, TIMER } from '../src/games/tournee/logic.js';
 
 const byId = id => CARDS.find(c => c.id === id);
 const packOf = c => c.p || 'soiree';
@@ -15,18 +15,68 @@ test('Paquet : identifiants uniques, types connus, chaque règle a sa fin', () =
   CARDS.forEach(c => {
     assert.ok(TYPES[c.t], c.id);
     if (c.t === 'virus') assert.ok(c.end, c.id);
-    if (c.t === 'tod') assert.ok(c.v && c.a, c.id); else assert.ok(c.x, c.id);
+    if (c.t === 'tod') assert.ok(c.v && c.a, c.id);
+    else if (c.t === 'prefer') assert.ok(c.a && c.b, c.id);
+    else assert.ok(c.x, c.id);
     assert.ok(!/\{[^ABCsS]\}/.test(templ(c)), c.id);
     assert.ok(/\{[sS]\}/.test(templ(c)) || ['game', 'virus', 'give'].includes(c.t), `${c.id} : pas de gorgées`);
   });
 });
 
-test('Catégories : chaque carte a une catégorie connue, chaque catégorie est bien fournie', () => {
+test('Jeux : chaque carte a un jeu connu, chaque jeu est bien fourni et rangé dans un groupe', () => {
   const ids = PACKS.map(p => p.id);
-  assert.deepEqual(ids, ['soiree', 'jamais', 'qui', 'av', 'hot']);
+  assert.deepEqual(ids, ['soiree', 'jamais', 'qui', 'av', 'chrono', 'debat', 'filtre', 'prefer', 'dix', 'para', 'hot']);
   CARDS.forEach(c => assert.ok(ids.includes(packOf(c)), c.id));
-  PACKS.forEach(p => assert.ok(CARDS.filter(c => packOf(c) === p.id).length >= 50, p.id));
+  PACKS.forEach(p => assert.ok(CARDS.filter(c => packOf(c) === p.id).length >= 40, p.id));
   assert.deepEqual(PACKS.filter(p => p.hot).map(p => p.id), ['hot']);
+  // groupes contigus (un intertitre par groupe dans la liste), 18+ à part et en dernier
+  const groups = PACKS.map(p => p.group);
+  assert.ok(groups.every(Boolean));
+  assert.deepEqual([...new Set(groups)], ['Classiques', 'Pour débattre', '18+']);
+  assert.ok(groups.every((g, k) => k === 0 || g === groups[k - 1] || !groups.slice(0, k).includes(g)));
+  assert.equal(PACKS.find(p => p.group === '18+').id, 'hot');
+});
+
+test('Pas de cartes « bateau »', () => {
+  const text = c => [c.x, c.v, c.a, c.b, c.end].filter(Boolean).join(' ');
+  const cliches = [/main gauche/i, /capitaine/i, /pierre-feuille-ciseaux/i, /petit doigt/i, /^Thème/, /pouce contre pouce/i,
+    /chaussettes/i, /dauphin/i, /squats/i, /portent quelque chose de noir/i, /nés en hiver/i, /touche[rz]? son nez/i,
+    /Tout le monde boit \{s\}\. Pas de raison/, /dernier à lever la main/i, /concours de regard/i, /pile ou face/i];
+  CARDS.forEach(c => cliches.forEach(re => assert.ok(!re.test(text(c)), `${c.id} : ${re}`)));
+  // une même phrase ne revient pas deux fois
+  const seen = new Map();
+  CARDS.forEach(c => { const k = text(c).toLowerCase(); assert.ok(!seen.has(k), `${c.id} = ${seen.get(k)}`); seen.set(k, c.id); });
+});
+
+test('Jeux qui font débattre : consigne, chrono et question secrète ajoutés par l’app', () => {
+  const one = t => CARDS.find(c => c.t === t);
+  const d = templ(one('debat'));
+  assert.ok(d.startsWith(`« ${one('debat').x} »`) && d.includes(RULE.debat));
+  assert.ok(d.includes(`data-act="to.timer" data-s="${TIMER.debat}"`) && TIMER.debat === 30);
+  const ch = templ(one('chrono'));
+  assert.ok(ch.includes(`data-s="${TIMER.chrono}"`) && TIMER.chrono === 7);
+  const pa = one('para'), h = templ(pa);
+  assert.ok(h.includes('data-hold') && h.includes('data-act="to.peek"') && h.includes(`<span class="tc-sec-q">${pa.x}</span>`));
+  assert.equal(slotsOf(pa), 1);
+  const tp = one('prefer'), hp = templ(tp);
+  assert.ok(hp.includes('Tu préfères…') && hp.includes(`<i>1</i>${tp.a}`) && hp.includes(`<i>2</i>${tp.b}`) && hp.includes(RULE.prefer));
+  const q = CARDS.find(c => c.t === 'prefer' && c.q);
+  assert.ok(templ(q).startsWith(`<span class="tc-q">${q.q}</span>`));
+  assert.ok(templ(one('dix')).startsWith('<span class="tc-q">C’est un 10, mais…</span>'));
+  assert.ok(templ(one('filtre')).endsWith(`<span class="tc-r">${RULE.filtre}</span>`));
+  // chaque carte « Sans filtre » et « 7 secondes » s'adresse au joueur cité, chaque carte « Paranoïa » est une question
+  CARDS.filter(c => ['filtre', 'chrono'].includes(c.t)).forEach(c => assert.ok(c.x.startsWith('{A}, '), c.id));
+  CARDS.filter(c => c.t === 'para').forEach(c => assert.ok(/^Qui ici .+ \?$/.test(c.x), c.id));
+  CARDS.filter(c => c.t === 'dix').forEach(c => assert.ok(c.x.startsWith('… '), c.id));
+});
+
+test('Paranoïa : jamais à deux joueurs', () => {
+  const para = CARDS.filter(c => c.t === 'para');
+  const st2 = makeState(makeOrder(para), 2);
+  assert.equal(next(st2, { byId, names: ['Ana', 'Bob'] }), null);
+  const st3 = makeState(makeOrder(para), 3);
+  const c = next(st3, { byId, names: ['Ana', 'Bob', 'Cléo'] });
+  assert.ok(c && c.t === 'para' && c.html.includes('tc-sec'));
 });
 
 test('Consignes ajoutées par l’app : action ou vérité, qui de nous, je n’ai jamais', () => {
@@ -59,9 +109,9 @@ test('Plusieurs catégories : parts égales, cartes jamais vues d’abord dans c
   let same = 0;
   for (let i = 1; i < 80; i++) if (byId(o[i]).t === byId(o[i - 1]).t) same++;
   assert.ok(same <= 3, `${same} paires identiques`);
-  // cinq catégories : chacune a sa part dès le début
-  const all = makeOrder(CARDS, [], rng(3)).slice(0, 40).map(id => packOf(byId(id)));
-  PACKS.forEach(p => assert.equal(all.filter(x => x === p.id).length, 8, p.id));
+  // tous les jeux : chacun a sa part dès le début
+  const all = makeOrder(CARDS, [], rng(3)).slice(0, PACKS.length * 4).map(id => packOf(byId(id)));
+  PACKS.forEach(p => assert.equal(all.filter(x => x === p.id).length, 4, p.id));
 });
 
 test('Partie coquine : chaque carte est marquée de sa catégorie', () => {
@@ -81,7 +131,9 @@ test('Joueurs cités : les moins cités d’abord, toujours différents', () => 
 
 test('Texte : prénoms en gras (échappés), gorgées accordées', () => {
   const h = resolve('{A} offre {s} à {B}, ou boit {S}.', ['Ana', 'Bob<'], [1, 0], 1);
-  assert.equal(h, '<b>Bob&lt;</b> offre 1 gorgée à <b>Ana</b>, ou boit 2 gorgées.');
+  assert.equal(h, '<b>Bob&lt;</b> offre 1\u00a0gorgée à <b>Ana</b>, ou boit 2\u00a0gorgées.');
+  // typographie française : espaces fines insécables avant « ? ! : ; » et dans les guillemets
+  assert.equal(resolve('{A}, pour ou contre ? « Oui » : non !', ['Ana'], [0], 1), '<b>Ana</b>, pour ou contre\u202f? «\u202fOui\u202f»\u202f: non\u202f!');
   for (let k = 0; k < 50; k++) { const v = rollSips('soft'); assert.ok(v >= 1 && v <= 2); }
   for (let k = 0; k < 50; k++) { const v = rollSips('strong'); assert.ok(v >= 2 && v <= 4); }
 });
@@ -109,8 +161,8 @@ test('Partie : règles limitées, fin de règle automatique, retour en arrière'
     if (c.t === 'end') ends++;
   }
   assert.ok(ends > 0);
-  // à 2 joueurs, aucune carte à 3 joueurs
-  assert.ok(st.shown.every(c => c.t === 'end' || slotsOf(byId(c.id)) <= 2));
+  // à 2 joueurs, aucune carte à 3 joueurs, ni Paranoïa
+  assert.ok(st.shown.every(c => c.t === 'end' || (slotsOf(byId(c.id)) <= 2 && c.t !== 'para')));
   const before = st.shown.length, cur = st.cur;
   back(st); back(st);
   assert.equal(st.cur, cur - 2);
