@@ -4,12 +4,13 @@ import { createStore, playerByName, normName, uid, emptyDb, parseBackup } from '
 import { played, totals, ranking, winners, playerStats, recentPlayers, winnerMode } from './core/scoring.js';
 import { GAMES, getGame } from './games/registry.js';
 import { lineChart, barChart, placeChart, installChartTips } from './core/charts.js';
+import { champGames, standings, phase, defaultYear } from './core/championship.js';
 import {
   on, installDispatcher, esc, sign, num, plural, icon, LOGO, avatar, toggle, segmented,
-  toast, openSheet, closeSheet, shake, buzz, shortDate, warmDates, ask, run, setErrorHandler, reducedMotion
+  toast, openSheet, closeSheet, shake, buzz, shortDate, warmDates, ask, run, setErrorHandler, reducedMotion, fr
 } from './core/ui.js';
 
-const VERSION = '2.0';
+const VERSION = '2.1';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
@@ -61,7 +62,7 @@ function progressOf(game) {
 
 /* ═══════════════ Navigation et rendu ═══════════════ */
 // Profondeur de navigation : on glisse vers la gauche en avançant, vers la droite en revenant
-const DEPTH = { home: 0, players: 0, history: 1, newgame: 1, newgamePick: 1, game: 2, end: 2, round: 3 };
+const DEPTH = { home: 0, players: 0, history: 1, champ: 1, newgame: 1, newgamePick: 1, game: 2, end: 2, round: 3 };
 // En revenant sur une liste (accueil, historique, joueurs), on retrouve l'endroit où l'on était
 const scrollMem = {};
 let histFilters = {};   // filtres de l'historique, retrouvés en revenant d'une partie ouverte depuis lui
@@ -73,11 +74,12 @@ function go(name, params = {}) {
   const dir = to > from ? 'fwd' : to < from ? 'back' : 'fade';
   route = { name, params };
   render({ enter: dir });
-  const keep = dir === 'back' && ['home', 'history', 'players'].includes(name);
+  const keep = dir === 'back' && ['home', 'history', 'players', 'champ'].includes(name);
   window.scrollTo(0, keep ? scrollMem[name] || 0 : 0);
 }
 /** Retour depuis une partie : vers l'historique si on l'a ouverte de là, sinon vers l'accueil. */
-const backFrom = p => (p.from === 'history' ? { to: 'history', keep: 1, label: 'Historique' } : { to: 'home', label: 'Accueil' });
+const backFrom = p => (p.from === 'history' ? { to: 'history', keep: 1, label: 'Historique' }
+  : p.from === 'champ' && p.champ ? { to: 'champ', id: p.champ, label: 'Championnat' } : { to: 'home', label: 'Accueil' });
 /** Compteur animé (totaux du classement) : de from à to, en ralentissant à l'arrivée. */
 function countUp(el, from, to, ms = 700) {
   if (reducedMotion() || from === to) { el.textContent = num(to); return; }
@@ -173,21 +175,45 @@ setErrorHandler(e => {
   render();   // l'écran reflète de nouveau l'état réel des données
 });
 
-/* L'écran reste allumé pendant une partie (si le téléphone le permet). */
-let wake = null, wakeWanted = false, wakeBusy = false, wakeFails = 0;
-async function keepAwake(on) {
-  wakeWanted = on;
+/* Pendant une partie, l'écran reste allumé tant qu'on s'en sert : 2 minutes après le dernier toucher,
+   le téléphone reprend sa mise en veille habituelle (l'écran allumé est ce qui use le plus la batterie).
+   Un toucher le garde de nouveau allumé. */
+const WAKE_IDLE = 2 * 60e3;
+let wake = null, wakeWanted = false, wakeBusy = false, wakeFails = 0, lastUse = Date.now(), idleTimer = null;
+const wakeNeeded = () => wakeWanted && document.visibilityState === 'visible' && Date.now() - lastUse < WAKE_IDLE;
+async function syncWake() {
   if (wakeBusy || wakeFails > 2 || !('wakeLock' in navigator)) return;
+  const want = wakeNeeded();
+  if (want === !!wake) return;
   wakeBusy = true;
   try {
-    if (on && !wake && document.visibilityState === 'visible') {
-      wake = await navigator.wakeLock.request('screen');
-      wake.addEventListener('release', () => { wake = null; });
-    } else if (!on && wake) { const w = wake; wake = null; await w.release(); }
+    if (want) {
+      const w = await navigator.wakeLock.request('screen');
+      wake = w; w.addEventListener('release', () => { if (wake === w) wake = null; });
+    } else { const w = wake; wake = null; await w.release(); }
   } catch (e) { wake = null; wakeFails++; } finally { wakeBusy = false; }
-  if (wakeWanted !== on) keepAwake(wakeWanted);
+  if (wakeNeeded() !== !!wake) syncWake();   // l'écran ou la partie a changé pendant la demande
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && wakeWanted) keepAwake(true); });
+function keepAwake(on) {
+  const was = wakeWanted;
+  wakeWanted = on;
+  if (on && !was) armIdle();
+  syncWake();
+}
+// un seul minuteur, réarmé au plus une fois par toucher : rien ne tourne quand l'écran est posé
+function armIdle() {
+  clearTimeout(idleTimer);
+  idleTimer = wakeWanted ? setTimeout(syncWake, WAKE_IDLE + 500) : null;
+}
+function used() {
+  lastUse = Date.now();
+  if (!wakeWanted) return;
+  armIdle();
+  if (!wake) syncWake();
+}
+document.addEventListener('pointerdown', used, { capture: true, passive: true });
+document.addEventListener('keydown', used, { capture: true });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') used(); else syncWake(); });
 
 window.addEventListener('scroll', () => {
   document.getElementById('topbar').classList.toggle('scrolled', window.scrollY > 4);
@@ -278,6 +304,51 @@ function gameRow(g) {
     <span class="row-s">${shortDate(g.startedAt)} · ${plural(names.length, 'joueur', 'joueurs')} · ${roundsLabel(mod, n, g)}</span></div>
     ${val}${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
 }
+
+/* ═══════════════ Championnats ═══════════════
+   Un groupe de joueurs suivi sur une année : qui gagne le plus de parties, tous jeux confondus.
+   Le calcul est dans core/championship.js ; ici, les textes et l'écran. Rangé dans l'onglet Joueurs. */
+const champById = id => db.championships.find(c => c.id === id);
+const champStandings = c => standings(db, c, getGame);
+/** « Ana », « Ana et Bob », « Ana, Bob et Cid » (noms déjà échappés). */
+const andList = names => (names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}` : names.join(''));
+/** Où en est l'année, en quelques mots. */
+function champWhen(c) {
+  const ph = phase(c.year);
+  if (ph.state === 'soon') return ph.days > 1 ? `Commence dans ${ph.days} jours` : 'Commence demain';
+  if (ph.state === 'live') return ph.days > 1 ? `Encore ${ph.days} jours` : 'Dernier jour';
+  return 'Terminé';
+}
+/** Membres en tête (une victoire au moins), ex æquo compris. */
+const champLeaders = s => s.rows.filter(r => r.rank === 1 && r.wins > 0);
+/** Qui mène (ou qui a gagné), avec combien de victoires ; null tant que personne n'a gagné. HTML échappé. */
+function champLead(c, s) {
+  const lead = champLeaders(s), over = phase(c.year).state === 'over';
+  if (!lead.length) return null;
+  const who = lead.length > 2 ? `${lead.length} joueurs` : andList(lead.map(r => esc(nameOf(r.id))));
+  const w = plural(lead[0].wins, 'victoire', 'victoires');
+  if (lead.length > 1) return `${who} ${over ? 'ex æquo' : 'à égalité'} · ${w}`;
+  return `${who} ${over ? 'a gagné' : 'mène'} · ${w}`;
+}
+/** Ligne de résumé (onglet Joueurs). */
+function champLine(c, s) {
+  const ph = phase(c.year), lead = champLead(c, s);
+  if (ph.state === 'soon') return `${champWhen(c)} · ${plural(s.members.length, 'joueur', 'joueurs')}`;
+  return lead || (ph.state === 'over' ? 'Aucune partie comptée' : 'Aucune partie pour l’instant');
+}
+function champRow(c) {
+  return `<li><button class="row" data-act="champOpen" data-id="${c.id}"><span class="av champ-av">${icon('crown', 20)}</span>
+    <div class="row-txt"><span class="row-t">${esc(c.name)}</span><span class="row-s">${champLine(c, champStandings(c))}</span></div>
+    ${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
+}
+/** Fin de partie : une ligne discrète par championnat où la partie compte. */
+function champLinks(g) {
+  return db.championships.filter(c => champGames(db, c, getGame).some(e => e.g === g)).map(c => {
+    const lead = champLead(c, champStandings(c));
+    return `<button class="link center champ-link" data-act="champOpen" data-id="${c.id}">${icon('crown', 16)}<span>${esc(c.name)}${lead ? ` · ${lead}` : ''}</span></button>`;
+  }).join('');
+}
+const celebrated = new Set();   // championnats terminés déjà fêtés pendant cette session
 
 /* ═══════════════ Écrans ═══════════════ */
 const SCREENS = {
@@ -411,22 +482,101 @@ const SCREENS = {
     const body = `${win('crown', `${esc(titleOf(g))} · ${roundsLabel(mod, g.rounds.length, g)}`,
         tie ? who : `${who} ${teamGame(g) ? 'gagnent' : 'gagne'}`,
         tie ? `Égalité à ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}${mod.tieHint ? ` — ${mod.tieHint}` : ''}` : `${num(t[w[0]])} ${unitOf(mod, t[w[0]])}`)}
-      ${rankCard(g, false).html}${tiles}${endCharts(g, p)}${scoreSheet(g)}`;
+      ${champLinks(g)}${rankCard(g, false).html}${tiles}${endCharts(g, p)}${scoreSheet(g)}`;
     return { ...head, body, bar: `<button class="btn btn-primary" data-act="rematch">Revanche</button>` };
   },
 
   players() {
     const list = recentPlayers(db);
-    const body = list.length
-      ? `<ul class="card list">${list.map(p => {
+    // championnats : les plus récents d'abord, au-dessus des joueurs ; sinon, une simple invitation en bas de liste
+    const champs = db.championships.slice().sort((a, b) => b.year - a.year || b.createdAt - a.createdAt);
+    const rows = `<ul class="card list">${list.map(p => {
           const s = playerStats(db, getGame, p.id);
           return `<li><button class="row" data-act="player" data-id="${p.id}">${avatar(p.name)}
             <div class="row-txt"><span class="row-t">${esc(p.name)}</span><span class="row-s">${s.played ? `${plural(s.played, 'partie', 'parties')} · ${plural(s.wins, 'victoire', 'victoires')}` : 'Aucune partie terminée'}</span></div>
             ${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
-        }).join('')}</ul>`
-      : `<div class="empty"><p>Les joueurs ajoutés à une partie apparaissent ici, avec leurs statistiques.</p></div>`;
+        }).join('')}</ul>`;
+    const body = !list.length
+      ? `<div class="empty"><p>Les joueurs ajoutés à une partie apparaissent ici, avec leurs statistiques.</p></div>`
+      : champs.length
+        ? `<section class="section"><div class="section-h"><h2 class="label">${champs.length > 1 ? 'Championnats' : 'Championnat'}</h2>
+            <button class="link" data-act="champNew">Nouveau</button></div><ul class="card list">${champs.map(champRow).join('')}</ul></section>
+          <section class="section"><h2 class="label">Joueurs</h2>${rows}</section>`
+        : `${rows}${list.length > 1 ? `<button class="link center" data-act="champNew">${icon('crown', 18)} Lancer un championnat</button>` : ''}`;
     return { title: 'Joueurs', body, tab: 'players',
       right: `<button class="icon-btn" data-act="playerNew" aria-label="Ajouter un joueur">${icon('plus')}</button>` };
+  },
+
+  champ(p) {
+    const c = champById(p.id);
+    if (!c) { route = { name: 'players', params: {} }; return SCREENS.players(); }
+    const s = champStandings(c), ph = phase(c.year), lead = champLeaders(s), n = s.games.length;
+    // un championnat terminé est fêté une fois par session : la couronne se trace à la craie
+    const celebrate = ph.state === 'over' && lead.length > 0 && !celebrated.has(c.id);
+    celebrated.add(c.id);
+    const name = id => esc(nameOf(id)), members = andList(s.members.map(name));
+    let kicker, head, sub;
+    if (ph.state === 'soon' || !lead.length) {
+      kicker = ph.state === 'soon' ? `Coup d’envoi le 1er janvier ${c.year}` : ph.state === 'over' ? 'Classement final' : 'Aucune partie comptée';
+      head = ph.state === 'over' ? 'Aucune victoire' : 'Tout reste à jouer';
+      sub = members;
+    } else {
+      kicker = `${ph.state === 'over' ? 'Classement final' : 'Classement'} après ${plural(n, 'partie', 'parties')}`;
+      const w = plural(lead[0].wins, 'victoire', 'victoires'), next = s.rows.find(r => r.rank > 1);
+      if (lead.length > 2) { head = `${lead.length} ex æquo`; sub = `${andList(lead.map(r => name(r.id)))} · ${w}`; }
+      else if (lead.length > 1) { head = lead.map(r => underline(nameOf(r.id))).join(' et '); sub = `${ph.state === 'over' ? 'ex æquo' : 'à égalité'} · ${w} chacun`; }
+      else {
+        head = `${underline(nameOf(lead[0].id))} ${ph.state === 'over' ? 'gagne' : 'mène'}`;
+        const gap = next ? lead[0].wins - next.wins : 0;
+        sub = ph.state === 'over' ? `${w} en ${plural(lead[0].played, 'partie', 'parties')}`
+          : gap ? `${w} · ${gap} d’avance` : next ? `${w}, comme ${name(next.id)}` : w;
+      }
+    }
+    const hero = `<section class="win ${celebrate ? 'celebrate' : ''}">${chalkIcon('crown')}
+      <span class="win-k">${kicker}</span><h2 class="win-n">${head}</h2><span class="win-p">${sub}</span></section>`;
+    // classement : victoires, puis taux de victoire à égalité
+    const tw = Math.max(2, ...s.rows.map(r => String(r.wins).length));
+    const tieByRate = s.rows.some((r, k) => k > 0 && r.wins && r.wins === s.rows[k - 1].wins && r.rank !== s.rows[k - 1].rank);
+    const ranks = `<section class="section"><div class="section-h"><h2 class="label">Classement</h2><span class="label">Victoires</span></div>
+      <div class="card rank" style="--tw:${tw}">${s.rows.map(r => {
+        const top = r.rank === 1 && r.wins > 0;
+        return `<div class="rank-row ${top ? 'first' : ''}"><span class="rank-pos">${top ? icon('crown', 20, 'role="img" aria-label="En tête"') : n ? r.rank : '–'}</span>
+          ${avatar(nameOf(r.id), top ? 'lead' : '')}
+          <span class="rank-n duo"><span>${name(r.id)}</span><span class="rank-s">${r.played ? `${plural(r.played, 'partie', 'parties')} · ${Math.round(r.rate * 100)} %` : 'Aucune partie'}</span></span>
+          <span class="rank-total">${r.wins}</span></div>`;
+      }).join('')}</div>
+      ${tieByRate ? '<p class="hint">À égalité de victoires, le meilleur taux de victoire passe devant.</p>' : ''}</section>`;
+    // repères : parties comptées, plus longue série de victoires, jours restants
+    const best = s.rows.reduce((m, r) => (r.best >= 2 && (!m || r.best > m.best) ? r : m), null);
+    const tile = (v, l) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`;
+    const tiles = n ? `<div class="tiles">${tile(n, n > 1 ? 'parties comptées' : 'partie comptée')}
+      ${best ? tile(best.best, `victoires de suite · ${name(best.id)}`) : ''}
+      ${ph.state === 'live' ? tile(ph.days, ph.days > 1 ? 'jours restants' : 'jour restant') : ''}</div>` : '';
+    // la course : victoires cumulées de chacun, partie après partie (le premier mis en avant)
+    const focus = p.focus ?? Math.max(0, s.members.indexOf(s.rows[0].id));
+    const animate = !p.chartsShown; p.chartsShown = true;
+    const chart = n >= 2 ? `<section class="section"><h2 class="label">Victoires au fil des parties</h2>
+      <div class="card pad">${lineChart({ id: 'ch-champ', series: s.members.map((id, i) => ({ name: nameOf(id), values: s.race[i] })), focus, animate,
+        label: 'Victoires cumulées', roundLabel: r => `${s.games[r - 1].label} · ${shortDate(s.games[r - 1].at)}` })}</div></section>` : '';
+    // par jeu : qui gagne quoi (le meilleur en gras)
+    const perGame = s.byGame.length ? `<section class="section"><h2 class="label">Par jeu</h2><ul class="card list">${s.byGame.map(x => {
+        const who = s.members.filter(id => x.plays[id]).sort((a, b) => (x.wins[b] || 0) - (x.wins[a] || 0));
+        const top = x.wins[who[0]] || 0;
+        return `<li><div class="row"><div class="row-txt"><span class="row-t">${esc(x.label)}</span>
+          <span class="row-s wrap champ-g">${plural(x.played, 'partie', 'parties')} · ${who.map(id => { const v = x.wins[id] || 0; return v && v === top ? `<b>${name(id)} ${v}</b>` : `${name(id)} ${v}`; }).join(', ')}</span></div></div></li>`;
+      }).join('')}</ul></section>` : '';
+    const recent = s.games.slice().reverse(), shown = p.all ? recent : recent.slice(0, 5);
+    const games = n ? `<section class="section"><div class="section-h"><h2 class="label">Parties comptées · ${n}</h2>
+      ${n > shown.length ? '<button class="link" data-act="champAllGames">Tout voir</button>' : ''}</div>
+      <ul class="card list">${shown.map(e => gameRow(e.g)).join('')}</ul></section>` : '';
+    const rule = `<p class="hint center">Une partie compte quand elle se termine en ${c.year} avec ${c.all ? 'tout le groupe' : 'au moins deux joueurs du groupe'} à la table. Tous les jeux comptent, sauf les jeux à boire et Tournée.</p>`;
+    return {
+      // l'année passe dans le sous-titre : « Championnat 2026 » tient alors sur un petit écran
+      title: esc(c.name.replace(new RegExp(`\\s*${c.year}$`), '') || c.name), sub: `${c.year} · ${champWhen(c).toLowerCase()}`,
+      back: p.from === 'end' && p.gid && gameById(p.gid) ? { to: 'end', id: p.gid, label: 'Fin de partie' } : { to: 'players', label: 'Joueurs' },
+      right: `<button class="icon-btn" data-act="champMenu" aria-label="Options du championnat">${icon('more')}</button>`,
+      body: `${hero}${ranks}${tiles}${chart}${perGame}${games}${rule}`
+    };
   },
 
   history(p) {
@@ -648,8 +798,8 @@ function formatSheet() {
 function optionsSheet() {
   const mod = getGame(setup.gameId), o = setup.options, n = setup.playerIds.length;
   const rows = mod.visibleOptions(o, n).filter(d => !d.prominent).map(d => d.type === 'choice'
-    ? `<section class="section"><h3 class="label">${d.label}</h3>${segmented(d.choices, o[d.key], 'setOpt', d.label, { k: d.key })}<p class="hint">${d.desc(o)}</p></section>`
-    : `<div class="opt-row"><div class="row-txt"><span class="row-t">${d.label}</span><span class="row-s" style="white-space:normal">${d.desc(o)}</span></div>${toggle(!!o[d.key], 'setOpt', { k: d.key }, d.label)}</div>`);
+    ? `<section class="section"><h3 class="label">${d.label}</h3>${segmented(d.choices, o[d.key], 'setOpt', d.label, { k: d.key })}<p class="hint">${fr(d.desc(o))}</p></section>`
+    : `<div class="opt-row"><div class="row-txt"><span class="row-t">${d.label}</span><span class="row-s" style="white-space:normal">${fr(d.desc(o))}</span></div>${toggle(!!o[d.key], 'setOpt', { k: d.key }, d.label)}</div>`);
   const first = rows.findIndex(r => r.startsWith('<div'));
   const choices = rows.filter(r => r.startsWith('<section')).join('');
   const toggles = rows.filter(r => r.startsWith('<div'));
@@ -682,6 +832,48 @@ function playerSheet(id) {
         <input class="field" id="pname" type="text" maxlength="16" value="${esc(p.name)}" aria-label="Nom du joueur" data-enter="playerRename" data-id="${id}">
         <button class="icon-btn" data-act="playerRename" data-id="${id}" aria-label="Enregistrer le nom">${icon('check')}</button></div></section>
       ${inGames ? '' : `<button class="btn btn-danger" data-act="playerDelete" data-id="${id}">Supprimer ce joueur</button>`}`
+  });
+}
+
+/* Championnat : création et modification (nom, année, joueurs, parties comptées). */
+let champDraft = null;
+function champSheet() {
+  const d = champDraft; if (!d) return;
+  const y = new Date().getFullYear();
+  const years = [...new Set([y, y + 1, d.year])].sort((a, b) => a - b);
+  const opt = (all, t, sub) => `<li><button class="opt-row ${d.all === all ? 'on' : ''}" style="width:100%;text-align:left" data-act="champRule" data-v="${all ? 1 : 0}" role="radio" aria-checked="${d.all === all}">
+    <span class="radio"></span><span class="row-txt"><span class="row-t">${t}</span><span class="row-s" style="white-space:normal">${sub}</span></span></button></li>`;
+  const few = d.playerIds.length < 2;
+  openSheet({
+    title: d.id ? 'Modifier le championnat' : 'Nouveau championnat',
+    sub: 'Qui gagnera le plus de parties, tous jeux confondus ?',
+    body: `<section class="section"><h3 class="label"><label for="ch-name">Nom</label></h3>
+        <input class="field" id="ch-name" type="text" maxlength="32" autocomplete="off" autocapitalize="sentences" enterkeyhint="done"
+          value="${esc(d.name)}" data-input="champName" data-enter="blurField"></section>
+      <section class="section"><h3 class="label">Année</h3>${segmented(years.map(v => [String(v), String(v)]), String(d.year), 'champYear', 'Année')}</section>
+      <section class="section"><div class="section-h"><h3 class="label">Joueurs · ${d.playerIds.length}</h3><span class="hint">2 au moins</span></div>
+        <div class="chips" role="group" aria-label="Joueurs du championnat">${recentPlayers(db).map(pl => {
+          const on = d.playerIds.includes(pl.id);
+          return `<button class="chip ${on ? 'on' : ''}" role="checkbox" aria-checked="${on}" data-act="champPlayer" data-id="${pl.id}">${on ? icon('check', 16) : ''}${esc(pl.name)}</button>`;
+        }).join('')}</div></section>
+      <section class="section"><h3 class="label">Parties comptées</h3><ul class="card list" role="radiogroup" aria-label="Parties comptées">
+        ${opt(false, 'Dès deux joueurs du groupe', 'Une partie compte dès que deux d’entre vous y jouent, même avec des invités')}
+        ${opt(true, 'Tout le groupe à la table', 'Seules les parties où vous êtes tous là comptent')}</ul></section>`,
+    foot: `<button class="btn btn-primary" data-act="champSave" ${few ? 'disabled' : ''}>${few ? 'Choisissez au moins 2 joueurs' : d.id ? 'Enregistrer' : 'Lancer le championnat'}</button>`,
+    onClose: () => { champDraft = null; }
+  });
+}
+function champMenu() {
+  const c = champById(route.params.id); if (!c) return;
+  openSheet({
+    title: esc(c.name),
+    sub: andList(champStandings(c).members.map(id => esc(nameOf(id)))),
+    body: `<ul class="card list">
+        <li><button class="row" data-act="champEdit">${icon('edit')}<div class="row-txt"><span class="row-t">Modifier le championnat</span><span class="row-s">Nom, année, joueurs, parties comptées</span></div></button></li>
+        <li><button class="row" data-act="champShare">${icon('share')}<div class="row-txt"><span class="row-t">Partager le classement</span></div></button></li>
+      </ul>
+      <button class="btn btn-danger" data-act="champDelete">Supprimer le championnat</button>
+      <p class="hint center">Les parties, elles, restent dans l’historique.</p>`
   });
 }
 
@@ -742,18 +934,34 @@ function mainOption(o) {
       value="${esc(v ?? '')}" data-input="setOptNum" data-k="${o.key}" data-enter="blurField">
       ${(o.presets || []).map(p => `<button class="chip ${+v === p ? 'on' : ''}" data-act="setOptPreset" data-k="${o.key}" data-v="${p}" aria-pressed="${+v === p}">${num(p)}</button>`).join('')}</div></section>`;
   if (o.type === 'multi') {
-    const sel = Array.isArray(v) ? v : [];
-    // choix regroupés (c.group) : un intertitre discret à chaque nouveau groupe
-    const head = (c, k) => (c.group && c.group !== (o.choices[k - 1] || {}).group ? `<p class="packs-g">${esc(c.group)}</p>` : '');
-    return `<section class="section"><h2 class="label">${o.label}</h2>
-      <div class="packs" role="group" aria-label="${esc(o.label)}">${o.choices.map((c, k) => {
-        const on = sel.includes(c.id);
-        return `${head(c, k)}<button class="pack ${on ? 'on' : ''} ${c.hot ? 'hot' : ''}" role="checkbox" aria-checked="${on}" data-act="setOptMulti" data-k="${o.key}" data-v="${c.id}">
-          ${icon(c.icon || 'cards', 22)}<span class="pack-t"><b>${c.name}</b><span class="pack-d">${c.desc}</span></span><span class="pack-ok">${icon('check', 16)}</span></button>`;
-      }).join('')}</div>${o.desc ? `<p class="hint">${o.desc(setup.options)}</p>` : ''}</section>`;
+    const sel = Array.isArray(v) ? v : [], n = setup.playerIds.length;
+    const fits = c => !o.fits || o.fits(c.id, n);   // jeu possible au nombre de joueurs actuel ?
+    const item = c => {
+      const on = sel.includes(c.id);
+      return `<button class="pack ${on ? 'on' : ''} ${c.hot ? 'hot' : ''} ${fits(c) ? '' : 'off'}" role="checkbox" aria-checked="${on}" data-act="setOptMulti" data-k="${o.key}" data-v="${c.id}">
+        ${icon(c.icon || 'cards', 22)}<span class="pack-t"><b>${c.name}</b><span class="pack-d">${c.desc}</span></span><span class="pack-ok">${icon('check', 16)}</span></button>`;
+    };
+    // choix regroupés (c.group) : chaque groupe se replie, son en-tête dit ce qui y est coché ;
+    // un choix seul dans son groupe reste à découvert
+    const groups = [];
+    o.choices.forEach(c => { const g = groups[groups.length - 1]; if (g && g.name === (c.group || '')) g.items.push(c); else groups.push({ name: c.group || '', items: [c] }); });
+    const open = setup.open || [];
+    const block = g => {
+      if (!g.name || g.items.length === 1) return g.items.map(item).join('');
+      const on = g.items.filter(c => sel.includes(c.id)), isOpen = open.includes(g.name);
+      const summary = on.length ? on.map(c => c.name).join(', ')
+        : n >= 2 && !g.items.some(fits) ? `Pas à ${n} joueurs` : g.items.map(c => c.name).join(', ');
+      return `<div class="packs-c ${isOpen ? 'open' : ''} ${setup.opening === g.name ? 'opening' : ''}">
+        <button class="pack-g" data-act="setOptGroup" data-g="${esc(g.name)}" aria-expanded="${isOpen}">
+          <span class="pack-t"><b>${esc(g.name)}</b><span class="pack-d ${on.length ? 'sel' : ''}">${summary}</span></span>
+          ${on.length ? `<span class="pack-n" aria-label="${plural(on.length, 'jeu coché', 'jeux cochés')}">${on.length}</span>` : ''}<span class="pack-c">${icon('caret', 20)}</span></button>
+        ${isOpen ? g.items.map(item).join('') : ''}</div>`;
+    };
+    return `<section class="section"><div class="section-h"><h2 class="label">${o.label}</h2>${groups.length > 1 ? `<span class="hint">${plural(sel.length, 'jeu choisi', 'jeux choisis')}</span>` : ''}</div>
+      <div class="packs" role="group" aria-label="${esc(o.label)}">${groups.map(block).join('')}</div>${o.desc ? `<p class="hint">${fr(o.desc(setup.options))}</p>` : ''}</section>`;
   }
   return `<section class="section"><h2 class="label">${o.label}</h2>
-    ${segmented(o.choices, v, 'setOptMain', o.label, { k: o.key })}${o.desc && o.desc(setup.options) ? `<p class="hint">${o.desc(setup.options)}</p>` : ''}</section>`;
+    ${segmented(o.choices, v, 'setOptMain', o.label, { k: o.key })}${o.desc && o.desc(setup.options) ? `<p class="hint">${fr(o.desc(setup.options))}</p>` : ''}</section>`;
 }
 /** Jeux proposés dans « Nouvelle partie » : les plus récents d'abord, les jeux enregistrés parmi eux. */
 function pickerEntries() {
@@ -798,6 +1006,8 @@ function initSetupGame(gid, last) {
   setup.options = same ? { ...mod.defaultOptions(), ...last.options } : mod.defaultOptions();
   // jeu de cartes possédé (36 ou 54) : on reprend le dernier choix, quel que soit le jeu
   if (db.prefs.deck && mod.options.some(o => o.key === 'deck')) setup.options.deck = db.prefs.deck;
+  // un choix qui n'existe plus (ex. Tournée « 40 cartes », devenu Court / Moyen / Long) revient à sa valeur par défaut
+  mod.options.forEach(o => { if (o.type === 'choice' && !o.choices.some(([v]) => v === setup.options[o.key])) setup.options[o.key] = o.def; });
 }
 function addSetupPlayer(id) {
   const mod = getGame(setup.gameId);
@@ -814,7 +1024,9 @@ on({
   open: d => {
     const g = gameById(d.id); if (!g || !okGame(g)) return;
     if (g.status === 'playing') { db.current = g.id; save(); }
-    go(g.status === 'done' ? 'end' : 'game', { id: g.id, from: route.name === 'history' ? 'history' : undefined });
+    // le retour ramène à la liste d'où l'on vient : historique ou championnat
+    const from = ['history', 'champ'].includes(route.name) ? route.name : undefined;
+    go(g.status === 'done' ? 'end' : 'game', { id: g.id, from, champ: from === 'champ' ? route.params.id : undefined });
   },
   newGame: () => { startSetup(); go('newgame'); },
   pickGame: d => {
@@ -855,6 +1067,14 @@ on({
     const next = cur.includes(d.v) ? cur.filter(x => x !== d.v) : [...cur, d.v];
     if (!next.length) { toast('Gardez au moins un jeu'); return; }
     setup.options[d.k] = next; render();
+  },
+  // ouvrir ou replier un groupe de jeux (Tournée) ; ses jeux apparaissent en douceur
+  setOptGroup: d => {
+    const open = setup.open || [];
+    const was = open.includes(d.g);
+    setup.open = was ? open.filter(x => x !== d.g) : [...open, d.g];
+    setup.opening = was ? null : d.g;
+    render(); setup.opening = null;
   },
   blurField: (v, el) => el.blur(),
   tplRemove: () => {
@@ -953,7 +1173,9 @@ on({
     db.games.splice(k, 1);
     if (wasCurrent) db.current = null;
     save();
-    go(route.params.from === 'history' ? 'history' : 'home', route.params.from === 'history' ? { ...histFilters } : {});
+    const from = route.params.from, champ = from === 'champ' && route.params.champ;
+    if (champ && champById(champ)) go('champ', { id: champ });
+    else go(from === 'history' ? 'history' : 'home', from === 'history' ? { ...histFilters } : {});
     toast(done ? 'Partie supprimée' : 'Partie abandonnée', { ms: 6000, action: { label: 'Annuler', fn: () => run(() => {
       if (gameById(g.id)) return;
       db.games.splice(Math.min(k, db.games.length), 0, g);
@@ -1011,6 +1233,70 @@ on({
     if (!name) return;
     if (db.players.some(p => p.id !== id && p.name.toLowerCase() === name.toLowerCase())) { toast('Ce nom est déjà pris'); return; }
     playerById(id).name = name; save(); closeSheet(true); toast('Nom enregistré'); render();
+  },
+  champOpen: d => go('champ', { id: d.id, from: route.name, gid: route.name === 'end' ? route.params.id : undefined }),
+  champAllGames: () => { route.params.all = true; render(); },
+  champMenu,
+  champNew: () => {
+    const y = defaultYear();
+    // joueurs proposés : le groupe du dernier championnat (l'année suivante, souvent la même bande),
+    // sinon ceux de la dernière partie
+    const prev = db.championships.slice().sort((a, b) => b.year - a.year || b.createdAt - a.createdAt)[0];
+    const last = db.games.slice().sort((a, b) => b.startedAt - a.startedAt)[0];
+    const ids = (prev ? prev.playerIds : last ? last.playerIds : []).filter(playerById);
+    champDraft = { name: `Championnat ${y}`, year: y, all: false,
+      playerIds: ids.length >= 2 ? ids.slice(0, 8) : recentPlayers(db).slice(0, 4).map(p => p.id) };
+    champSheet();
+  },
+  champEdit: () => {
+    const c = champById(route.params.id); if (!c) return;
+    champDraft = { id: c.id, name: c.name, year: c.year, playerIds: c.playerIds.filter(playerById), all: c.all };
+    champSheet();
+  },
+  champName: v => { if (champDraft) champDraft.name = v; },
+  champYear: d => {
+    const c = champDraft; if (!c) return;
+    if (c.name.trim() === `Championnat ${c.year}`) c.name = `Championnat ${d.v}`;   // le nom par défaut suit l'année
+    c.year = +d.v; champSheet();
+  },
+  champPlayer: d => {
+    const c = champDraft; if (!c) return;
+    const k = c.playerIds.indexOf(d.id);
+    if (k >= 0) c.playerIds.splice(k, 1); else c.playerIds.push(d.id);
+    champSheet();
+  },
+  champRule: d => { if (champDraft) { champDraft.all = d.v === '1'; champSheet(); } },
+  champSave: () => {
+    const d = champDraft; if (!d || d.playerIds.length < 2) return;
+    const name = String(d.name || '').replace(/\s+/g, ' ').trim().slice(0, 32) || `Championnat ${d.year}`;
+    const fields = { name, year: d.year, playerIds: d.playerIds.slice(), all: d.all };
+    champDraft = null;
+    if (d.id) {
+      const c = champById(d.id); if (!c) return;
+      Object.assign(c, fields); save(); closeSheet(true); toast('Championnat enregistré'); render();
+      return;
+    }
+    const c = { id: uid('c'), ...fields, createdAt: Date.now() };
+    db.championships.push(c); save(); closeSheet(true);
+    go('champ', { id: c.id, from: 'players' });
+  },
+  // pas de confirmation : la suppression s'annule depuis le message qui suit (les parties ne bougent pas)
+  champDelete: () => {
+    const c = champById(route.params.id); if (!c) return;
+    const k = db.championships.indexOf(c);
+    db.championships.splice(k, 1); save(); go('players');
+    toast('Championnat supprimé', { ms: 6000, action: { label: 'Annuler', fn: () => run(() => {
+      if (champById(c.id)) return;
+      db.championships.splice(Math.min(k, db.championships.length), 0, c); save(); render(); toast('Championnat rétabli');
+    }) } });
+  },
+  champShare: () => {
+    const c = champById(route.params.id); if (!c) return;
+    const s = champStandings(c);
+    const txt = `${c.name} — ${champWhen(c)}\n\n${s.rows.map(r => `${r.rank}. ${nameOf(r.id)} — ${plural(r.wins, 'victoire', 'victoires')} en ${plural(r.played, 'partie', 'parties')}`).join('\n')}\n\nAvec Ardoise`;
+    closeSheet(true);
+    if (navigator.share) navigator.share({ title: c.name, text: txt }).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => toast('Classement copié')).catch(() => toast('Copie impossible'));
   },
   playerDelete: d => {
     const p = playerById(d.id); if (!p) return;

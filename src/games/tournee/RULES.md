@@ -36,6 +36,11 @@ les principes de jeu, qui appartiennent à tout le monde (« Je n'ai jamais », 
 
 ## Ligne éditoriale
 
+- **2.1 : de nouveaux terrains.** Les cartes ajoutées en 2.1 (290) évitent les sujets déjà très
+  présents (ex, jalousie, téléphone) et vont vers la famille (l'enfant préféré, les secrets de
+  famille), l'argent (salaires, pourboires, héritage), le travail (démission, télétravail, patron),
+  les petites hypocrisies du quotidien et la bande elle-même (objets jamais rendus, anecdotes volées).
+
 - **Pas de cartes « bateau »** : rien du genre « quel est ton film préféré ? », « boire de la main
   gauche », « finir ses phrases par capitaine », pierre-feuille-ciseaux, « Thème : les marques de
   voiture » ou « cite trois mots qui riment avec… ». Chaque carte doit faire raconter une histoire,
@@ -52,27 +57,27 @@ les principes de jeu, qui appartiennent à tout le monde (« Je n'ai jamais », 
 
 | Groupe | Jeu | Cartes | Principe |
 |---|---|---|---|
-| Classiques | Soirée | 166 | Défis, votes, duels, mini-jeux (procès, sondage, tribunal des ex…), règles qui durent quelques cartes |
-| | Je n'ai jamais | 109 | Ceux qui l'ont fait boivent |
-| | Qui pourrait… | 87 | « Qui de nous… ? » : vote à trois, les plus désignés boivent (le « Qui pourrait » de TOZ) |
-| | Action ou vérité | 76 | Le joueur cité choisit ; refuser les deux = boire double |
-| | 7 secondes | 55 | Trois réponses avant la fin du chrono (sur la carte) |
-| | L'intrus | 62 | Mots secrets (doigt maintenu sur son prénom), un joueur a un mot voisin sans le savoir ; indices puis vote. Dès 3 joueurs |
-| Pour débattre | Débat | 74 | Pour ou contre ; la minorité a 30 s (chrono) pour convaincre quelqu'un, sinon elle boit |
-| | Tu préfères | 72 | Deux options, 1 ou 2 doigts ; la minorité boit et se justifie |
-| | Red flag | 72 | Rédhibitoire ou pas ? Pouce en bas ou en haut ; la minorité boit et se défend |
-| | C'est un 10, mais… | 56 | Note avec les doigts ; les notes extrêmes s'expliquent, la moins convaincante boit |
-| Drama | Sans filtre | 72 | Question directe à un joueur ; réponse franche ou double gorgée |
-| | Oui ou non | 70 | Réponse sèche, sans se justifier ; qui veut l'histoire boit, et le joueur raconte |
-| | Paranoïa | 60 | Question lue en secret (doigt maintenu sur la carte), réponse à voix haute par un prénom. Dès 3 joueurs |
-| | Balance | 56 | Un joueur révèle quelque chose sur un autre, qui peut boire double pour l'arrêter |
-| | Podium | 57 | Un joueur classe trois amis sur un critère ; la 1re place boit double. Dès 4 joueurs |
-| Hot | Coquin | 159 | Séduction, sexe et confidences |
-| Couple | Nous deux | 71 | Question intime au joueur cité, puis son ou sa partenaire répond à la même. À deux |
-| | Qui de nous deux ? | 61 | Chacun pointe l'un des deux ; désaccord = les deux boivent et plaident. À deux |
-| | Sous la couette | 70 | Questions, défis et dilemmes coquins pour deux. À deux |
+| Classiques | Soirée | 213 | Défis, votes, duels, mini-jeux (procès, sondage, tribunal des ex…), règles qui durent quelques cartes |
+| | Je n'ai jamais | 128 | Ceux qui l'ont fait boivent |
+| | Qui pourrait… | 101 | « Qui de nous… ? » : vote à trois, les plus désignés boivent (le « Qui pourrait » de TOZ) |
+| | Action ou vérité | 87 | Le joueur cité choisit ; refuser les deux = boire double |
+| | 7 secondes | 68 | Trois réponses avant la fin du chrono (sur la carte) |
+| | L'intrus | 77 | Mots secrets (doigt maintenu sur son prénom), un joueur a un mot voisin sans le savoir ; indices puis vote. Dès 3 joueurs |
+| Pour débattre | Débat | 94 | Pour ou contre ; la minorité a 30 s (chrono) pour convaincre quelqu'un, sinon elle boit |
+| | Tu préfères | 86 | Deux options, 1 ou 2 doigts ; la minorité boit et se justifie |
+| | Red flag | 86 | Rédhibitoire ou pas ? Pouce en bas ou en haut ; la minorité boit et se défend |
+| | C'est un 10, mais… | 71 | Note avec les doigts ; les notes extrêmes s'expliquent, la moins convaincante boit |
+| Drama | Sans filtre | 87 | Question directe à un joueur ; réponse franche ou double gorgée |
+| | Oui ou non | 84 | Réponse sèche, sans se justifier ; qui veut l'histoire boit, et le joueur raconte |
+| | Paranoïa | 72 | Question lue en secret (doigt maintenu sur la carte), réponse à voix haute par un prénom. Dès 3 joueurs |
+| | Balance | 69 | Un joueur révèle quelque chose sur un autre, qui peut boire double pour l'arrêter |
+| | Podium | 67 | Un joueur classe trois amis sur un critère ; la 1re place boit double. Dès 4 joueurs |
+| Hot | Coquin | 178 | Séduction, sexe et confidences |
+| Couple | Nous deux | 80 | Question intime au joueur cité, puis son ou sa partenaire répond à la même. À deux |
+| | Qui de nous deux ? | 69 | Chacun pointe l'un des deux ; désaccord = les deux boivent et plaident. À deux |
+| | Sous la couette | 78 | Questions, défis et dilemmes coquins pour deux. À deux |
 
-1505 cartes en 19 jeux. Par défaut : Soirée + Débat. Les jeux choisis se mélangent **à parts
+1795 cartes en 19 jeux. Par défaut : Soirée + Débat. Les jeux choisis se mélangent **à parts
 égales** quelle que soit leur taille (tirage « par sacs » : dans chaque série, chaque jeu donne une
 carte, dans un ordre au hasard).
 
@@ -82,7 +87,7 @@ Picolo et TOZ vendent une partie de leurs jeux en option payante ; ici tout est 
 
 | Reproche fait aux autres apps | Dans Ardoise |
 |---|---|
-| Contenu payant, peu de cartes gratuites | Tout est gratuit : 1505 cartes en 19 jeux |
+| Contenu payant, peu de cartes gratuites | Tout est gratuit : 1795 cartes en 19 jeux |
 | Cartes répétitives, consignes « bateau » | Ligne éditoriale ci-dessus ; cartes qui font raconter, débattre et rougir |
 | Cartes qui reviennent d'une soirée à l'autre | Les cartes déjà vues repassent en dernier (mémorisées sur l'appareil) |
 | Toujours les mêmes joueurs cités | Tirage équitable : les joueurs les moins cités passent en priorité |
@@ -91,6 +96,7 @@ Picolo et TOZ vendent une partie de leurs jeux en option payante ; ici tout est 
 | Paranoïa, imposteur : il faut se passer le téléphone en cachant l'écran | La question ou le mot ne s'affiche que tant que le doigt appuie |
 | Pas de jeu pour les couples | Trois jeux à deux, dont des questions intimes qui ouvrent une vraie discussion |
 | Pas de réglage de l'intensité | Gorgées légères, normales ou corsées ; jeux et types de cartes au choix |
+| Partie qui s'éternise | Durée au choix : courte (30 cartes), moyenne (60) ou longue (100) |
 | Impossible de revenir en arrière | Bouton « carte précédente », ou glisser la carte vers la droite |
 
 ## Choix faits par l'app
@@ -115,6 +121,11 @@ Picolo et TOZ vendent une partie de leurs jeux en option payante ; ici tout est 
    sont simplement sautées.
 10. Gestes : toucher la carte ou la glisser vers la gauche passe à la suivante ; la glisser vers la
     droite revient à la précédente.
+11. Durée : Court = 30 cartes (une vingtaine de minutes), Moyen = 60 (environ trois quarts d'heure,
+    par défaut), Long = 100 (plus d'une heure) ; on peut toujours arrêter avant, depuis le menu ⋯.
+    Les parties lancées avant 2.1 en « 40 cartes », « 80 cartes » ou « Sans fin » gardent leur durée.
+12. Écran de lancement : les jeux sont rangés dans leurs groupes, repliés ; l'en-tête d'un groupe dit
+    quels jeux y sont cochés, et les jeux qui ne se jouent pas au nombre de joueurs actuel sont estompés.
 
 ## Points à confirmer
 

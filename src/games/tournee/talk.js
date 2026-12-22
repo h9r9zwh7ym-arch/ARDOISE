@@ -90,7 +90,27 @@ const DEBAT = [
   D('db79', 'Quand un couple d’amis se sépare, on finit toujours par choisir un camp.'),
   D('db80', 'Faire chambre à part, c’est le début de la fin.'),
   D('db81', 'On tombe toujours amoureux de quelqu’un qui ressemble à l’un de ses parents.'),
-  D('db82', 'Être toujours en retard, c’est se croire plus important que les autres.')
+  D('db82', 'Être toujours en retard, c’est se croire plus important que les autres.'),
+  D('db83', 'Hériter, c’est injuste : tout le monde devrait partir de zéro.'),
+  D('db84', 'Un enfant devrait savoir combien gagnent ses parents.'),
+  D('db85', 'On peut être vraiment ami avec son patron.'),
+  D('db86', 'Les aînés ont toujours eu la vie plus dure que les cadets.'),
+  D('db87', 'On devrait pouvoir lire les messages d’un proche après sa mort.'),
+  D('db88', 'Un ami qui réussit beaucoup mieux que toi finit toujours par s’éloigner.'),
+  D('db89', 'Mentir sur son CV, tout le monde le fait : ce n’est plus vraiment mentir.'),
+  D('db90', 'À 40 ans, vivre en colocation, c’est avoir raté quelque chose.'),
+  D('db91', 'Dire « merci » à une intelligence artificielle, c’est ridicule.'),
+  D('db92', 'Suivre la vie de quelqu’un sur les réseaux, c’est une façon de prendre de ses nouvelles.'),
+  D('db93', 'Le pourboire devrait être obligatoire.'),
+  D('db94', 'On a le droit de ne pas aller à l’enterrement d’un proche.'),
+  D('db95', 'Ceux qui réussissent ont surtout eu de la chance.'),
+  D('db96', 'La bise entre inconnus, il faudrait l’abandonner pour de bon.'),
+  D('db97', 'Quelqu’un qui ne vote pas n’a pas le droit de se plaindre.'),
+  D('db98', 'Un enfant devrait pouvoir appeler ses parents par leur prénom.'),
+  D('db99', 'Raconter les secrets d’un mort, ce n’est plus trahir.'),
+  D('db100', 'On doit tout à ses parents, même quand ils ont été durs.'),
+  D('db101', 'Rater l’anniversaire d’un ami pour le travail, c’est parfois normal.'),
+  D('db102', 'On a le droit de dire qu’on n’aime pas les enfants.')
 ];
 
 /* ─── Sans filtre : questions directes ─── */
@@ -166,7 +186,22 @@ const FILTRE = [
   F('sf79', '{A}, quelle est la dernière chose que tu as faite uniquement pour qu’on te remarque ?'),
   F('sf80', '{A}, qu’est-ce que tu aurais aimé que tes parents fassent autrement ?'),
   F('sf81', '{A}, qu’est-ce que tu fais semblant d’aimer, pour faire plaisir à quelqu’un ici ?'),
-  F('sf82', '{A}, quel ex t’a rendu meilleur ou meilleure, et lequel t’a abîmé ou abîmée ?')
+  F('sf82', '{A}, quel ex t’a rendu meilleur ou meilleure, et lequel t’a abîmé ou abîmée ?'),
+  F('sf83', '{A}, combien faudrait-il te payer pour ne plus jamais revoir quelqu’un ici ? Et qui ?'),
+  F('sf84', '{A}, quel compliment attends-tu depuis des années, sans qu’on te l’ait jamais fait ?'),
+  F('sf85', '{A}, si ta vie était une série, qui ici jouerait le personnage toxique ?'),
+  F('sf86', '{A}, qu’est-ce que ton travail t’a pris, que tu ne retrouveras pas ?'),
+  F('sf87', '{A}, à quel moment t’es-tu senti ou sentie adulte pour la première fois ?'),
+  F('sf88', '{A}, qu’est-ce que tu envies à tes frères, sœurs ou cousins ?'),
+  F('sf89', '{A}, quel message as-tu écrit puis effacé sans l’envoyer, cette année ?'),
+  F('sf90', '{A}, quand as-tu été le plus fier ou la plus fière de quelqu’un ici ?'),
+  F('sf91', '{A}, sur quoi la table se trompe-t-elle à ton sujet depuis le début ?'),
+  F('sf92', '{A}, quel rêve d’enfant as-tu abandonné, et qui ici l’aurait réalisé à ta place ?'),
+  F('sf93', '{A}, quelle personne de ton passé aimerais-tu présenter à la table, et pourquoi ne l’as-tu jamais fait ?'),
+  F('sf94', '{A}, quelle règle de ta famille trouvais-tu normale, avant de découvrir qu’elle était bizarre ?'),
+  F('sf95', '{A}, quelle habitude de quelqu’un ici as-tu adoptée sans le dire ?'),
+  F('sf96', '{A}, quel est le dernier mensonge que tu t’es raconté à toi-même ?'),
+  F('sf97', '{A}, qu’est-ce que tu dépenses en cachette, et combien par mois ?')
 ];
 
 /* ─── Tu préfères ─── */
@@ -245,7 +280,25 @@ const PREFER = [
   P('tp82', 'le lui dire avant le mariage', 'faire le discours de témoin en souriant',
     'Ton meilleur ami épouse quelqu’un que tu détestes. Tu préfères…'),
   P('tp83', 'répondre tout de suite', 'ne jamais répondre, et y penser toute la semaine',
-    'Ton ex t’écrit à 2 h du matin : « Tu me manques. » Tu préfères…')
+    'Ton ex t’écrit à 2 h du matin : « Tu me manques. » Tu préfères…'),
+  P('tp84', 'tout rendre, sans rien attendre', 'rendre les papiers et garder 100 € de récompense',
+    'Tu trouves un portefeuille avec 800 € en liquide et une carte d’identité. Tu préfères…'),
+  P('tp85', 'accepter, et le lui dire toi-même', 'refuser, et laisser un autre le faire',
+    'Ta promotion exige de licencier un collègue que tu apprécies. Tu préfères…'),
+  P('tp86', 'que ta famille connaisse tous tes secrets', 'que tes amis connaissent tous les secrets de ta famille'),
+  P('tp87', 'savoir tout ce que chacun ici a dit de toi en ton absence', 'que chacun ici sache tout ce que tu as dit de lui ou d’elle en son absence'),
+  P('tp88', 'un an de salaire tout de suite', 'une augmentation de 10 % pour toujours'),
+  P('tp89', 'manquer celui de ton ami', 'manquer celui de ta famille',
+    'Ton meilleur ami et ton frère ou ta sœur se marient le même jour. Tu préfères…'),
+  P('tp90', 'revivre tes 15 ans avec ta tête d’aujourd’hui', 'vivre tes 60 ans avec ton corps d’aujourd’hui'),
+  P('tp91', 'que ton enfant devienne exactement comme toi', 'qu’il devienne tout ton contraire'),
+  P('tp92', 'vivre toute ta vie dans la ville de ton enfance', 'ne plus jamais pouvoir y retourner'),
+  P('tp93', 'avoir ton ex comme patron ou patronne', 'avoir ton père ou ta mère comme collègue de bureau'),
+  P('tp94', 'lui en parler tout de suite', 'ne rien dire, et observer',
+    'Tu entends ton meilleur ami dire du mal de toi, sans qu’il sache que tu as entendu. Tu préfères…'),
+  P('tp95', 'dire tout ce que tu penses pendant 24 heures', 'ne plus pouvoir dire un mot pendant une semaine'),
+  P('tp96', 'hériter d’un million d’un oncle que tu détestais', 'hériter de la montre sans valeur d’une grand-mère adorée'),
+  P('tp97', 'un premier rendez-vous parfait, puis plus jamais rien', 'un premier rendez-vous catastrophique avec la personne de ta vie')
 ];
 
 /* ─── C'est un 10, mais… ─── */
@@ -305,7 +358,22 @@ const DIX = [
   X('dx63', '… vit à 800 km et refuse de déménager.'),
   X('dx64', '… ne dit jamais « je t’aime ». Jamais. Mais te le prouve tous les jours.'),
   X('dx65', '… te couvre de cadeaux hors de prix. Avec ta carte bancaire.'),
-  X('dx66', '… ne lit jamais tes longs messages : « Fais-moi un résumé. »')
+  X('dx66', '… ne lit jamais tes longs messages : « Fais-moi un résumé. »'),
+  X('dx67', '… applaudit quand l’avion atterrit, et se lève avant l’arrêt complet.'),
+  X('dx68', '… a donné un prénom à sa voiture, et lui parle.'),
+  X('dx69', '… lit toujours la fin des livres en premier.'),
+  X('dx70', '… justifie chacune de ses décisions par son horoscope.'),
+  X('dx71', '… adore un groupe que tu détestes, et a pris deux places pour toute la tournée.'),
+  X('dx72', '… ne sait rien cuisiner. Rien. Même pas des pâtes.'),
+  X('dx73', '… parle de lui ou d’elle à la troisième personne.'),
+  X('dx74', '… mâche la bouche ouverte, et trouve que c’est toi le problème.'),
+  X('dx75', '… a peur de tous les chiens. Tu en as deux.'),
+  X('dx76', '… se réveille la nuit pour vérifier ses cryptomonnaies.'),
+  X('dx77', '… n’a jamais vu la mer, et n’en a aucune envie.'),
+  X('dx78', '… finit toujours ton assiette, sans demander.'),
+  X('dx79', '… a un jumeau ou une jumelle. Qui te fait du charme.'),
+  X('dx80', '… n’a jamais de liquide, et te doit toujours « juste 5 € ».'),
+  X('dx81', '… te raconte ses rêves en détail, chaque matin, pendant vingt minutes.')
 ];
 
 /* ─── Paranoïa : la question reste secrète, seule la réponse est dite ─── */
@@ -369,7 +437,19 @@ const PARA = [
   PA('pa69', 'Qui ici choisirais-tu comme partenaire, si tu devais choisir ce soir ?'),
   PA('pa70', 'Qui ici t’a le plus manqué cette année ?'),
   PA('pa71', 'Qui ici se remettrait le plus vite d’une rupture ?'),
-  PA('pa72', 'Qui ici te cache quelque chose en ce moment ?')
+  PA('pa72', 'Qui ici te cache quelque chose en ce moment ?'),
+  PA('pa73', 'Qui ici t’a déjà rendu service sans que tu le remercies vraiment ?'),
+  PA('pa74', 'Qui ici aurait pu être ton frère ou ta sœur ?'),
+  PA('pa75', 'Qui ici imites-tu le mieux ?'),
+  PA('pa76', 'Qui ici serait le premier à te dénoncer, pour une bonne raison ?'),
+  PA('pa77', 'Qui ici a la famille que tu préférerais avoir ?'),
+  PA('pa78', 'Qui ici gagne plus que toi, à ton avis ?'),
+  PA('pa79', 'Qui ici supporterait le moins de te voir réussir ?'),
+  PA('pa80', 'Qui ici as-tu déjà défendu en son absence ?'),
+  PA('pa81', 'Qui ici as-tu déjà copié, sans qu’il ou elle le sache ?'),
+  PA('pa82', 'Qui ici serait ton alibi, même sans savoir ce que tu as fait ?'),
+  PA('pa83', 'Qui ici soupçonnerais-tu en premier si la police frappait à la porte ?'),
+  PA('pa84', 'Qui ici voudrais-tu avoir comme patron ou patronne ?')
 ];
 
 /* ─── 7 secondes : trois réponses avant la fin du chrono ─── */
@@ -428,7 +508,20 @@ const CHRONO = [
   C('ch64', '{A}, cite trois choses que tu aurais aimé savoir à 18 ans.'),
   C('ch65', '{A}, cite trois excuses que tu as déjà données pour ne pas répondre à un message.'),
   C('ch66', '{A}, cite trois choses que tu fais différemment quand tu es amoureux ou amoureuse.'),
-  C('ch67', '{A}, cite trois personnes qui t’ont brisé le cœur, même un peu.')
+  C('ch67', '{A}, cite trois personnes qui t’ont brisé le cœur, même un peu.'),
+  C('ch68', '{A}, cite trois choses que tu fais exactement comme ta mère ou ton père.'),
+  C('ch69', '{A}, cite trois métiers que tu ferais très mal.'),
+  C('ch70', '{A}, cite les deuxièmes prénoms de trois personnes de la table.'),
+  C('ch71', '{A}, cite trois choses que tout le monde adore et que tu détestes.'),
+  C('ch72', '{A}, cite trois mensonges qu’on raconte aux enfants.'),
+  C('ch73', '{A}, cite trois choses que tu n’oserais jamais dire à ton patron ou ta patronne.'),
+  C('ch74', '{A}, cite trois choses que tes grands-parents faisaient mieux que toi.'),
+  C('ch75', '{A}, cite trois profs que tu as eus, avec leur matière.'),
+  C('ch76', '{A}, cite trois choses que tu as faites uniquement pour la photo.'),
+  C('ch77', '{A}, cite trois promesses de campagne de {B}, s’il ou elle se présentait à la présidentielle.'),
+  C('ch78', '{A}, cite trois choses que tu sais faire et que personne ici ne soupçonne.'),
+  C('ch79', '{A}, cite trois dépenses que tu regrettes cette année.'),
+  C('ch80', '{A}, cite trois choses que tu emporterais si tu devais quitter ta vie ce soir, sans prévenir personne.')
 ];
 
 export const TALK = [...DEBAT, ...FILTRE, ...PREFER, ...DIX, ...PARA, ...CHRONO];

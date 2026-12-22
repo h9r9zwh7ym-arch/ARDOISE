@@ -43,5 +43,5 @@ export const RULES_HTML = `
 <div class="rule-p">Elle cite chaque joueur à tour de rôle, sans favori. Elle évite de remontrer les cartes déjà vues lors des dernières soirées. Elle chronomètre quand il le faut, cache les questions et les mots secrets. Et on peut revenir sur la carte précédente si quelqu'un n'a pas suivi.</div>
 
 <div class="rule-h">Réglages</div>
-<div class="rule-p">Gorgées légères, normales ou corsées ; 40 cartes, 80 cartes ou sans fin ; et on peut retirer les défis et duels, ou les règles.</div>
+<div class="rule-p">Gorgées légères, normales ou corsées ; une tournée courte (30 cartes, une vingtaine de minutes), moyenne (60 cartes) ou longue (100 cartes), qu'on peut toujours arrêter avant depuis le menu ⋯ ; et on peut retirer les défis et duels, ou les règles.</div>
 `;

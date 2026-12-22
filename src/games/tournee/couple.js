@@ -85,7 +85,16 @@ const NOUS = [
   ND('nd68', '{A}, honnêtement, qu’est-ce qui est le plus difficile à vivre avec toi ?'),
   ND('nd69', '{A}, quel petit rituel à deux ne voudrais-tu jamais perdre ?'),
   ND('nd70', '{A}, qu’as-tu ressenti la première fois que {P} t’a présenté ou présentée à ses proches ?'),
-  ND('nd71', '{A}, de quoi as-tu besoin quand ça ne va pas, et que {P} ne devine pas toujours ?')
+  ND('nd71', '{A}, de quoi as-tu besoin quand ça ne va pas, et que {P} ne devine pas toujours ?'),
+  ND('nd72', '{A}, quelle dispute avec {P} te fait encore sourire aujourd’hui ?'),
+  ND('nd73', '{A}, qu’est-ce que {P} fait pour toi que personne n’avait jamais fait ?'),
+  ND('nd74', '{A}, quand as-tu trouvé {P} le plus beau ou la plus belle, sans qu’il ou elle s’en doute ?'),
+  ND('nd75', '{A}, qu’as-tu appris de tes parents sur le couple, que tu refuses de reproduire ?'),
+  ND('nd76', '{A}, si {P} pouvait perdre un seul défaut, lequel choisirais-tu… et le regretterais-tu ?'),
+  ND('nd77', '{A}, quel projet fou aimerais-tu proposer à {P}, sans savoir s’il ou elle dirait oui ?'),
+  ND('nd78', '{A}, quel geste banal de {P} te rend heureux ou heureuse, à chaque fois ?'),
+  ND('nd79', '{A}, quelle chanson te fait penser à {P}, et pourquoi celle-là ?'),
+  ND('nd80', '{A}, qu’est-ce que {P} ignore encore de ton enfance, et qui expliquerait beaucoup de choses ?')
 ];
 
 /* ─── Qui de nous deux ? ─── */
@@ -150,7 +159,15 @@ const DEUX = [
   QD('qd58', 'cache le mieux sa mauvaise humeur'),
   QD('qd59', 'a le plus de mal à s’endormir après une dispute'),
   QD('qd60', 'fait le plus rire l’autre'),
-  QD('qd61', 'serait le premier à vouloir tout quitter pour partir vivre loin')
+  QD('qd61', 'serait le premier à vouloir tout quitter pour partir vivre loin'),
+  QD('qd62', 'gère le mieux l’argent du couple'),
+  QD('qd63', 'se ferait le mieux à une vie à la campagne'),
+  QD('qd64', 'garde le plus de souvenirs de vos débuts : tickets, photos, messages'),
+  QD('qd65', 's’entend le mieux avec la famille de l’autre'),
+  QD('qd66', 'ferait le meilleur candidat de jeu télévisé'),
+  QD('qd67', 'a cédé le plus souvent cette année'),
+  QD('qd68', 'reconnaîtrait l’autre les yeux fermés, rien qu’au toucher'),
+  QD('qd69', 'est le plus mauvais perdant ou la plus mauvaise perdante aux jeux de société')
 ];
 
 /* ─── Sous la couette : envies, fantasmes et défis ─── */
@@ -224,7 +241,15 @@ const COUETTE = [
   SD('sd17', '{A}, raconte à l’oreille de {P} votre meilleure nuit, comme si tu la revivais. Sinon, bois {S}.'),
   SD('sd18', '{A}, retire à {P} un accessoire de ton choix, sans utiliser tes mains. Sinon, bois {S}.'),
   SP('sp11', 'une nuit dans un hôtel de luxe', 'une nuit sous une tente, rien que vous deux'),
-  SP('sp12', 'que l’autre te séduise comme au premier rendez-vous', 'qu’il ou elle te propose quelque chose d’inédit')
+  SP('sp12', 'que l’autre te séduise comme au premier rendez-vous', 'qu’il ou elle te propose quelque chose d’inédit'),
+  SC('sc41', '{A}, quel souvenir de {P} te revient quand tu t’ennuies au travail ?'),
+  SC('sc42', '{A}, quel geste, quel mot ou quel parfum de {P} suffit à te troubler ?'),
+  SC('sc43', '{A}, quelle est la chose la plus coquine que tu aies faite en pensant à {P}, loin de lui ou d’elle ?'),
+  SC('sc44', '{A}, si tu pouvais revivre une seule de vos nuits, laquelle choisirais-tu ?'),
+  SD('sd19', '{A}, chuchote à {P} trois mots qui résument votre dernière nuit. Sinon, bois {s}.'),
+  SD('sd20', '{A}, guide la main de {P} jusqu’à l’endroit où tu aimes être embrassé ou embrassée. Sinon, bois {S}.'),
+  SP('sp13', 'un week-end surprise organisé par l’autre', 'un week-end où tu choisis absolument tout'),
+  SP('sp14', 'une lettre d’amour à lire seul ou seule', 'une déclaration en face, les yeux dans les yeux')
 ];
 
 export const COUPLE = [...NOUS, ...DEUX, ...COUETTE];

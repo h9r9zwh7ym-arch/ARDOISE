@@ -11,6 +11,12 @@ import { CARDS, TYPES, PACKS } from './cards.js';
 import { RULES_HTML } from './rules-fr.js';
 import { icon, plural, buzz, flyOut, fr } from '../../core/ui.js';
 
+/** Durée d'une tournée : nombre de cartes (une carte prend une petite minute, discussion comprise). */
+const LENGTHS = {
+  30: '30 cartes, une vingtaine de minutes.',
+  60: '60 cartes, environ trois quarts d’heure.',
+  100: '100 cartes, plus d’une heure.'
+};
 /** Aide sous la liste des jeux : signale ceux qui ne se jouent pas au nombre de joueurs actuel. */
 function packsHint(o, n) {
   const off = n >= 2 ? packsOf(o).filter(id => !T.fits(id, n)).map(id => PACKS.find(p => p.id === id).name) : [];
@@ -22,9 +28,9 @@ const OPTIONS = [
   { key: 'level', label: 'Gorgées', type: 'choice', prominent: true, def: 'normal',
     choices: [['soft', 'Légères'], ['normal', 'Normales'], ['strong', 'Corsées']],
     desc: o => ({ soft: '1 ou 2 gorgées par carte.', normal: '1 à 3 gorgées par carte.', strong: '2 à 4 gorgées par carte (le double pour les gages).' })[o.level] },
-  { key: 'length', label: 'Durée', type: 'choice', def: '40',
-    choices: [['40', '40 cartes'], ['80', '80 cartes'], ['0', 'Sans fin']],
-    desc: o => (+o.length ? `La partie s’arrête après ${o.length} cartes.` : 'Vous arrêtez quand vous voulez, depuis le menu ⋯.') },
+  { key: 'length', label: 'Durée', type: 'choice', prominent: true, def: '60',
+    choices: [['30', 'Court'], ['60', 'Moyen'], ['100', 'Long']],
+    desc: o => LENGTHS[o.length] || '' },
   { key: 'dares', label: 'Défis et duels', type: 'toggle', def: true, desc: () => 'Des gages à relever, seul ou à deux (hors « Action ou vérité »).' },
   { key: 'virus', label: 'Règles', type: 'toggle', def: true, desc: () => 'Des règles qui durent quelques cartes (avocat du diable, téléphones au centre de la table…). L’app annonce leur fin.' }
 ];
@@ -70,21 +76,23 @@ let anim = '';   // 'in' (carte suivante) ou 'back' (précédente)
 
 /* Chrono intégré à certaines cartes (7 secondes, débat) : un seul à la fois, arrêté en changeant de carte. */
 let ticking = null;
-function stopTimer() { if (ticking) { clearInterval(ticking); ticking = null; } }
+function stopTimer() { if (ticking) { clearTimeout(ticking); ticking = null; } }
 function startTimer(el, s) {
   stopTimer();
   const end = Date.now() + s * 1000, n = el.querySelector('.tc-tn'), l = el.querySelector('.tc-tl');
   el.style.setProperty('--t', `${s}s`);
   el.classList.remove('run', 'done'); void el.offsetWidth; el.classList.add('run');   // relance la barre
   l.textContent = 'Toucher pour relancer';
+  // un réveil par seconde affichée, calé sur le changement de chiffre (pas dix par seconde)
   const tick = () => {
-    if (!el.isConnected) { stopTimer(); return; }
-    const left = Math.ceil((end - Date.now()) / 1000);
-    if (left > 0) { n.textContent = `${left} s`; return; }
-    stopTimer(); el.classList.remove('run'); el.classList.add('done');
+    ticking = null;
+    if (!el.isConnected) return;
+    const ms = end - Date.now(), left = Math.ceil(ms / 1000);
+    if (left > 0) { n.textContent = `${left} s`; ticking = setTimeout(tick, ms - (left - 1) * 1000 + 15); return; }
+    el.classList.remove('run'); el.classList.add('done');
     l.textContent = 'Temps écoulé !'; n.textContent = '0 s'; buzz([70, 50, 70]);
   };
-  tick(); ticking = setInterval(tick, 100);
+  tick();
 }
 
 /* Carte trop longue pour l'écran (petit téléphone, longue consigne) : on resserre la carte (marges, aide masquée),
@@ -149,12 +157,12 @@ export default {
   rulesHtml: RULES_HTML,
 
   defaultOptions() { return Object.fromEntries(OPTIONS.map(d => [d.key, d.def])); },
-  visibleOptions(o, n) { return OPTIONS.map(d => (d.key === 'packs' ? { ...d, desc: x => packsHint(x, n) } : d)); },
+  // les jeux qui ne se jouent pas au nombre de joueurs actuel sont estompés dans la liste
+  visibleOptions(o, n) { return OPTIONS.map(d => (d.key === 'packs' ? { ...d, desc: x => packsHint(x, n), fits: (id, k) => k < 2 || T.fits(id, k) } : d)); },
+  // résumé de « Règles et variantes » (jeux, gorgées et durée sont réglés sur l'écran même)
   optionsSummary(o) {
     const off = OPTIONS.filter(d => d.type === 'toggle' && o[d.key] === false).map(d => d.label.toLowerCase());
-    const names = packsOf(o).map(id => PACKS.find(p => p.id === id).name);
-    const packs = names.length > 3 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ');
-    return [packs, +o.length ? `${o.length} cartes` : 'Sans fin', off.length ? `sans ${off.join(', ')}` : ''].filter(Boolean).join(' · ');
+    return off.length ? `Sans ${off.join(' ni ')}` : 'Défis, duels et règles compris';
   },
 
   setup(game) {
