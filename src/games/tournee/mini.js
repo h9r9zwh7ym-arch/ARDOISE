@@ -86,7 +86,21 @@ const OUINON = [
   ON('on67', 'As-tu déjà été la raison d’une rupture ?'),
   ON('on68', 'La personne idéale pour toi est-elle assise à cette table ?'),
   ON('on69', 'As-tu déjà regretté d’avoir présenté quelqu’un à ce groupe ?'),
-  ON('on70', 'Gardes-tu une conversation que personne ne doit jamais lire ?')
+  ON('on70', 'Gardes-tu une conversation que personne ne doit jamais lire ?'),
+  ON('on71', 'As-tu déjà menti sur ton salaire à quelqu’un ici ?'),
+  ON('on72', 'Votes-tu comme tes parents ?'),
+  ON('on73', 'Aimes-tu ton travail ?'),
+  ON('on74', 'As-tu déjà fait semblant de ne pas avoir reçu une invitation ?'),
+  ON('on75', 'Te sens-tu en retard sur ta vie, comparé aux autres ici ?'),
+  ON('on76', 'As-tu déjà ri d’un malheur arrivé à quelqu’un ici ?'),
+  ON('on77', 'Referais-tu les mêmes études ?'),
+  ON('on78', 'As-tu déjà espéré qu’un collègue se fasse renvoyer ?'),
+  ON('on79', 'Pourrais-tu passer une année sans parler à ta famille ?'),
+  ON('on80', 'Ta vie ressemble-t-elle à ce que tu imaginais à 15 ans ?'),
+  ON('on81', 'Mets-tu de l’argent de côté sans que ton entourage le sache ?'),
+  ON('on82', 'Penses-tu valoir plus que ton salaire ?'),
+  ON('on83', 'Caches-tu à ta famille quelque chose que tout le monde ici sait ?'),
+  ON('on84', 'Y a-t-il quelqu’un ici dont tu attends encore des excuses ?')
 ];
 
 /* ─── Red flag ou pas ? ─── */
@@ -162,7 +176,21 @@ const FLAG = [
   RF('rf69', 'Tu n’as jamais mis les pieds chez ton ou ta partenaire, après six mois.'),
   RF('rf70', 'Tu gardes un ou une ex « en réserve », au cas où.'),
   RF('rf71', 'Tu regardes qui a vu ta story avant de lire tes messages.'),
-  RF('rf72', 'Tu es toujours celui ou celle qui écrit en premier.')
+  RF('rf72', 'Tu es toujours celui ou celle qui écrit en premier.'),
+  RF('rf73', 'Ton crush ne laisse jamais de pourboire, même quand le service est parfait.'),
+  RF('rf74', 'Un ami te demande toujours combien tu as payé ce que tu portes.'),
+  RF('rf75', 'Ton crush n’a lu aucun livre depuis le lycée, et s’en vante.'),
+  RF('rf76', 'Ton ou ta partenaire disparaît dès que tu tombes malade.'),
+  RF('rf77', 'Ton crush tutoie tes parents dès la première rencontre.'),
+  RF('rf78', 'Un ami arrive toujours les mains vides, mais repart avec les restes.'),
+  RF('rf79', 'Ton crush ne s’est jamais disputé avec ses parents. Jamais.'),
+  RF('rf80', 'Ton crush parle de son patron comme d’un ennemi personnel.'),
+  RF('rf81', 'Après trois mois, ton ou ta partenaire ne connaît toujours pas le prénom de tes amis.'),
+  RF('rf82', 'Ton crush n’a ni plante, ni animal, ni photo chez lui ou chez elle.'),
+  RF('rf83', 'Ton crush finit toutes tes phrases à ta place.'),
+  RF('rf84', 'Ton ou ta partenaire t’envoie ses reproches par mail, avec un objet.'),
+  RF('rf85', 'Un ami vient à toutes tes soirées, mais n’en organise jamais.'),
+  RF('rf86', 'Tu sais exactement combien gagnent tous tes amis.')
 ];
 
 /* ─── Podium : {A} classe trois joueurs, sans appel ─── */
@@ -223,7 +251,17 @@ const PODIUM = [
   PD('pd54', 'ceux qui feraient les meilleurs parents.', FLATTERING),
   PD('pd55', 'ceux qui donnent les meilleurs conseils.', FLATTERING),
   PD('pd56', 'les plus honnêtes, même quand ça fait mal.', FLATTERING),
-  PD('pd57', 'ceux qu’on aurait le plus de mal à oublier.', FLATTERING)
+  PD('pd57', 'ceux qu’on aurait le plus de mal à oublier.', FLATTERING),
+  PD('pd58', 'ceux qui gèrent le plus mal leur argent.'),
+  PD('pd59', 'ceux qui feraient les pires voisins de palier.'),
+  PD('pd60', 'ceux qui donnent le moins de nouvelles.'),
+  PD('pd61', 'ceux qui feraient les pires profs.'),
+  PD('pd62', 'ceux qui seraient les meilleurs complices pour un braquage.', FLATTERING),
+  PD('pd63', 'ceux qui racontent le mieux les histoires.', FLATTERING),
+  PD('pd64', 'ceux sur qui tu as le plus compté ces dernières années.', FLATTERING),
+  PD('pd65', 'ceux qui seraient les plus solides dans une crise, quand tout s’effondre.', FLATTERING),
+  PD('pd66', 'ceux qui ont le plus évolué depuis que tu les connais.', FLATTERING),
+  PD('pd67', 'ceux qui ont l’humour le plus douteux.')
 ];
 
 /* ─── Balance : {A} sort le dossier, {B} peut payer pour l'arrêter ─── */
@@ -283,7 +321,20 @@ const BALANCE = [
   BA('ba53', 'la phrase qu’il ou elle répète après chaque rupture.'),
   BA('ba54', 'la soirée où il ou elle a été le pire invité de l’histoire.'),
   BA('ba55', 'un talent caché qu’il ou elle ne montre jamais.'),
-  BA('ba56', 'son plus gros fou rire au pire moment.')
+  BA('ba56', 'son plus gros fou rire au pire moment.'),
+  BA('ba57', 'sa pire décision financière.'),
+  BA('ba58', 'ce qu’il ou elle fait vraiment au travail toute la journée.'),
+  BA('ba59', 'la phrase qu’il ou elle sort pour avoir le dernier mot.'),
+  BA('ba60', 'sa plus grosse mauvaise foi pendant un jeu de société.'),
+  BA('ba61', 'l’objet qu’il ou elle t’a emprunté et jamais rendu.'),
+  BA('ba62', 'son excuse préférée pour ne pas payer sa part.'),
+  BA('ba63', 'la fois où il ou elle a voulu impressionner tes parents.'),
+  BA('ba64', 'son talent pour disparaître au moment de faire la vaisselle.'),
+  BA('ba65', 'une phrase de ses parents qu’il ou elle répète sans s’en rendre compte.'),
+  BA('ba66', 'la fois où il ou elle a été un vrai soutien, sans que personne le sache.'),
+  BA('ba67', 'la chose la plus courageuse qu’il ou elle ait faite, et qu’il ou elle ne raconte jamais.'),
+  BA('ba68', 'son plus beau fiasco en cuisine.'),
+  BA('ba69', 'le vrai prix de ce qu’il ou elle porte ce soir.')
 ];
 
 /* ─── L'intrus : deux mots voisins, un seul joueur a l'autre ─── */
@@ -349,7 +400,22 @@ const INTRUS = [
   IN('in59', 'Message vocal', 'Appel'),
   IN('in60', 'Horoscope', 'Tarot'),
   IN('in61', 'Sieste', 'Grasse matinée'),
-  IN('in62', 'Saint-Valentin', 'Anniversaire de couple')
+  IN('in62', 'Saint-Valentin', 'Anniversaire de couple'),
+  IN('in63', 'Entretien d’embauche', 'Premier rendez-vous'),
+  IN('in64', 'Mariage', 'Enterrement'),
+  IN('in65', 'Télétravail', 'Arrêt maladie'),
+  IN('in66', 'Déménagement', 'Cambriolage'),
+  IN('in67', 'Héritage', 'Testament'),
+  IN('in68', 'Augmentation', 'Prime'),
+  IN('in69', 'Thérapie', 'Coaching'),
+  IN('in70', 'Influenceur', 'Commercial'),
+  IN('in71', 'Startup', 'Secte'),
+  IN('in72', 'Fête des voisins', 'Réunion de copropriété'),
+  IN('in73', 'Colocation', 'Internat'),
+  IN('in74', 'Nostalgie', 'Regret'),
+  IN('in75', 'Garde à vue', 'Salle d’attente'),
+  IN('in76', 'Notaire', 'Avocat'),
+  IN('in77', 'Diplôme', 'Permis de conduire')
 ];
 
 export const MINI = [...OUINON, ...FLAG, ...PODIUM, ...BALANCE, ...INTRUS];

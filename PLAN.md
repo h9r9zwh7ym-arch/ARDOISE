@@ -29,6 +29,7 @@ src/
     store.js            persistance (localStorage « ardoise.v1 ») + reprise de « skullking.v3 »
     scoring.js          totaux, classement (ex æquo), gagnants, statistiques joueurs
     ui.js               composants : compteur, interrupteur, choix segmenté, feuille, toast, icônes
+    championship.js     championnat : un groupe suivi sur une année civile, tous jeux confondus (pur, testé)
   games/
     registry.js         liste des jeux disponibles
     skull-king/
@@ -38,7 +39,8 @@ src/
       RULES.md          règles retenues, variantes, sources, décisions
     skyjo/ jass/ president/ menteur/ blackjack/   même organisation (index.js, scoring.js, rules-fr.js, RULES.md)
     libre/              « Autre jeu » : compteur libre (pavé calculateur, jeux enregistrés)
-    purple/ pyramide/ tournee/   jeux à boire (logic.js testé ; tournee/cards.js + packs.js + talk.js : 740 cartes, 11 jeux)
+    purple/ pyramide/ tournee/   jeux à boire (logic.js testé ; tournee/cards.js + packs.js + talk.js + mini.js
+                        + couple.js : 1795 cartes, 19 jeux)
 tests/                  npm test (node --test, sans dépendance)
 ```
 
@@ -112,6 +114,9 @@ jeu. Le noyau s'occupe de :
       format: 'classique', cur: 2, step: 'bid', dealer: 0
     }
   ],
+  championships: [                                         // championnats annuels ; le classement n'est
+    { id, name, year: 2027, playerIds: [...], all: false, createdAt }   // pas stocké, il se recalcule
+  ],
   current: '<id de la partie en cours>' | null,
   prefs: { theme: 'auto' | 'light' | 'dark', adult, deck,
            customGames: [ { name, options, at } ] },        // jeux « Autre jeu » enregistrés (12 au plus)
@@ -145,6 +150,7 @@ est conservée intacte, par sécurité.
 | 10 | Tournée : plus de cartes « bateau » ; 11 jeux en 3 groupes (Classiques, Pour débattre, 18+) dont Débat, Sans filtre, Tu préfères, C'est un 10, Paranoïa (question secrète à maintenir appuyé) et 7 secondes (chrono sur la carte) ; 740 cartes | ✅ fait (à valider) |
 | 11 | Président : une seule carte échangée à 2 et 3 joueurs ; plus aucun avertissement (alcool, 18+) ; Tournée : 19 jeux en 5 groupes (Classiques, Pour débattre, Drama, Hot, Couple), dont L'intrus (mots secrets), Red flag, Oui ou non, Balance et Podium, et une section Couple (Nous deux, Qui de nous deux ?, Sous la couette) ; environ 230 cartes trop sages remplacées, Coquin plus osé ; 1177 cartes | ✅ fait (à valider) |
 | 12 | Version 2.0 « Ultime » : sauvegarde et restauration des données (fichier), parties abîmées mises de côté au lieu de bloquer l'app, « Annuler » après chaque suppression, filet de sécurité au démarrage ; gestes (glisser les cartes Tournée, fermer les feuilles vers le bas) ; animations douces (paquet de cartes, titre et onglets qui glissent, écran du vainqueur dessiné à la craie), sans confettis ; historique plus rapide ; Tournée : 1505 cartes | ✅ fait (à valider) |
+| 13 | Version 2.1 : économie de batterie (écran gardé allumé tant qu'on s'en sert, libéré après 2 minutes sans toucher ; plus aucune animation qui tourne en continu ; minuteries arrêtées en arrière-plan) ; championnat annuel d'un groupe de joueurs (onglet Joueurs : classement, séries, course aux victoires, détail par jeu, partage) ; Tournée : jeux rangés dans des groupes repliables, durée Court / Moyen / Long (30, 60 ou 100 cartes), 290 cartes sur de nouveaux terrains (famille, argent, travail, la bande elle-même) ; 1795 cartes | ✅ fait (à valider) |
 
 Pour chaque jeu, on suit les mêmes étapes :
 
@@ -260,6 +266,9 @@ classement, saisie d'une manche, fin de partie, joueurs).
 - Président : à 2 et 3 joueurs, on n'échange qu'une carte ; dès 4 joueurs, 2 cartes entre Président
   et Trou du cul, 1 entre Vice-président et Vice-trou du cul.
 - Usage personnel : les jeux à boire n'affichent aucun avertissement (alcool, 18+).
+- Championnat : compte toutes les parties terminées dans l'année civile, sauf les jeux à boire, où
+  au moins deux membres du groupe ont joué (ou tout le groupe, au choix). Classement au nombre de
+  victoires, puis au taux de victoire ; un ex æquo dans une partie donne la victoire à chacun.
 - Hébergement : GitHub Pages (<https://h9r9zwh7ym-arch.github.io/ARDOISE/>), servi depuis
   `main`. Les parties enregistrées sur le téléphone (`skullking.v3`) sont reprises
   automatiquement.

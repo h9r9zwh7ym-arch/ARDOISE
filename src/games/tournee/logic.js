@@ -103,22 +103,25 @@ export function shuffle(a, rnd = Math.random) {
 export function makeOrder(cards, seen = [], rnd = Math.random) {
   const s = new Set(seen);
   // Chaque type est réparti régulièrement sur tout le paquet (la k-ième carte d'un type de n cartes
-  // se place vers (k + hasard) / n) : les proportions restent les mêmes du début à la fin.
-  // Puis deux cartes du même type à la suite sont séparées par un échange avec une carte plus loin.
+  // vise la place (k + hasard) / n) : les proportions restent les mêmes du début à la fin.
+  // On suit cet ordre en prenant, si besoin, la première carte d'un autre type que la précédente ;
+  // un type qui pèse plus de la moitié de ce qui reste passe d'abord, sinon des paires deviendraient
+  // inévitables. On obtient ainsi le moins possible de cartes du même type à la suite.
   const spread = list => {
     const bags = {};
     shuffle(list, rnd).forEach(c => { (bags[c.t] = bags[c.t] || []).push(c); });
-    const out = Object.values(bags).flatMap(b => b.map((c, k) => [(k + rnd()) / b.length, c]))
+    const want = Object.values(bags).flatMap(b => b.map((c, k) => [(k + rnd()) / b.length, c]))
       .sort((x, y) => x[0] - y[0]).map(x => x[1]);
-    const fits = (c, j) => (!out[j - 1] || out[j - 1].t !== c.t) && (!out[j + 1] || out[j + 1].t !== c.t);
-    for (let i = 1; i < out.length; i++) {
-      if (out[i].t !== out[i - 1].t) continue;
-      for (let j = i + 1; j < out.length; j++) {
-        if (out[j].t === out[i - 1].t || (out[i + 1] && out[i + 1].t === out[j].t && j !== i + 1)) continue;
-        const c = out[i]; out[i] = out[j]; out[j] = c;
-        if (fits(out[j], j)) break;
-        out[j] = out[i]; out[i] = c;   // l'échange recrée une paire : on annule et on cherche plus loin
-      }
+    const left = {};
+    want.forEach(c => { left[c.t] = (left[c.t] || 0) + 1; });
+    const out = [];
+    let prev = null;
+    while (want.length) {
+      const half = Math.ceil((want.length - 1) / 2);
+      const urgent = Object.keys(left).find(t => t !== prev && left[t] > half);
+      const k = Math.max(0, want.findIndex(c => (urgent ? c.t === urgent : c.t !== prev)));
+      const c = want.splice(k, 1)[0];
+      left[c.t]--; out.push(c); prev = c.t;
     }
     return out;
   };

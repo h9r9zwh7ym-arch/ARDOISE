@@ -126,7 +126,26 @@ const JAMAIS = [
   J('j141', 'Je n’ai jamais fait une grosse dépense juste pour impressionner quelqu’un.'),
   J('j142', 'Je n’ai jamais menti à mon médecin.'),
   J('j143', 'Je n’ai jamais su qu’un ami était trompé sans le lui dire.'),
-  J('j144', 'Je n’ai jamais acheté un cadeau à la dernière minute dans une station-service.')
+  J('j144', 'Je n’ai jamais acheté un cadeau à la dernière minute dans une station-service.'),
+  J('j145', 'Je n’ai jamais profité d’être le chouchou ou la chouchoute de mes parents.'),
+  J('j146', 'Je n’ai jamais caché une bonne nouvelle pour ne pas rendre quelqu’un jaloux.'),
+  J('j147', 'Je n’ai jamais bougé ma souris pour paraître connecté ou connectée en télétravail.'),
+  J('j148', 'Je n’ai jamais été payé ou payée au noir.'),
+  J('j149', 'Je n’ai jamais dit à mes parents que tout allait bien alors que tout s’écroulait.'),
+  J('j150', 'Je n’ai jamais cherché combien gagnait quelqu’un que je connais.'),
+  J('j151', 'Je n’ai jamais joué les touristes étrangers pour échapper à quelqu’un.'),
+  J('j152', 'Je n’ai jamais été jaloux ou jalouse de l’animal de compagnie de quelqu’un.'),
+  J('j153', 'Je n’ai jamais raconté à mes parents un mensonge qui tient encore aujourd’hui.'),
+  J('j154', 'Je n’ai jamais laissé quelqu’un payer pour moi en sachant qu’il ou elle n’en avait pas les moyens.'),
+  J('j155', 'Je n’ai jamais menti sur le prix de quelque chose, à la hausse ou à la baisse.'),
+  J('j156', 'Je n’ai jamais menti dans un questionnaire anonyme.'),
+  J('j157', 'Je n’ai jamais demandé une augmentation.'),
+  J('j158', 'Je n’ai jamais fait semblant d’être d’accord avec un patron pour avoir la paix.'),
+  J('j159', 'Je n’ai jamais ouvert un courrier qui ne m’était pas adressé.'),
+  J('j160', 'Je n’ai jamais ouvert les placards de quelqu’un chez qui j’étais invité ou invitée.'),
+  J('j161', 'Je n’ai jamais rendu un service en comptant bien qu’on me le doive.'),
+  J('j162', 'Je n’ai jamais donné un faux numéro à quelqu’un qui me le demandait.'),
+  J('j163', 'Je n’ai jamais caché à mes parents combien je gagnais vraiment.')
 ];
 
 /* ─── Qui pourrait… (« Qui de nous … ? ») ─── */
@@ -217,7 +236,21 @@ const QUI = [
   Q('q134', 'a le plus de regrets amoureux'),
   Q('q135', 'se vexe le plus quand on ne l’invite pas'),
   Q('q136', 'a déjà fait une crise de jalousie en public'),
-  Q('q137', 'dit toujours la vérité, même quand personne ne la demande')
+  Q('q137', 'dit toujours la vérité, même quand personne ne la demande'),
+  Q('q138', 'a le plus de chances de faire fortune avec une idée absurde'),
+  Q('q139', 'ferait le meilleur espion, sans que personne se doute de rien'),
+  Q('q140', 'survivrait le plus longtemps sans téléphone'),
+  Q('q141', 'rendrait un portefeuille trouvé… sans le liquide'),
+  Q('q142', 'partirait en vacances avec des inconnus rencontrés la veille'),
+  Q('q143', 's’entendrait le mieux avec les parents de tout le monde ici'),
+  Q('q144', 'écrit les messages les plus longs pour dire le moins de choses'),
+  Q('q145', 'deviendrait insupportable après un seul stage de développement personnel'),
+  Q('q146', 'pourrait débattre trois heures d’un sujet qu’il ou elle ne connaît pas'),
+  Q('q147', 'se fâcherait avec ses voisins pour une place de parking'),
+  Q('q148', 'a le plus de chances de devenir le patron ou la patronne de quelqu’un ici'),
+  Q('q149', 'laisse les plus gros pourboires, même quand le service est raté'),
+  Q('q150', 'a déjà été payé ou payée pour faire quelque chose de vraiment bizarre'),
+  Q('q151', 'a le plus de chances d’écrire ses mémoires, et d’y raconter nos secrets')
 ];
 
 /* ─── Action ou vérité ─── */
@@ -297,7 +330,18 @@ const ACTION = [
   AV('av103', 'Si tu devais rompre avec un ami ici, qui serait-ce, et pourquoi ?', 'Cite tous tes ex à voix haute, du plus récent au plus ancien.'),
   AV('av104', 'Quelle est la plus grosse somme que tu aies perdue bêtement ?', 'Montre la dernière vidéo de ta galerie, sans la choisir.'),
   AV('av105', 'De qui as-tu été amoureux ou amoureuse sans jamais le dire ?', 'Écris un poème de quatre vers sur {B}, puis lis-le avec émotion.'),
-  AV('av106', 'Quel trait de caractère de tes parents as-tu peur d’avoir ?', 'Laisse {B} t’imiter pendant 20 secondes, sans protester.')
+  AV('av106', 'Quel trait de caractère de tes parents as-tu peur d’avoir ?', 'Laisse {B} t’imiter pendant 20 secondes, sans protester.'),
+  AV('av107', 'Qu’as-tu fait dont tes parents seraient fiers, sans le leur avoir jamais dit ?', 'Appelle l’un de tes parents et remercie-le pour une chose précise, sans expliquer pourquoi.'),
+  AV('av108', 'Quelle est la dernière chose que tu as volée, même minuscule ?', 'Fais un compliment à {B} sur un de ses défauts, en le présentant comme une qualité.'),
+  AV('av109', 'Quel métier rêvais-tu de faire, et qu’est-ce qui t’en a empêché ?', 'Imite un de tes anciens profs : la table devine la matière.'),
+  AV('av110', 'Quel est le plus gros service qu’on t’ait rendu, et que tu n’as jamais rendu ?', 'Rends un service à {B} maintenant : il ou elle choisit lequel, dans la limite du raisonnable.'),
+  AV('av111', 'Pour quelle cause serais-tu prêt ou prête à aller en prison ?', 'Défends pendant 30 secondes, avec conviction, une opinion que tu trouves ridicule.'),
+  AV('av112', 'De quoi te vantes-tu sans vraiment le mériter ?', 'Fais l’éloge de {B} comme s’il ou elle recevait un prix, en 20 secondes.'),
+  AV('av113', 'Si tes amis d’il y a dix ans te voyaient ce soir, qu’est-ce qui les surprendrait le plus ?', 'Montre une photo de toi d’il y a dix ans, et commente ton style.'),
+  AV('av114', 'Quel conseil donnes-tu aux autres sans être capable de le suivre ?', 'Donne un conseil de vie à chaque personne de la table, en une phrase chacune.'),
+  AV('av115', 'Qui ici as-tu déjà imité dans son dos ?', 'Imite la personne de ton choix… puis laisse-la t’imiter en retour.'),
+  AV('av116', 'Quelle commande en ligne te fait le plus honte ?', 'Montre la photo la plus ancienne de ton téléphone où apparaît quelqu’un de la table.'),
+  AV('av117', 'Quelle croyance d’enfant as-tu gardée le plus longtemps, et jusqu’à quel âge ?', 'Raconte la pire bêtise de ton enfance avec la voix de l’adulte qui t’a grondé ou grondée.')
 ];
 
 /* ─── Coquin ─── */
@@ -461,7 +505,26 @@ const COQUIN = [
   H('h176', 'dare', '{A}, montre à la table ta photo la plus séduisante… parmi celles que tu oses montrer. Sinon, bois {S}.'),
   H('h177', 'give', '{A}, offre {s} à la personne qui a le plus de charme quand elle rit.'),
   H('h178', 'virus', '{A} joue Cupidon : avant chaque carte, il ou elle désigne deux joueurs qui trinquent en se regardant dans les yeux. Refuser coûte {s}.',
-    { end: '{A} range ses flèches. Les cœurs peuvent se calmer.' })
+    { end: '{A} range ses flèches. Les cœurs peuvent se calmer.' }),
+  HJ('h179', 'Je n’ai jamais dragué quelqu’un en lui envoyant une chanson.'),
+  HJ('h180', 'Je n’ai jamais programmé un message coquin pour qu’il arrive au bon moment.'),
+  HJ('h181', 'Je n’ai jamais eu un rendez-vous coquin avec quelqu’un dont je ne connaissais que le pseudo.'),
+  HJ('h182', 'Je n’ai jamais séduit quelqu’un dans une autre langue que la mienne.'),
+  HJ('h183', 'Je n’ai jamais eu un faible pour le ou la partenaire de quelqu’un de ma famille.'),
+  HQ('h184', 'a le plus de chances d’épouser un coup d’un soir'),
+  HQ('h185', 'a reçu les avances les plus surprenantes'),
+  HQ('h186', 'écrirait le meilleur roman érotique'),
+  HQ('h187', 'draguerait un ou une témoin à son propre mariage'),
+  HAV('h188', 'Quelle tentative romantique as-tu faite, qui a complètement raté ?', 'Chuchote à {B} la meilleure phrase de séduction qu’on t’ait jamais dite.'),
+  HAV('h189', 'Quel détail chez quelqu’un te fait perdre tout intérêt en une seconde ?', 'Fais à {B} un compliment sur un détail que personne n’a jamais remarqué chez lui ou chez elle.'),
+  HAV('h190', 'Quelle célébrité t’a le plus troublé ou troublée, à un âge où tu n’aurais pas dû ?', 'Défends pendant 20 secondes ton crush de célébrité le plus inavouable.'),
+  HP('h191', 'qu’un inconnu ou une inconnue te drague avec un talent fou', 'qu’un ami de toujours se déclare enfin, maladroitement'),
+  H('h192', 'all', 'Ceux qui ont déjà dragué dans une file d’attente boivent {s}. Ceux pour qui ça a marché boivent {S}.'),
+  H('h193', 'all', 'Ceux qui ont déjà eu un rendez-vous avec quelqu’un qui ne ressemblait pas du tout à ses photos boivent {s}. Ceux qui sont restés quand même boivent {S}.'),
+  H('h194', 'dare', '{A}, décris ta technique de séduction comme une notice de montage, en trois étapes. Sinon, bois {s}.'),
+  H('h195', 'dare', '{A}, fais une déclaration à {B} uniquement avec des titres de chansons. Sinon, bois {s}.'),
+  H('h196', 'virus', '{A} devient l’entremetteur ou l’entremetteuse de {B} : avant chaque carte, il ou elle vante une qualité de {B} à la table. Chaque oubli coûte {s}.', { end: '{A} prend sa retraite : {B} se débrouille seul ou seule.' }),
+  H('h197', 'give', '{A}, offre {s} à la personne dont tu aimerais lire les messages coquins. Elle n’est pas obligée de les montrer.')
 ];
 
 export const MORE = [...JAMAIS, ...QUI, ...ACTION, ...COQUIN];

@@ -6,7 +6,7 @@ export const LEGACY_KEY = 'skullking.v3';   // ancienne app Skull King
 export const LEGACY_DARK_KEY = 'sk.dark';
 
 export function emptyDb() {
-  return { schema: 1, players: [], games: [], current: null, prefs: { theme: 'auto' }, legacyImported: false };
+  return { schema: 1, players: [], games: [], championships: [], current: null, prefs: { theme: 'auto' }, legacyImported: false };
 }
 
 let seq = 0;
@@ -91,6 +91,19 @@ export function migrate(raw) {
   }));
   const cur = db.games.find(g => g.id === src.current);
   db.current = cur && cur.status === 'playing' ? cur.id : null;
+  // championnats : un groupe de joueurs suivi sur une année (le classement se recalcule à partir des parties)
+  const seenC = new Set();
+  db.championships = (Array.isArray(src.championships) ? src.championships : []).filter(c => {
+    if (!isObj(c) || !isId(c.id) || seenC.has(c.id) || !Number.isInteger(c.year) || c.year < 2000 || c.year > 2200) return false;
+    if (!Array.isArray(c.playerIds) || !c.playerIds.every(isId)) return false;
+    seenC.add(c.id); return true;
+  }).map(c => ({
+    ...c,
+    name: typeof c.name === 'string' && c.name.trim() ? c.name.trim().slice(0, 32) : `Championnat ${c.year}`,
+    playerIds: [...new Set(c.playerIds)],
+    all: !!c.all,
+    createdAt: Number.isFinite(c.createdAt) ? c.createdAt : 0
+  }));
   db.legacyImported = !!src.legacyImported;
   return db;
 }
