@@ -30,6 +30,7 @@ src/
     scoring.js          totaux, classement (ex æquo), gagnants, statistiques joueurs
     ui.js               composants : compteur, interrupteur, choix segmenté, feuille, toast, icônes
     championship.js     championnat : un groupe suivi sur une année civile, tous jeux confondus (pur, testé)
+    compare.js          face-à-face de deux joueurs : qui finit devant l'autre quand ils jouent ensemble (pur, testé)
   games/
     registry.js         liste des jeux disponibles
     skull-king/
@@ -151,6 +152,7 @@ est conservée intacte, par sécurité.
 | 11 | Président : une seule carte échangée à 2 et 3 joueurs ; plus aucun avertissement (alcool, 18+) ; Tournée : 19 jeux en 5 groupes (Classiques, Pour débattre, Drama, Hot, Couple), dont L'intrus (mots secrets), Red flag, Oui ou non, Balance et Podium, et une section Couple (Nous deux, Qui de nous deux ?, Sous la couette) ; environ 230 cartes trop sages remplacées, Coquin plus osé ; 1177 cartes | ✅ fait (à valider) |
 | 12 | Version 2.0 « Ultime » : sauvegarde et restauration des données (fichier), parties abîmées mises de côté au lieu de bloquer l'app, « Annuler » après chaque suppression, filet de sécurité au démarrage ; gestes (glisser les cartes Tournée, fermer les feuilles vers le bas) ; animations douces (paquet de cartes, titre et onglets qui glissent, écran du vainqueur dessiné à la craie), sans confettis ; historique plus rapide ; Tournée : 1505 cartes | ✅ fait (à valider) |
 | 13 | Version 2.1 : économie de batterie (écran gardé allumé tant qu'on s'en sert, libéré après 2 minutes sans toucher ; plus aucune animation qui tourne en continu ; minuteries arrêtées en arrière-plan) ; championnat annuel d'un groupe de joueurs (onglet Joueurs : classement, séries, course aux victoires, détail par jeu, partage) ; Tournée : jeux rangés dans des groupes repliables, durée Court / Moyen / Long (30, 60 ou 100 cartes), 290 cartes sur de nouveaux terrains (famille, argent, travail, la bande elle-même) ; 1795 cartes | ✅ fait (à valider) |
+| 14 | Version 2.2 : comparer deux joueurs depuis leur fiche (« Comparer avec… ») : face-à-face sur les parties jouées ensemble (qui finit devant l'autre, égalités, parties en équipe), victoires et taux de chacun côte à côte, détail par jeu, parties communes | ✅ fait |
 
 Pour chaque jeu, on suit les mêmes étapes :
 
@@ -269,6 +271,9 @@ classement, saisie d'une manche, fin de partie, joueurs).
 - Championnat : compte toutes les parties terminées dans l'année civile, sauf les jeux à boire, où
   au moins deux membres du groupe ont joué (ou tout le groupe, au choix). Classement au nombre de
   victoires, puis au taux de victoire ; un ex æquo dans une partie donne la victoire à chacun.
+- Face-à-face : compte les parties terminées jouées ensemble, sauf les jeux à boire et Tournée ;
+  « devant » suit le classement du jeu, départage compris ; deux coéquipiers (Jass) ne s'affrontent
+  pas : la partie est comptée « en équipe ».
 - Hébergement : GitHub Pages (<https://h9r9zwh7ym-arch.github.io/ARDOISE/>), servi depuis
   `main`. Les parties enregistrées sur le téléphone (`skullking.v3`) sont reprises
   automatiquement.
