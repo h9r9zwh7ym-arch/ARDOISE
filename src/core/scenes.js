@@ -222,7 +222,7 @@ export const duel = ({ win, lose }, rows, { names, ...fmt }) => scene(t => {
   /* 1 · Les places, depuis le bas. */
   others.forEach((x, k) => enter(t, row(x).rr, 140 + gap * k, 'translateX(-18px)', 420));
   /* 2 · Deux noms, dans l'ordre de la table pour ne rien dire, et deux scores qui montent ensemble. */
-  const duo = pane('duo'), pair = [win, lose].sort((a, b) => a.i - b.i), top = q('.win-n').offsetTop, sub = q('.win-p');
+  const duo = pane('rivals'), pair = [win, lose].sort((a, b) => a.i - b.i), top = q('.win-n').offsetTop, sub = q('.win-p');
   duo.innerHTML = '<div><b></b><i></i></div>'.repeat(2);
   const side = new Map(pair.map((x, k) => [x, duo.children[k]]));
   side.forEach((d, x) => { d.firstChild.textContent = names[x.i]; d.lastChild.textContent = fmt.num(0); });

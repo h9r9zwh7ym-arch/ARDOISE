@@ -318,11 +318,11 @@ button.row:active, a.row:active { opacity: .7; }
 /* le duel final (core/scenes.js) : deux noms, deux scores, à la place du vainqueur tant qu'on ne le connaît pas */
 .fx-duel { position: relative; }
 .duel-fx { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-.duo { position: absolute; left: 12px; right: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
-.duo > div { min-width: 0; padding: 0 4px; transition: opacity .3s; }
-.duo > .out { opacity: .4; }
-.duo b { display: block; font: 600 34px/1.12 var(--display); font-variation-settings: 'SOFT' 100, 'opsz' 144; text-wrap: balance; }
-.duo i { display: block; margin-top: 4px; font-style: normal; font-size: 28px; line-height: 1.2; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rivals { position: absolute; left: 12px; right: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
+.rivals > div { min-width: 0; padding: 0 4px; transition: opacity .3s; }
+.rivals > .out { opacity: .4; }
+.rivals b { display: block; font: 600 34px/1.12 var(--display); font-variation-settings: 'SOFT' 100, 'opsz' 144; text-wrap: balance; }
+.rivals i { display: block; margin-top: 4px; font-style: normal; font-size: 28px; line-height: 1.2; font-weight: 800; font-variant-numeric: tabular-nums; }
 /* partie qui vient de se terminer, sans duel : un seul moment, orchestré */
 .win.celebrate .ic path, .win.celebrate .ic circle { stroke-dasharray: 1 1.2; stroke-dashoffset: 1.1; animation: draw .9s cubic-bezier(.55, 0, .3, 1) .15s forwards; }
 .win.celebrate .win-k { animation: rise .5s cubic-bezier(.2, .8, .2, 1) .35s both; }
