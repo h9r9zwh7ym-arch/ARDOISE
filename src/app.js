@@ -5,6 +5,7 @@ import { played, totals, ranking, winners, playerStats, recentPlayers, winnerMod
 import { GAMES, getGame } from './games/registry.js';
 import { lineChart, barChart, placeChart, installChartTips } from './core/charts.js';
 import { champGames, standings, phase, defaultYear } from './core/championship.js';
+import { compare as faceToFace, opponents } from './core/compare.js';
 import {
   on, installDispatcher, esc, sign, num, plural, icon, LOGO, avatar, toggle, segmented,
   toast, openSheet, closeSheet, shake, buzz, shortDate, warmDates, ask, run, setErrorHandler, reducedMotion, fr
@@ -62,10 +63,11 @@ function progressOf(game) {
 
 /* ═══════════════ Navigation et rendu ═══════════════ */
 // Profondeur de navigation : on glisse vers la gauche en avançant, vers la droite en revenant
-const DEPTH = { home: 0, players: 0, history: 1, champ: 1, newgame: 1, newgamePick: 1, game: 2, end: 2, round: 3 };
+const DEPTH = { home: 0, players: 0, history: 1, champ: 1, compare: 1, newgame: 1, newgamePick: 1, game: 2, end: 2, round: 3 };
 // En revenant sur une liste (accueil, historique, joueurs), on retrouve l'endroit où l'on était
 const scrollMem = {};
 let histFilters = {};   // filtres de l'historique, retrouvés en revenant d'une partie ouverte depuis lui
+let cmpPair = null;     // les deux joueurs du face-à-face, retrouvés de même
 function go(name, params = {}) {
   closeSheet(true);
   scrollMem[route.name] = window.scrollY;
@@ -74,12 +76,13 @@ function go(name, params = {}) {
   const dir = to > from ? 'fwd' : to < from ? 'back' : 'fade';
   route = { name, params };
   render({ enter: dir });
-  const keep = dir === 'back' && ['home', 'history', 'players', 'champ'].includes(name);
+  const keep = dir === 'back' && ['home', 'history', 'players', 'champ', 'compare'].includes(name);
   window.scrollTo(0, keep ? scrollMem[name] || 0 : 0);
 }
-/** Retour depuis une partie : vers l'historique si on l'a ouverte de là, sinon vers l'accueil. */
+/** Retour depuis une partie : vers la liste d'où on l'a ouverte (historique, championnat, face-à-face), sinon vers l'accueil. */
 const backFrom = p => (p.from === 'history' ? { to: 'history', keep: 1, label: 'Historique' }
-  : p.from === 'champ' && p.champ ? { to: 'champ', id: p.champ, label: 'Championnat' } : { to: 'home', label: 'Accueil' });
+  : p.from === 'champ' && p.champ ? { to: 'champ', id: p.champ, label: 'Championnat' }
+  : p.from === 'compare' ? { to: 'compare', label: 'Face-à-face' } : { to: 'home', label: 'Accueil' });
 /** Compteur animé (totaux du classement) : de from à to, en ralentissant à l'arrivée. */
 function countUp(el, from, to, ms = 700) {
   if (reducedMotion() || from === to) { el.textContent = num(to); return; }
@@ -579,6 +582,45 @@ const SCREENS = {
     };
   },
 
+  /* Face-à-face de deux joueurs : qui finit devant l'autre quand ils jouent ensemble, puis leurs chiffres côte à côte. */
+  compare(p) {
+    if (!p.a && cmpPair) Object.assign(p, cmpPair);   // retour depuis une partie ouverte d'ici
+    if (!playerById(p.a) || !playerById(p.b) || p.a === p.b) { route = { name: 'players', params: {} }; return SCREENS.players(); }
+    cmpPair = { a: p.a, b: p.b, all: !!p.all };
+    const c = faceToFace(db, getGame, p.a, p.b), [na, nb] = c.ahead, ids = [p.a, p.b];
+    const lead = na > nb ? 0 : nb > na ? 1 : -1, versus = c.together - c.team;
+    // les deux noms se touchent pour changer de joueur ; celui qui mène est souligné
+    const pick = k => `<button class="duel-p" data-act="cmpPick" data-side="${'ab'[k]}" aria-haspopup="dialog" aria-label="${esc(nameOf(ids[k]))}, choisir un autre joueur">
+      ${lead === k ? underline(nameOf(ids[k])) : esc(nameOf(ids[k]))}${icon('caret', 16)}</button>`;
+    const score = c.together
+      ? `<b class="duel-sc ${na >= nb ? 'lead' : ''}">${na}</b><i aria-hidden="true">–</i><b class="duel-sc ${nb >= na ? 'lead' : ''}">${nb}</b>`
+      : '<p class="duel-none">Pas encore de partie ensemble</p>';
+    const sub = !c.together ? '' : !versus ? `${plural(c.team, 'partie', 'parties')} dans la même équipe`
+      : ['fois devant l’autre', c.ties ? plural(c.ties, 'égalité', 'égalités') : '', c.team ? `${c.team} en équipe` : '']
+        .filter(Boolean).map(t => t.replace(/ /g, '\u00a0')).join('\u00a0· ');   // on ne coupe qu'après un point médian
+    const hero = `<section class="win">${chalkIcon('duo')}${c.together ? `<span class="win-k">${plural(c.together, 'partie', 'parties')} ensemble</span>` : ''}
+      <div class="duel">${pick(0)}<span></span>${pick(1)}${score}</div>${sub ? `<span class="win-p">${sub}</span>` : ''}</section>`;
+    // côte à côte : le meilleur chiffre de chaque ligne en gras (pas pour le nombre de parties)
+    const [sa, sb] = c.stats, rate = s => (s.played ? s.winRate : -1), pct = s => (s.played ? `${s.winRate} %` : '–');
+    const line = (label, x, y, shown = [x, y], best = true) => `<div class="vs-r"><span class="vs-l">${label}</span>
+      <span class="vs-v ${best && x > y ? 'on' : ''}">${shown[0]}</span><span class="vs-v ${best && y > x ? 'on' : ''}">${shown[1]}</span></div>`;
+    const table = `<section class="section"><h2 class="label">Côte à côte</h2><div class="card vs">
+      <div class="vs-r vs-h"><span></span><span class="vs-n">${esc(nameOf(p.a))}</span><span class="vs-n">${esc(nameOf(p.b))}</span></div>
+      ${c.together ? `<div class="vs-g">Ensemble</div>${line('Victoires', c.wins[0], c.wins[1])}` : ''}
+      <div class="vs-g">Toutes leurs parties</div>${line('Parties', sa.played, sb.played, undefined, false)}${line('Victoires', sa.wins, sb.wins)}
+      ${line('Taux de victoire', rate(sa), rate(sb), [pct(sa), pct(sb)])}</div></section>`;
+    const perGame = c.together ? `<section class="section cmp-g"><h2 class="label">Par jeu, ensemble</h2><ul class="card list">${c.byGame.map(x =>
+      `<li><div class="row"><div class="row-txt"><span class="row-t">${esc(x.label)}</span>
+        <span class="row-s">${[plural(x.played, 'partie', 'parties'), x.ties ? plural(x.ties, 'égalité', 'égalités') : '', x.team ? `${x.team} en équipe` : ''].filter(Boolean).join(' · ')}</span></div>
+        <span class="row-v">${x.ahead[0]}&nbsp;–&nbsp;${x.ahead[1]}</span></div></li>`).join('')}</ul></section>` : '';
+    const shown = p.all ? c.games : c.games.slice(0, 5);
+    const list = c.together ? `<section class="section cmp-list"><div class="section-h"><h2 class="label">Parties ensemble · ${c.together}</h2>
+      ${c.together > shown.length ? '<button class="link" data-act="cmpAll">Tout voir</button>' : ''}</div>
+      <ul class="card list">${shown.map(g => gameRow(g)).join('')}</ul></section>` : '';
+    const rule = '<p class="hint center">Le face-à-face compte les parties terminées jouées ensemble, sauf les jeux à boire et Tournée.</p>';
+    return { title: 'Face-à-face', back: { to: 'players', label: 'Joueurs' }, body: `${hero}${table}${perGame}${list}${rule}` };
+  },
+
   history(p) {
     const all = liveGames().sort((a, b) => b.startedAt - a.startedAt);
     const f = { game: p.game || null, player: p.player && playerById(p.player) ? p.player : null };
@@ -827,12 +869,21 @@ function playerSheet(id) {
       ${byGame.length ? `<section class="section"><h3 class="label">Par jeu</h3><div class="card pad bars">${byGame.map(([gid, v]) =>
         `<div class="bar-row"><span class="bar-l">${esc(v.label || (getGame(gid) || { name: gid }).name)}</span><span class="track"><i style="width:${v.wins / v.played * 100}%"></i></span><span class="num">${v.wins}/${v.played}</span></div>`).join('')}
         </div><p class="hint">Victoires / parties</p></section>` : ''}
-      ${inGames ? `<ul class="card list"><li><button class="row" data-act="histOf" data-id="${id}">${icon('history')}<div class="row-txt"><span class="row-t">Voir ses parties</span><span class="row-s">Historique et statistiques</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li></ul>` : ''}
+      ${inGames ? `<ul class="card list"><li><button class="row" data-act="histOf" data-id="${id}">${icon('history')}<div class="row-txt"><span class="row-t">Voir ses parties</span><span class="row-s">Historique et statistiques</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>
+        ${db.players.length > 1 ? `<li><button class="row" data-act="cmpOpen" data-id="${id}">${icon('duo')}<div class="row-txt"><span class="row-t">Comparer avec…</span><span class="row-s">Face-à-face et statistiques</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>` : ''}</ul>` : ''}
       <section class="section"><h3 class="label">Nom</h3><div class="add-row">
         <input class="field" id="pname" type="text" maxlength="16" value="${esc(p.name)}" aria-label="Nom du joueur" data-enter="playerRename" data-id="${id}">
         <button class="icon-btn" data-act="playerRename" data-id="${id}" aria-label="Enregistrer le nom">${icon('check')}</button></div></section>
       ${inGames ? '' : `<button class="btn btn-danger" data-act="playerDelete" data-id="${id}">Supprimer ce joueur</button>`}`
   });
+}
+
+/** Face-à-face : choix de l'autre joueur, ceux qui ont le plus joué avec « fixed » d'abord. side : la place à remplir (a ou b). */
+function comparePicker(fixed, current, side) {
+  const row = o => `<li><button class="opt-row ${o.id === current ? 'on' : ''}" style="width:100%;text-align:left" data-act="cmpSet" data-f="${esc(fixed)}" data-side="${side}" data-v="${esc(o.id)}" role="radio" aria-checked="${o.id === current}">
+      <span class="radio"></span><span class="row-txt"><span class="row-t">${esc(nameOf(o.id))}</span><span class="row-s">${o.together ? `${plural(o.together, 'partie', 'parties')} ensemble` : 'Jamais ensemble'}</span></span></button></li>`;
+  openSheet({ title: `Comparer ${esc(nameOf(fixed))} avec…`, body: `<ul class="card list" role="radiogroup">${opponents(db, getGame, fixed).map(row).join('')}</ul>` });
+  document.querySelector('#sheet .sh-body').scrollTop = 0;   // la liste remplace la fiche du joueur, peut-être défilée
 }
 
 /* Championnat : création et modification (nom, année, joueurs, parties comptées). */
@@ -1024,8 +1075,8 @@ on({
   open: d => {
     const g = gameById(d.id); if (!g || !okGame(g)) return;
     if (g.status === 'playing') { db.current = g.id; save(); }
-    // le retour ramène à la liste d'où l'on vient : historique ou championnat
-    const from = ['history', 'champ'].includes(route.name) ? route.name : undefined;
+    // le retour ramène à la liste d'où l'on vient : historique, championnat ou face-à-face
+    const from = ['history', 'champ', 'compare'].includes(route.name) ? route.name : undefined;
     go(g.status === 'done' ? 'end' : 'game', { id: g.id, from, champ: from === 'champ' ? route.params.id : undefined });
   },
   newGame: () => { startSetup(); go('newgame'); },
@@ -1155,6 +1206,19 @@ on({
   hfPlayer: () => filterSheet('player'),
   hfSet: d => { route.params[d.kind] = d.v || null; closeSheet(true); render({ enter: 'fade' }); window.scrollTo(0, 0); },
   histOf: d => go('history', { player: d.id }),
+  // face-à-face : depuis la fiche d'un joueur ; avec un seul autre joueur, pas besoin de choisir
+  cmpOpen: d => {
+    const others = db.players.filter(x => x.id !== d.id);
+    if (others.length === 1) go('compare', { a: d.id, b: others[0].id });
+    else comparePicker(d.id, null, 'b');
+  },
+  cmpPick: d => { const p = route.params, other = d.side === 'a' ? 'b' : 'a'; comparePicker(p[other], p[d.side], d.side); },
+  cmpSet: d => {
+    if (route.name !== 'compare') { go('compare', { a: d.f, b: d.v }); return; }
+    Object.assign(route.params, { [d.side]: d.v, all: false });
+    closeSheet(true); render({ enter: 'fade' }); window.scrollTo(0, 0);
+  },
+  cmpAll: () => { route.params.all = true; render(); },
   chartFocus: d => { route.params.focus = +d.i; render(); },
   rules: d => {
     const m = getGame(d.game);
@@ -1175,6 +1239,7 @@ on({
     save();
     const from = route.params.from, champ = from === 'champ' && route.params.champ;
     if (champ && champById(champ)) go('champ', { id: champ });
+    else if (from === 'compare') go('compare');
     else go(from === 'history' ? 'history' : 'home', from === 'history' ? { ...histFilters } : {});
     toast(done ? 'Partie supprimée' : 'Partie abandonnée', { ms: 6000, action: { label: 'Annuler', fn: () => run(() => {
       if (gameById(g.id)) return;
