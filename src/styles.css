@@ -11,6 +11,7 @@
   --brand: #2E3A44; --brand-2: #3B4955; --on-brand: #F3EFE6; --on-brand-2: #C9D1D8;
   --accent: #E3B04B; --accent-ink: #7E5612; --on-brand-accent: #E3B04B;
   --pos: #2E7D57; --pos-bg: #E4F1EA; --neg: #B8433A; --neg-bg: #F8E6E3;
+  --wet: #E3DCCD;   /* la trace de l'éponge */
   --shadow: 0 1px 2px rgba(29, 37, 44, .06);
   --shadow-lg: 0 -8px 30px rgba(29, 37, 44, .18);
   --lift: #FFFFFF; --lift-sh: 0 14px 30px rgba(29, 37, 44, .20), 0 2px 6px rgba(29, 37, 44, .10);   /* ce qu'on soulève */
@@ -26,7 +27,7 @@
     --brand: #EEEAE0; --brand-2: #DAD5C9; --on-brand: #111111; --on-brand-2: #4A4A4A;
     --accent: #E3B04B; --accent-ink: #E8BE65; --on-brand-accent: #7E5612;
     --pos: #5CC08E; --pos-bg: #183327; --neg: #F07D72; --neg-bg: #3A1F1C;
-    --shadow: none; --shadow-lg: 0 -8px 30px rgba(0, 0, 0, .5); --lift: #262626; --lift-sh: 0 14px 30px rgba(0, 0, 0, .7);
+    --wet: #1C1C1C; --shadow: none; --shadow-lg: 0 -8px 30px rgba(0, 0, 0, .5); --lift: #262626; --lift-sh: 0 14px 30px rgba(0, 0, 0, .7);
     color-scheme: dark;
   }
 }
@@ -36,7 +37,7 @@
   --brand: #EEEAE0; --brand-2: #DAD5C9; --on-brand: #111111; --on-brand-2: #4A4A4A;
   --accent: #E3B04B; --accent-ink: #E8BE65; --on-brand-accent: #7E5612;
   --pos: #5CC08E; --pos-bg: #183327; --neg: #F07D72; --neg-bg: #3A1F1C;
-  --shadow: none; --shadow-lg: 0 -8px 30px rgba(0, 0, 0, .5); --lift: #262626; --lift-sh: 0 14px 30px rgba(0, 0, 0, .7);
+  --wet: #1C1C1C; --shadow: none; --shadow-lg: 0 -8px 30px rgba(0, 0, 0, .5); --lift: #262626; --lift-sh: 0 14px 30px rgba(0, 0, 0, .7);
   color-scheme: dark;
 }
 
@@ -85,6 +86,7 @@ button { cursor: pointer; background: none; border: none; }
 .view.enter .list > li:nth-child(4), .view.enter .rank-row:nth-child(4) { animation-delay: .12s; }
 .view.enter .list > li:nth-child(5), .view.enter .rank-row:nth-child(5) { animation-delay: .16s; }
 .view.enter .list > li:nth-child(n+6), .view.enter .rank-row:nth-child(n+6) { animation-delay: .2s; }
+.view.enter .list > li.gone { animation-delay: .04s; }   /* une ligne qui s'en va arrive avec les autres */
 .view.enter > .btn { animation-delay: .06s; }
 .bar { position: sticky; bottom: 0; z-index: 25; display: flex; flex-direction: column; gap: 10px;
   padding: 12px 20px calc(var(--safe-b) + 14px); background: var(--bg); border-top: 1px solid var(--line); }
@@ -201,6 +203,17 @@ button.row:active, a.row:active { opacity: .7; }
 .trip { z-index: 40; }
 .app.fx-top { position: relative; z-index: 2; }
 .fx-top > .view, .shot > .app > .view { background: var(--bg); }
+/* le coup d'éponge : sur tout l'écran, ou sur une ligne à supprimer */
+.shot.all { z-index: 44; }
+.sponge { position: fixed; inset: 0; z-index: 45; overflow: hidden; pointer-events: none; }
+.wipe { position: absolute; inset: 0; width: 100%; height: 100%; --dry: var(--bg); }
+.wipe path { fill: none; stroke: var(--dry); stroke-linecap: round; }
+.wipe g > :first-child { stroke: var(--wet); }
+.wiper { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.list > li > .wiper { inset: 1px -8px; border-radius: 12px; }
+.card .wipe { --dry: var(--surface); }
+.resume .wipe { --dry: var(--brand); --wet: var(--brand-2); }
+[data-wipe] { position: relative; }
 .slab { position: absolute; inset: 0; background: var(--brand); color: var(--on-brand); }
 .slab > .resume, .slab > .btn { position: absolute; background: none; transition: none; }
 

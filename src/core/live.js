@@ -4,10 +4,11 @@
      data-roll           ce nombre roule quand il change ;
      data-fly="clé"      ce nombre voyage jusqu'à l'élément qui porte ensuite la même clé (la mise, du compteur au nom) ;
      data-swap="étape"   ce texte est remplacé en douceur quand l'étape change ;
-     data-key="…"        retrouve un élément d'un affichage à l'autre, même s'il a changé de place.
+     data-key="…"        retrouve un élément d'un affichage à l'autre, même s'il a changé de place ;
+     data-wipe="300"     s'il s'en va, ce bloc est d'abord essuyé à sa place (ici, au bout de 300 ms).
    data-fx marque les copies de passage : jamais comparées au nouvel écran, toujours retirées à la fin.
    Les classes « fx-… » accompagnent ces copies ; elles survivent à une mise à jour. */
-import { still, scene, rollAll, write, rolled, photo, flight, stroke, S, MS, EASE } from './motion.js';
+import { still, scene, rollAll, write, rolled, photo, flight, stroke, wipe, wiping, S, MS, EASE } from './motion.js';
 
 const isEl = n => n.nodeType === 1;
 const real = p => [...p.childNodes].filter(n => !(isEl(n) && n.hasAttribute('data-fx')));
@@ -87,7 +88,7 @@ function wording(btn) {
 }
 const MAIN = '.bar .btn-primary, .sh-foot .btn-primary';
 /** Les blocs qui peuvent changer de place quand un voisin grandit ou s'en va. */
-const BLOCKS = ':scope > *, .section > *, .list > li, .list > li > .row-extra, .prow-main > .step, .prow-main > .score-in';
+const BLOCKS = ':scope > *, .section > *, .section-h > *, .list > li, .list > li > .row-extra, .prow-main > .step, .prow-main > .score-in';
 const places = root => {
   const top = root.id === 'sheet' ? root.querySelector('.sh-body') : root, y0 = top === root ? 0 : top.getBoundingClientRect().top;
   const m = new Map([...top.querySelectorAll(BLOCKS)].filter(e => !e.hasAttribute('data-fx')).map(e => { const r = e.getBoundingClientRect(); return [e, { x: r.left, y: r.top - y0, w: r.width, h: r.height }]; }));
@@ -115,9 +116,16 @@ function show(root, was, job) {
   was.segs.forEach(([seg, a]) => { const b = seg.querySelector('.seg-i.on'); if (seg.isConnected && a && b && a !== b) slide(seg, a, b); });
   was.main.forEach(([btn, text, nodes]) => { if (btn.isConnected && wording(btn) !== text) swap(btn, nodes); });
   was.ko.forEach(t => { if (t.isConnected && t.classList.contains('ok')) tick(t); });
-  const lag = settleInto(root, was, job, fly);
-  appear(job.added, lag);
+  const hold = wiped(job, was.places), lag = settleInto(root, was, job, fly, hold);
+  appear(job.added, lag, hold);
 }
+
+/** Un bloc à essuyer, là où on le voit : le temps que l'éponge passe, le reste ne bouge pas. */
+function wiped(job, old) {
+  const el = job.gone.map(g => sponged(g.el)).find(Boolean), o = el && old.get(el), top = o && o.y + old.y0;
+  return o && top + o.h > 0 && top < innerHeight ? +el.dataset.wipe + wiping(o.h).ms : 0;
+}
+const sponged = el => (el.matches('[data-wipe]') ? el : el.querySelector('[data-wipe]'));
 
 /** Les nombres qui changent de place, dans l'ordre des lignes. */
 function depart(root, before, job) {
@@ -167,7 +175,7 @@ const clearAir = a => { const host = a.parentNode; if (a.childElementCount || !h
  * Tout ce qui change de place ensemble : nombres en vol, textes remplacés, lignes qui se décalent, cartes qui grandissent.
  * Rend, pour un bloc qui vient d'arriver, de combien le bloc du dessus a bougé : il l'accompagne.
  */
-function settleInto(root, was, job, fly) {
+function settleInto(root, was, job, fly, hold) {
   const old = was.places, bar = root.classList.contains('bar');
   let now = places(root), h = root.offsetHeight;
   const changed = [...now].some(([e, r]) => { const o = old.get(e); return o && (Math.abs(o.y - r.y) > .5 || Math.abs(o.h - r.h) > 1); });
@@ -187,12 +195,12 @@ function settleInto(root, was, job, fly) {
       if (!o || !seen(o, n)) return;
       // chacun glisse de ce que son parent ne fait pas déjà ; dans la barre du bas, c'est le bas qui ne bouge pas
       const d = bar ? o.y + o.h - n.y - n.h : delta(e) - delta(up(e));
-      if (bar && n.h - o.h > 1) t.spring(e, S.souple, p => ({ clipPath: `inset(${Math.max(0, (n.h - o.h) * (1 - p)).toFixed(2)}px 0 0 0 round ${getComputedStyle(e).borderTopLeftRadius})` }));
-      if (Math.abs(d) > .5) t.spring(e, S.souple, p => ({ transform: `translateY(${(d * (1 - p)).toFixed(2)}px)` }));
-      if (Math.abs(o.h - n.h) > 1 && e.matches('.card:not(.dashed)')) resize(t, e, o.h, n.h);
+      if (bar && n.h - o.h > 1) t.spring(e, S.souple, p => ({ clipPath: `inset(${Math.max(0, (n.h - o.h) * (1 - p)).toFixed(2)}px 0 0 0 round ${getComputedStyle(e).borderTopLeftRadius})` }), hold);
+      if (Math.abs(d) > .5) t.spring(e, S.souple, p => ({ transform: `translateY(${(d * (1 - p)).toFixed(2)}px)` }), hold);
+      if (Math.abs(o.h - n.h) > 1 && e.matches('.card:not(.dashed)')) resize(t, e, o.h, n.h, hold);
     });
-    if (grown) resize(t, root, was.h, h);
-    job.gone.slice(0, 24).forEach(({ el, host }) => leave(t, el, host, old, fly));
+    if (grown) resize(t, root, was.h, h, hold);
+    job.gone.slice(0, 24).forEach(({ el, host }) => leave(t, el, host, old, fly, hold));
     const late = (el, i) => { const li = el.closest('li'), x = li && fly.find(f => li.contains(f.el)); return x ? x.delay : Math.min(50 * i, 300); };
     job.swaps.forEach(({ el, ghost: g }, i) => {
       const delay = late(el, i);
@@ -228,7 +236,7 @@ function settleInto(root, was, job, fly) {
 }
 
 /** Un bloc qui n'a plus lieu d'être s'efface à sa place, au lieu de disparaître d'un coup. */
-function leave(t, el, host, old, fly) {
+function leave(t, el, host, old, fly, hold) {
   const o = old.get(el), b = host.getBoundingClientRect();   // la ligne qui le portait est encore, à l'écran, à son ancienne place
   if (!host.isConnected || !o.h || b.top > innerHeight) return;
   el.querySelectorAll('[data-fly]').forEach(x => { if (fly.some(f => f.key === x.dataset.fly)) x.style.visibility = 'hidden'; });   // parti de son côté
@@ -240,13 +248,23 @@ function leave(t, el, host, old, fly) {
   Object.assign(el.style, { left: `${o.x - b.left - host.clientLeft}px`, top: `${o.y + old.y0 - b.top - host.clientTop + host.scrollTop}px`, width: `${o.w}px`, height: `${o.h}px` });
   host.classList.add('fx-air');
   host.appendChild(el);
+  const radius = getComputedStyle(el).borderTopLeftRadius, side = el.matches('li') ? '-8px' : '0px';
   const off = () => { el.remove(); if (!host.querySelector(':scope > .air, :scope > .gone')) host.classList.remove('fx-air'); };
   t.clean(off);
-  t.play(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, fill: 'both' }).onfinish = off;
+  const w = hold && sponged(el), fade = { duration: 130, delay: hold, fill: hold ? 'forwards' : 'both' };
+  if (hold) el.style.top = `${parseFloat(el.style.top) - (el.getBoundingClientRect().top - o.y - old.y0)}px`;   // l'écran arrive encore : sa vraie place
+  // essuyé, il se referme au rythme de ce qui prend sa place
+  const end = w === el ? t.spring(el, S.souple, p => ({ clipPath: `inset(0 ${side} ${(o.h * Math.min(1, p)).toFixed(2)}px round ${radius})` }), hold, 'forwards') : t.play(el, [{ opacity: 1 }, { opacity: 0 }], fade);
+  end.onfinish = off;
+  if (!w) return;
+  const layer = document.createElement('i');
+  layer.className = 'wiper';
+  w.appendChild(layer);
+  wipe(t, layer, +w.dataset.wipe);
 }
 
 /** Une carte (ou la barre du bas) qui grandit ou rétrécit : son fond suit, au lieu de sauter. */
-function resize(t, box, h0, h1) {
+function resize(t, box, h0, h1, delay = 0) {
   const skin = document.createElement('i');
   skin.className = 'skin';
   skin.dataset.fx = '';
@@ -254,17 +272,17 @@ function resize(t, box, h0, h1) {
   box.classList.add('fx-skin');
   box.appendChild(skin);
   t.clean(() => { skin.remove(); box.classList.remove('fx-skin'); });
-  t.spring(skin, S.souple, p => ({ height: `${(h0 + (h1 - h0) * p).toFixed(2)}px` }));
+  t.spring(skin, S.souple, p => ({ height: `${(h0 + (h1 - h0) * p).toFixed(2)}px` }), delay);
 }
 
 /** Ce qui arrive à l'écran monte doucement à sa place (ou suit le bloc du dessus, s'il bouge). */
-function appear(nodes, lag) {
+function appear(nodes, lag, hold) {
   const list = nodes.filter(n => n.isConnected && !n.closest('[data-fx], svg') && !getComputedStyle(n).display.startsWith('inline')).slice(0, 24);
   if (list.length) scene(t => list.forEach(n => {
     const d = lag ? lag(n) : 0;
-    t.play(n, [{ opacity: 0 }, { opacity: 1 }], { duration: MS.in, delay: 60, easing: EASE.in });
-    if (Math.abs(d) > .5) t.spring(n, S.souple, p => ({ transform: `translateY(${(d * (1 - p)).toFixed(2)}px)` }));
-    else t.play(n, [{ transform: 'translateY(8px)' }, { transform: 'none' }], { duration: MS.in, delay: 60, easing: EASE.in });
+    t.play(n, [{ opacity: 0 }, { opacity: 1 }], { duration: MS.in, delay: hold + 60, easing: EASE.in });
+    if (Math.abs(d) > .5) t.spring(n, S.souple, p => ({ transform: `translateY(${(d * (1 - p)).toFixed(2)}px)` }), hold);
+    else t.play(n, [{ transform: 'translateY(8px)' }, { transform: 'none' }], { duration: MS.in, delay: hold + 60, easing: EASE.in });
   }));
 }
 

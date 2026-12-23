@@ -14,7 +14,7 @@ import { still, scene, settle, settleBig } from './core/motion.js';
 import { update } from './core/live.js';
 import { progressParts, marksHtml, drawMark } from './core/tally.js';
 import { playBoard, jumpBoard } from './core/board.js';
-import { shot, openCard, tripNow, opening, duelOf, duel } from './core/scenes.js';
+import { shot, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
 
 const VERSION = '2.2.1';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
@@ -80,7 +80,9 @@ const DEPTH = { home: 0, players: 0, history: 1, champ: 1, compare: 1, newgame: 
 const scrollMem = {};
 let histFilters = {};   // filtres de l'historique, retrouvés en revenant d'une partie ouverte depuis lui
 let cmpPair = null;     // les deux joueurs du face-à-face, retrouvés de même
-function go(name, params = {}) {
+/** Change d'écran. `via` : la scène qui mène de l'un à l'autre, à qui l'on confie la photo de l'écran quitté ;
+    `plain` : sans scène, le nouvel écran arrive simplement. */
+function go(name, params = {}, { via = null, plain = false } = {}) {
   closeSheet(true);
   scrollMem[route.name] = window.scrollY;
   if (route.name === 'history') histFilters = { game: route.params.game || null, player: route.params.player || null };
@@ -88,13 +90,15 @@ function go(name, params = {}) {
   const dir = to > from ? 'fwd' : to < from ? 'back' : 'fade';
   // entre l'accueil et la partie en cours, c'est la carte qui s'ouvre ou se replie (core/scenes.js)
   const id = name === 'home' ? route.params.id : params.id, back = name === 'home' && ['game', 'round'].includes(route.name);
-  const card = !still() && (back || (route.name === 'home' && name === 'game' && resumes(id))), at = card ? tripNow() : null, ghost = card ? shot() : null;
+  const card = !via && !plain && !still() && (back || (route.name === 'home' && name === 'game' && resumes(id))), at = card ? tripNow() : null;
+  const ghost = card || (via && !still()) ? shot() : null;
   route = { name, params };
-  render({ enter: dir, bare: !!card });
+  render({ enter: dir, bare: !!ghost });
   const keep = dir === 'back' && ['home', 'history', 'players', 'champ', 'compare'].includes(name);
   window.scrollTo(0, keep ? scrollMem[name] || 0 : 0);
-  if (!card) return;
-  if (back && !resumes(id)) { ghost.remove(); arrive(dir); } else openCard({ ghost, back, at });
+  if (!ghost) return;
+  if (via) via(ghost);
+  else if (back && !resumes(id)) { ghost.remove(); arrive(dir); } else openCard({ ghost, back, at });
 }
 /** La carte « Partie en cours » de l'accueil est-elle celle de cette partie ? */
 const resumes = id => { const c = document.querySelector('#view > .resume'); return !!c && !!id && c.dataset.id === id; };
@@ -134,7 +138,7 @@ function paint(opts = {}) {
   if (live) update(tb, head); else tb.innerHTML = head;
   if (live && s.live !== false) update(view, s.body); else view.innerHTML = s.body;
   if (!live) arrive(opts.bare ? '' : enter);   // bare : une scène s'occupe de l'arrivée
-  update(document.getElementById('bar'), s.bar || '');
+  update(document.getElementById('bar'), s.bar || '', { play: !opts.bare });
   const tabs = document.getElementById('tabs');
   tabs.hidden = !s.tab;
   if (s.tab) {
@@ -281,7 +285,7 @@ function gameRow(g) {
   const names = namesOf(g), n = played(g);
   let title, val = '';
   if (isFree(mod)) {
-    return `<li><button class="row" data-act="open" data-id="${g.id}">
+    return `<li data-key="${g.id}"><button class="row" data-act="open" data-id="${g.id}">
     <div class="row-txt"><span class="row-t">${esc(titleOf(g))} · ${g.status === 'done' ? 'terminée' : 'En cours'}</span>
     <span class="row-s">${shortDate(g.startedAt)} · ${plural(names.length, 'joueur', 'joueurs')} · ${mod.progress(g).label}</span></div>
     ${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
@@ -295,7 +299,7 @@ function gameRow(g) {
     title = `${w.map(i => esc(names[i])).join(' et ')} ${w.length > 1 ? 'à égalité' : teamGame(g) ? 'gagnent' : 'gagne'}`;
     val = `<span class="row-v">${num(t[w[0]])}</span>`;
   } else title = 'En cours';
-  return `<li><button class="row" data-act="open" data-id="${g.id}">
+  return `<li data-key="${g.id}"><button class="row" data-act="open" data-id="${g.id}">
     <div class="row-txt"><span class="row-t">${esc(titleOf(g))} · ${title}</span>
     <span class="row-s">${shortDate(g.startedAt)} · ${plural(names.length, 'joueur', 'joueurs')} · ${roundsLabel(mod, n, g)}</span></div>
     ${val}${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
@@ -357,7 +361,7 @@ const SCREENS = {
     if (playing) {
       const mod = modOf(playing), rows = ranking(mod, playing), names = namesOf(playing), p = progressOf(playing);
       const lead = isFree(mod) ? '' : !played(playing) ? '' : isDrink(mod) ? `${esc(names[rows[0].i])} a le plus bu` : `${esc(names[rows[0].i])} mène`;
-      body += `<button class="resume" data-act="go" data-to="game" data-id="${playing.id}">
+      body += `<button class="resume" data-key="${playing.id}" data-act="go" data-to="game" data-id="${playing.id}">
         <span class="resume-k">Partie en cours</span>
         <span class="resume-main"><span class="resume-l"><span class="resume-t">${esc(titleOf(playing))}</span><span class="resume-s">${p.label}</span>
             <span class="resume-s resume-who">${esc(playerNamesOf(playing).join(', '))}</span></span>
@@ -1172,8 +1176,8 @@ on({
       playerIds: old.playerIds.slice(), format: old.format, options: { ...old.options }, dealer: (old.dealer + 1) % old.playerIds.length };
     mod.setup(g);
     db.games.push(g); db.current = g.id; save();
-    toast(isDrink(mod) || isFree(mod) ? 'C’est reparti !' : 'Revanche !');
-    go('round', { id: g.id });
+    if (still()) toast(isDrink(mod) || isFree(mod) ? 'C’est reparti !' : 'Revanche !');   // sinon, l'éponge le dit : le titre s'écrit là où serait le message
+    go('round', { id: g.id }, { via: sponge });
   },
   edit: d => openEditor(route.params.id, +d.r),
   editList: editListSheet,
@@ -1237,13 +1241,16 @@ on({
   deleteGame: () => {
     const g = gameById(route.params.id); if (!g) return;
     const k = db.games.indexOf(g), wasCurrent = db.current === g.id, done = g.status === 'done';
+    const from = route.params.from, champ = from === 'champ' && route.params.champ;
+    // l'écran d'arrivée la montre encore, le temps d'un coup d'éponge à sa place ; puis la liste se resserre
+    if (champ && champById(champ)) go('champ', { id: champ }, { plain: true });
+    else if (from === 'compare') go('compare', {}, { plain: true });
+    else go(from === 'history' ? 'history' : 'home', from === 'history' ? { ...histFilters } : {}, { plain: true });
+    const place = document.querySelector(`#view [data-key="${g.id}"]`);
+    if (place) place.dataset.wipe = 300;
     db.games.splice(k, 1);
     if (wasCurrent) db.current = null;
-    save();
-    const from = route.params.from, champ = from === 'champ' && route.params.champ;
-    if (champ && champById(champ)) go('champ', { id: champ });
-    else if (from === 'compare') go('compare');
-    else go(from === 'history' ? 'history' : 'home', from === 'history' ? { ...histFilters } : {});
+    save(); render();
     toast(done ? 'Partie supprimée' : 'Partie abandonnée', { ms: 6000, action: { label: 'Annuler', fn: () => run(() => {
       if (gameById(g.id)) return;
       db.games.splice(Math.min(k, db.games.length), 0, g);

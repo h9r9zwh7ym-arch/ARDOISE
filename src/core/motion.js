@@ -315,6 +315,32 @@ export function stroke(take, path, { ms = MS.mark, delay = 0, ease = EASE.mark }
   ], { duration: ms, delay, easing: ease });
 }
 
+/* ═══ Effacer ═══ Un coup d'éponge : elle rend au fond sa couleur, et sa trace humide sèche derrière elle. */
+/** Combien de passages pour une telle hauteur, et au bout de combien de temps tout est effacé. */
+export const wiping = h => { const n = clamp(Math.round(h / 130), 1, 4); return { n, ms: 115 * (n - 1) + 320 }; };
+/** Essuie tout un calque (couleurs : `.wipe`, dans styles.css). Rend les traits qui cachent l'ancien contenu,
+    à retirer quand il n'est plus dessous : il ne reste alors que la trace, qui finit de sécher. */
+export function wipe(take, layer, delay = 0) {
+  const w = layer.clientWidth, h = layer.clientHeight, { n } = wiping(h), size = 1.48 * h / n, svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const pass = k => {
+    const y = h * (.52 + 1.08 * k) / n, a = -size * .62, b = w - a, [x0, x1] = k % 2 ? [b, a] : [a, b];
+    const line = (at, width) => `<path d="M${x0} ${y + (at + .046) * size} Q${w / 2} ${y + (at - .137) * size} ${x1} ${y + (at + .119) * size}" stroke-width="${width * size}"/>`;
+    // dans la trace, quelques filets restent secs : les trous de l'éponge
+    return `${line(0, 1)}<g>${line(0, .94)}${[[-.31, .023], [-.12, .012], [.08, .032], [.27, .014]].map(([at, width]) => line(at, width)).join('')}</g>`;
+  };
+  svg.setAttribute('class', 'wipe');
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.innerHTML = Array.from({ length: n }, (_, k) => pass(k)).join('');
+  layer.appendChild(svg);
+  const dry = [...svg.querySelectorAll(':scope > path')];
+  [...svg.querySelectorAll(':scope > g')].forEach((g, k) => {
+    const at = delay + 115 * k;
+    [dry[k], ...g.children].forEach(p => stroke(take, p, { ms: 310, delay: at, ease: 'cubic-bezier(.35,0,.3,1)' }));
+    take.play(g, [{ opacity: 1 }, { opacity: 0 }], { duration: 430, delay: at + 280, easing: 'ease-in', fill: 'both' });
+  });
+  return dry;
+}
+
 /* ═══ Voyager ═══ Une copie du texte va de son ancienne place à la nouvelle. */
 /** Place du texte d'un élément à l'écran, sans son cadre ni les copies de passage. */
 export function textRect(el) {

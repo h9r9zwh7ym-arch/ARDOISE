@@ -1,6 +1,6 @@
 /* D'un écran à l'autre. L'écran quitté est photographié avant d'être remplacé ; le nouveau est déjà là,
    complet, et répond au doigt : la scène ne fait que montrer le chemin, et se coupe à tout instant. */
-import { scene, photo, flight, stroke, clamp, lerp, S, EASE } from './motion.js';
+import { scene, photo, flight, stroke, wipe, wiping, clamp, lerp, S, EASE } from './motion.js';
 import { noClick } from './ui.js';
 import { Board } from './board.js';
 
@@ -183,6 +183,26 @@ function unfold(t, { home, game, card, ghost, back, at }) {
   const y = scrollY, moved = () => { if (Math.abs(scrollY - y) > 3) t.finish(); };
   addEventListener('scroll', moved, { passive: true });
   t.clean(() => removeEventListener('scroll', moved));
+}
+
+/* ═══ Le coup d'éponge ═══ On rejoue : l'écran de fin est essuyé, sa trace sèche, et la manche 1 s'écrit. */
+export function sponge(ghost) {
+  const take = scene(t => {
+    const layer = pane('sponge');
+    t.clean(() => { ghost.remove(); layer.remove(); });
+    ghost.classList.add('all');
+    document.body.appendChild(layer);
+    const { ms } = wiping(layer.clientHeight), dry = wipe(t, layer);
+    skippable(t, live(), ms);   // tant que le nouvel écran est caché
+    t.at(ms, () => { ghost.remove(); dry.forEach(e => e.remove()); });
+    t.play(one(live(), '.tb-title'), [{ clipPath: 'inset(-10% 100% -10% 0)' }, { clipPath: 'inset(-10% -4% -10% 0)' }], { duration: 420, delay: ms + 120, easing: 'cubic-bezier(.3,0,.3,1)' });
+    all(live(), '.tb-sub, .topbar .icon-btn').forEach(e => enter(t, e, ms + 60, 'none'));
+    all(live(), '.view > *').forEach((e, i) => enter(t, e, ms + 160 + 60 * Math.min(i, 5), e.matches('.list') || one(e, '.list') ? 'none' : 'translateY(10px)'));
+    all(live(), '.view .list > li').forEach((e, i) => enter(t, e, ms + 240 + 60 * Math.min(i, 6), 'translateY(10px)'));
+    enter(t, one(live(), '.bar'), ms + 200, 'none', 300);
+  }, { big: true });
+  if (!take) ghost.remove();
+  return !!take;
 }
 
 /* ═══ Le duel final ═══ Juste après la dernière manche, une seule fois. L'écran de fin est déjà complet dessous : les

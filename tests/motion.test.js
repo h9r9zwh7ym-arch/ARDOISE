@@ -1,7 +1,7 @@
 /* Le moteur des animations : ressorts et chiffres qui roulent (calcul seul, sans écran). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { S, clamp, lerp, rollCells, valueOf, still, scene, settle, Take } from '../src/core/motion.js';
+import { S, clamp, lerp, rollCells, valueOf, still, scene, settle, Take, wiping } from '../src/core/motion.js';
 
 test('Ressorts : chacun part de 0 et se pose exactement sur 1, en moins d’une seconde et demie', () => {
   for (const [nom, s] of Object.entries(S)) {
@@ -84,4 +84,10 @@ test('Une prise coupée ne joue plus rien, mais fait son ménage', () => {
   t.clean(() => vu.push('ménage'));
   t.stop();
   assert.deepEqual(vu, ['ménage']);
+});
+
+test('Coup d’éponge : un passage pour une ligne, deux pour une carte, quatre pour un écran, et jamais plus d’une seconde', () => {
+  assert.deepEqual([62, 200, 568, 844, 1400].map(h => wiping(h).n), [1, 2, 4, 4, 4]);
+  assert.ok(wiping(62).ms < wiping(200).ms && wiping(200).ms < wiping(844).ms);
+  assert.ok(wiping(1400).ms < 1000);
 });
