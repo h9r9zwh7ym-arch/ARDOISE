@@ -159,7 +159,7 @@ export default {
     const redraw = p => { if (p === 'ed') api.editorRefresh(); else { api.save(); api.render(); } };
     const setBet = (p, i, v) => { roundOf(p).e[i].hands.forEach(h => { h.bet = Math.max(0, Math.min(100000, v)); }); redraw(p); };
     return {
-      'bj.step': d => { g().step = d.v; api.save(); api.render(true); },
+      'bj.step': d => { g().step = d.v; api.save(); api.render(); },
       'bj.betStep': d => { const e = roundOf(d.p).e[+d.i]; setBet(d.p, +d.i, (e.hands[0].bet || 0) + 5 * +d.d); },
       'bj.betSet': d => setBet(d.p, +d.i, +d.v),
       'bj.more': d => { more.add(`${d.p}${d.i}`); redraw(d.p); },

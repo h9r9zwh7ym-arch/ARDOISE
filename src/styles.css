@@ -161,11 +161,10 @@ button.row:active, a.row:active { opacity: .7; }
 .step-b:active { transform: scale(.9); background: var(--surface-2); }
 .step-b[disabled] { opacity: .3; pointer-events: none; }
 .step-v { width: 38px; text-align: center; font-size: 26px; font-weight: 800; }
-.step-v.tick { animation: tick .22s ease; }
 /* Parts égales tant que les libellés tiennent ; un mot long (« Automatique ») garde sa largeur et les autres se
    partagent le reste ; sur un écran trop étroit, les choix passent à la ligne au lieu de déborder. */
-.seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 16px; background: var(--surface-2); }
-.seg-i { flex: 1 1 0; min-width: min-content; min-height: 44px; padding: 0 8px; border-radius: 12px; font-size: 14.5px; font-weight: 700; color: var(--ink-2); transition: background .15s, color .15s; }
+.seg { position: relative; display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 16px; background: var(--surface-2); }
+.seg-i { position: relative; z-index: 1; flex: 1 1 0; min-width: min-content; min-height: 44px; padding: 0 8px; border-radius: 12px; font-size: 14.5px; font-weight: 700; color: var(--ink-2); transition: color .15s; }
 @media (max-width: 359px) { .seg-i { padding: 0 6px; } }
 /* 4 choix (variantes du Jass) : deux par ligne sur un téléphone étroit, plutôt que 3 + 1 */
 @media (max-width: 399px) { .seg-many > .seg-i { flex-basis: 40%; } }
@@ -191,9 +190,21 @@ button.row:active, a.row:active { opacity: .7; }
   border-radius: 14px; font-size: 14.5px; font-weight: 700; text-align: center; }
 .tally { transition: background .25s, color .25s; }
 .tally.ok { background: var(--pos-bg); color: var(--pos); }
-.tally.ok .ic { animation: popIn .4s cubic-bezier(.2, 1.6, .4, 1); }
 .tally.ko { background: var(--neg-bg); color: var(--neg); }
 .shake { animation: shake .4s ease; }
+
+/* ═══ Mouvement (core/motion.js et core/live.js) ═══
+   Le vrai texte est toujours en place ; pendant qu'il bouge, il devient transparent sous une copie muette. */
+.fx-roll { position: relative; -webkit-text-fill-color: transparent; }
+.roll { position: absolute; pointer-events: none; line-height: 1.2; -webkit-text-fill-color: currentColor; }
+.rd { position: absolute; top: 0; height: 1.2em; }
+.rd.on { overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
+.rd i { display: block; font-style: normal; text-align: center; white-space: pre; }
+.rd i::before { content: attr(data-d); }
+.fx-pill > .seg-i.on { background: none; }
+.seg-p { position: absolute; inset: 0; background: var(--brand); pointer-events: none; }
+.fx-swap { position: relative; overflow: hidden; color: transparent; }
+.lb { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 20px; pointer-events: none; }
 
 /* ═══ Accueil ═══ */
 .resume { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 22px; background: var(--brand); color: var(--on-brand); text-align: left; width: 100%; }
@@ -382,7 +393,6 @@ button.row:active, a.row:active { opacity: .7; }
 @keyframes slideBack { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
 @keyframes popIn { 0% { transform: scale(.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 @keyframes enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@keyframes tick { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 @keyframes pop { 0% { transform: scale(.94); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 @keyframes flash { 0%, 100% { background: transparent; } 40% { background: var(--surface-2); } }

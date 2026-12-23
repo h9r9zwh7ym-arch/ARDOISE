@@ -8,8 +8,10 @@ import { champGames, standings, phase, defaultYear } from './core/championship.j
 import { compare as faceToFace, opponents } from './core/compare.js';
 import {
   on, installDispatcher, esc, sign, num, plural, icon, LOGO, avatar, toggle, segmented,
-  toast, openSheet, closeSheet, shake, buzz, shortDate, warmDates, ask, run, setErrorHandler, reducedMotion, fr
+  toast, openSheet, closeSheet, shake, buzz, shortDate, warmDates, ask, run, setErrorHandler, fr
 } from './core/ui.js';
+import { still, settle } from './core/motion.js';
+import { update } from './core/live.js';
 
 const VERSION = '2.2.1';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
@@ -85,7 +87,7 @@ const backFrom = p => (p.from === 'history' ? { to: 'history', keep: 1, label: '
   : p.from === 'compare' ? { to: 'compare', label: 'Face-à-face' } : { to: 'home', label: 'Accueil' });
 /** Compteur animé (totaux du classement) : de from à to, en ralentissant à l'arrivée. */
 function countUp(el, from, to, ms = 700) {
-  if (reducedMotion() || from === to) { el.textContent = num(to); return; }
+  if (still() || from === to) { el.textContent = num(to); return; }
   const t0 = performance.now();
   const step = t => {
     const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3);
@@ -96,42 +98,38 @@ function countUp(el, from, to, ms = 700) {
   requestAnimationFrame(step);
 }
 
-let pendingTick = null;
-document.addEventListener('click', e => {
-  const b = e.target.closest('.step-b');
-  pendingTick = b ? { act: b.dataset.act, i: b.dataset.i, k: b.dataset.k } : null;
-  if (b) buzz();
-}, true);
-function applyTick() {
-  if (!pendingTick) return;
-  const { act, i, k } = pendingTick;
-  let sel = `.step-b[data-act="${act}"]`;
-  if (i !== undefined) sel += `[data-i="${i}"]`;
-  if (k !== undefined) sel += `[data-k="${k}"]`;
-  const b = document.querySelector(sel);
-  const v = b && b.closest('.step').querySelector('.step-v');
-  if (v) { v.classList.remove('tick'); void v.offsetWidth; v.classList.add('tick'); }
-  pendingTick = null;
-}
+document.addEventListener('click', e => { if (e.target.closest('.step-b')) buzz(); }, true);
 
+/* Un nouvel écran remplace l'ancien et arrive dans le sens de la navigation. Le même écran, après une saisie,
+   est seulement mis à jour : ce qui n'a pas changé ne bouge pas, ce qui change roule ou glisse (core/live.js).
+   s.live === false : l'écran est toujours redessiné (jeux de cartes, où chaque carte est redonnée). */
+let enterTimer = 0;
 function paint(opts = {}) {
   const screen = SCREENS[route.name] || SCREENS.home;
   const s = screen(route.params, opts);
   if (!s) return;
   const enter = opts.enter === true ? 'fade' : opts.enter || '';
-  const tb = document.getElementById('topbar');
+  const tb = document.getElementById('topbar'), view = document.getElementById('view');
+  const live = !enter && !!view.firstElementChild;
+  if (!live) settle();   // ce qui bougeait encore sur l'écran d'avant se termine
   tb.classList.toggle('large', !!s.large);
-  tb.classList.remove('fwd', 'back', 'fade');
-  if (enter) tb.classList.add(enter);
-  tb.innerHTML = s.large
+  const head = s.large
     ? `${LOGO}<div class="tb-txt"><h1 class="tb-title">${s.title}</h1></div>${s.right || ''}`
     : `${s.back ? `<button class="icon-btn" data-act="go" data-to="${s.back.to}" ${s.back.id ? `data-id="${s.back.id}"` : ''} ${s.back.keep ? 'data-keep="1"' : ''} aria-label="${s.back.label || 'Retour'}">${icon('back')}</button>` : ''}
        <div class="tb-txt">${s.sub ? `<span class="tb-sub">${s.sub}</span>` : ''}<h1 class="tb-title">${s.title}</h1></div>${s.right || ''}`;
-  const view = document.getElementById('view');
-  view.innerHTML = s.body;
-  view.classList.remove('enter', 'fwd', 'back', 'fade');
-  if (enter) { void view.offsetWidth; view.classList.add('enter', enter); }
-  document.getElementById('bar').innerHTML = s.bar || '';
+  if (live) update(tb, head); else tb.innerHTML = head;
+  if (live && s.live !== false) update(view, s.body); else view.innerHTML = s.body;
+  if (!live) {
+    const dirs = ['fwd', 'back', 'fade'];
+    clearTimeout(enterTimer);
+    tb.classList.remove(...dirs); view.classList.remove('enter', ...dirs);
+    if (enter) {
+      tb.classList.add(enter);
+      void view.offsetWidth; view.classList.add('enter', enter);
+      enterTimer = setTimeout(() => { tb.classList.remove(...dirs); view.classList.remove('enter', ...dirs); }, 800);
+    }
+  }
+  update(document.getElementById('bar'), s.bar || '');
   const tabs = document.getElementById('tabs');
   tabs.hidden = !s.tab;
   if (s.tab) {
@@ -139,7 +137,6 @@ function paint(opts = {}) {
     tabs.style.setProperty('--tab', s.tab === 'players' ? 1 : 0);
   }
   document.title = s.large ? 'Ardoise' : `${s.title.replace(/<[^>]+>/g, '')} · Ardoise`;
-  applyTick();
   keepAwake(['game', 'round'].includes(route.name));
   // les animations d'après affichage sont un plus : une erreur dedans ne casse pas l'écran
   if (s.after) requestAnimationFrame(() => { try { s.after(); } catch (e) { console.error(e); } });
@@ -452,6 +449,7 @@ const SCREENS = {
     const g = gameById(p.id);
     if (!g || g.status === 'done' || !modOf(g)) return SCREENS.home();
     const s = modOf(g).roundScreen(api, g);
+    if (isDrink(modOf(g))) s.live = false;   // jeux de cartes : chaque carte est redonnée
     s.back = isFree(modOf(g)) ? backFrom(p) : { to: 'game', id: g.id, label: isDrink(modOf(g)) ? 'Gorgées' : 'Classement' };
     return s;
   },
@@ -766,7 +764,6 @@ function renderEditor() {
       <button class="btn btn-primary" data-act="edSave">Enregistrer</button></div>`,
     onClose: () => { draft = null; }
   });
-  applyTick();
 }
 
 /* ═══════════════ Feuilles : réglages, menu, options… ═══════════════ */
@@ -943,7 +940,7 @@ const api = {
   render: anim => render({ enter: !!anim }),
   toast,
   shake: id => shake(document.getElementById(id)),
-  sheet: o => { openSheet(o); applyTick(); },
+  sheet: openSheet,
   closeSheet: () => closeSheet(true),
   draft: () => draft,
   editorRefresh: renderEditor,
@@ -1424,7 +1421,7 @@ else {
   // l'ouverture ne se joue qu'au premier lancement de la session, et brièvement
   let seen = false;
   try { seen = !!sessionStorage.getItem('ardoise.seen'); sessionStorage.setItem('ardoise.seen', '1'); } catch (e) { /* rien */ }
-  const ms = seen || reducedMotion() ? 0 : 850;
+  const ms = seen || still() ? 0 : 850;
   setTimeout(() => splash.classList.add('out'), ms);
   setTimeout(() => splash.remove(), ms + 400);
 }

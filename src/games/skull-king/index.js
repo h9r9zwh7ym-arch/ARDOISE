@@ -228,7 +228,7 @@ export default {
     const changed = () => { api.save(); api.render(); };
     const draftChanged = () => api.editorRefresh();
     return {
-      'sk.step': d => { g().step = d.v; api.save(); api.render(true); },
+      'sk.step': d => { g().step = d.v; api.save(); api.render(); },
       'sk.bid': d => { const e = R().e[d.i]; e.bid = Math.max(0, Math.min(R().cards, e.bid + +d.d)); changed(); },
       'sk.tricks': d => { const e = R().e[d.i]; e.tricks = Math.max(0, Math.min(R().cards, e.tricks + +d.d)); changed(); },
       'sk.wager': d => { R().e[d.i].wager = +d.v; changed(); },

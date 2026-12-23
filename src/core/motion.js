@@ -215,73 +215,79 @@ function boxes(el) {
   const u = list[parts(t.data)[0].length - 1];
   return { list, units: u ? u.x + u.w : 0 };
 }
+const moved = el => new DOMMatrixReadOnly(getComputedStyle(el).transform);
 
 /**
- * Fait défiler `el` jusqu'à `to`. `up` : sens du défilement (par défaut, celui du changement) ;
- * `short` : un seul cran par chiffre. Rappelé en plein défilement, il repart de là où il en est.
+ * Fait défiler des nombres : [{ el, to, from, up, ms, delay, step, short, ease }].
+ * `up` : sens du défilement (par défaut, celui du changement) ; `short` : un seul cran par chiffre.
+ * Rappelé en plein défilement, un nombre repart de là où il en est.
+ * Tout est lu, puis écrit, puis lu : la page n'est mesurée que deux fois, quel que soit le nombre de lignes.
  */
-export function roll(el, to, { from, up, ms = MS.roll, delay = 0, step = 0, short = true, ease = EASE.roll } = {}) {
-  to = String(to);
-  const run = rolling.get(el), old = from === undefined ? rolled(el) : String(from);
-  if (still() || !el.isConnected || !old) { if (run) run.end(); textNode(el).data = to; return null; }
-  if (old === to) { textNode(el).data = to; return run || null; }
-  if (up === undefined) up = (valueOf(to) ?? 0) >= (valueOf(old) ?? 0);
-
-  // Où en est-on ? (place des unités, et chiffres encore en route)
-  const size = parseFloat(getComputedStyle(el).fontSize), before = new Map();
-  if (from !== undefined) textNode(el).data = old;
-  let shift = boxes(el).units;
-  if (run) {
-    shift += new DOMMatrixReadOnly(getComputedStyle(run.fx).transform).m41;
-    run.cells.forEach((c, k) => before.set(k, { ...c, pos: c.col ? -new DOMMatrixReadOnly(getComputedStyle(c.col).transform).m42 / (LH * size) : c.at }));
-    run.end();
+export function rollAll(list) {
+  const todo = [];
+  for (const j of list) {
+    const el = j.el, to = String(j.to), run = rolling.get(el), old = j.from === undefined ? rolled(el) : String(j.from);
+    if (still() || !old || old === to || !el.isConnected) { if (run && old !== to) run.end(); textNode(el).data = to; continue; }
+    if (j.from !== undefined) textNode(el).data = old;
+    todo.push({ ms: MS.roll, delay: 0, step: 0, short: true, ease: EASE.roll, ...j, to, old, run, up: j.up ?? (valueOf(to) ?? 0) >= (valueOf(old) ?? 0) });
   }
-  textNode(el).data = to;
-  const place = boxes(el), cells = rollCells(old, to, { up, short }), ints = Math.max(parts(old)[0].length, parts(to)[0].length);
-  shift -= place.units;
+  for (const t of todo) {                                 // où en est-on ? place des unités, chiffres encore en route
+    t.size = parseFloat(getComputedStyle(t.el).fontSize);
+    t.was = new Map();
+    t.shift = t.old.trim() ? boxes(t.el).units : null;
+    if (!t.run) continue;
+    if (t.shift !== null) t.shift += moved(t.run.fx).m41;
+    t.run.cells.forEach((c, k) => t.was.set(k, { ...c, pos: -moved(c.col).m42 / (LH * t.size) }));
+  }
+  for (const t of todo) { if (t.run) t.run.end(); textNode(t.el).data = t.to; }
+  for (const t of todo) { t.place = boxes(t.el); const r = t.el.getClientRects()[0]; t.o = r && { x: r.left + t.el.clientLeft, y: r.top + t.el.clientTop }; }
+  return todo.map(t => (t.o && t.place.list.length ? unroll(t) : null));
+}
+export const roll = (el, to, opts = {}) => rollAll([{ el, to, ...opts }])[0] || null;
 
-  const fx = document.createElement('span');
+function unroll({ el, to, old, up, ms, delay, step, short, ease, size, was, shift, place, o }) {
+  const cells = rollCells(old, to, { up, short }), ints = Math.max(parts(old)[0].length, parts(to)[0].length);
+  const first = place.list[0], end = place.list[place.list.length - 1], wide = Math.max(...place.list.map(b => b.w), size * .5);
+  const lead = cells.findIndex(c => c.b !== ' '), tail = cells.length - 1 - [...cells].reverse().findIndex(c => c.b !== ' ');
+  const fx = document.createElement('span'), made = new Map(), anims = [];
   fx.className = 'roll';
-  fx.setAttribute('aria-hidden', 'true');
   fx.dataset.fx = '';
-  el.classList.add('rolling');
-  el.appendChild(fx);
-  const o = fx.getBoundingClientRect(), wide = Math.max(...place.list.map(b => b.w), size * .5), first = place.list[0] || { x: place.units, y: o.top, h: size };
-  const lead = cells.findIndex(c => c.b !== ' '), made = new Map(), anims = [];
+  fx.setAttribute('aria-hidden', 'true');
+  fx.style.left = `${(first.x - o.x).toFixed(2)}px`;
+  fx.style.top = `${(first.y - o.y - (LH * size - first.h) / 2).toFixed(2)}px`;
   let seen = 0;
   cells.forEach((c, i) => {
-    const key = i - ints, b = c.b === ' ' ? null : place.list[seen++];
-    // un chiffre en moins garde sa place, à gauche des autres (ou à droite, pour une décimale)
-    const lastBox = place.list[place.list.length - 1] || first;
-    const x = b ? b.x : i < ints ? first.x - (lead < 0 ? ints - i : lead - i) * wide : lastBox.x + lastBox.w + (i - cells.length + parts(old)[1].length) * wide;
-    const p = before.get(key) || { strip: [c.a], at: 0, pos: 0 }, more = c.seq.slice(1);
-    let strip, at, pos;
-    if (up) { strip = p.strip.slice(0, p.at + 1).concat(more); at = strip.length - 1; pos = p.pos; }
-    else { strip = more.reverse().concat(p.strip.slice(p.at)); at = 0; pos = p.pos - p.at + more.length; }
+    // un chiffre en moins garde sa place le temps de partir : à gauche des autres, ou à droite pour une décimale
+    const b = c.b === ' ' ? null : place.list[seen++], x = b ? b.x : i < lead ? first.x - (lead - i) * wide : end.x + end.w + (i - tail - 1) * wide;
+    // la bande de chiffres de la colonne : on l'allonge en bas (on monte) ou en haut (on descend)
+    let { strip, at, pos } = was.get(i - ints) || { strip: [c.a], at: 0, pos: 0 };
+    const more = c.seq.slice(1), m = more.length;
+    if (m && up) { strip = strip.slice(0, at + 1).concat(more); at += m; }
+    else if (m) { strip = more.reverse().concat(strip.slice(at)); pos += m - at; at = 0; }
+    pos = clamp(pos, 0, strip.length - 1);
     const rd = document.createElement('span'), col = document.createElement('i'), moves = Math.abs(pos - at) > .01;
     rd.className = moves ? 'rd on' : 'rd';
     rd.style.left = `${(x - first.x).toFixed(2)}px`;
     rd.style.width = `${(b ? b.w : wide).toFixed(2)}px`;
     col.dataset.d = strip.join('\n');
+    col.style.transform = `translateY(${(-at * LH).toFixed(3)}em)`;
     rd.appendChild(col);
     fx.appendChild(rd);
-    made.set(key, { strip, at, col });
-    if (moves) {
-      anims.push(col.animate([{ transform: `translateY(${-pos * LH}em)` }, { transform: `translateY(${-at * LH}em)` }],
-        { duration: ms, delay: delay + (cells.length - 1 - i) * step, easing: ease, fill: 'both' }));
-    } else col.style.transform = `translateY(${-at * LH}em)`;
+    made.set(i - ints, { strip, at, col });
+    if (moves) anims.push([col, [{ transform: `translateY(${(-pos * LH).toFixed(3)}em)` }, { transform: `translateY(${(-at * LH).toFixed(3)}em)` }], { duration: ms, delay: delay + (cells.length - 1 - i) * step, easing: ease, fill: 'backwards' }]);
   });
-  fx.style.left = `${(first.x - o.left).toFixed(2)}px`;
-  fx.style.top = `${(first.y - o.top - (LH * size - first.h) / 2).toFixed(2)}px`;
-  if (Math.abs(shift) > .5) anims.push(fx.animate([{ transform: `translateX(${shift.toFixed(2)}px)` }, { transform: 'none' }], { duration: ms, delay, easing: EASE.in, fill: 'both' }));
-
+  const dx = shift === null ? 0 : shift - place.units;
+  if (Math.abs(dx) > .5) anims.push([fx, [{ transform: `translateX(${dx.toFixed(2)}px)` }, { transform: 'none' }], { duration: ms, delay, easing: EASE.in, fill: 'backwards' }]);
+  el.classList.add('fx-roll');
+  el.appendChild(fx);
+  const live = anims.map(([e, f, opts]) => e.animate(f, opts));
   const me = {
     fx, cells: made,
     end() {
       clearTimeout(me.timer);
-      anims.forEach(a => a.cancel());
+      live.forEach(a => a.cancel());
       fx.remove();
-      if (rolling.get(el) === me) { rolling.delete(el); el.classList.remove('rolling'); }
+      if (rolling.get(el) === me) { rolling.delete(el); el.classList.remove('fx-roll'); }
     }
   };
   me.timer = setTimeout(me.end, delay + ms + (cells.length - 1) * step + 20);
@@ -291,13 +297,11 @@ export function roll(el, to, { from, up, ms = MS.roll, delay = 0, step = 0, shor
 
 /* ═══ Tracer ═══ Un trait de craie, dans le sens de la main. */
 export function stroke(take, path, { ms = MS.mark, delay = 0, ease = EASE.mark } = {}) {
-  const L = Math.ceil(path.getTotalLength()) + 1;
-  path.style.strokeDasharray = `${L} ${L + 20}`;
-  take.clean(() => { path.style.strokeDasharray = ''; });
+  const L = Math.ceil(path.getTotalLength()) + 1, strokeDasharray = `${L} ${L + 20}`;
   return take.play(path, [
-    { strokeDashoffset: L + 6, opacity: 0 },
-    { strokeDashoffset: L, opacity: 1, offset: .01 },
-    { strokeDashoffset: 0, opacity: 1 }
+    { strokeDasharray, strokeDashoffset: L + 6, opacity: 0 },
+    { strokeDasharray, strokeDashoffset: L, opacity: 1, offset: .01 },
+    { strokeDasharray, strokeDashoffset: 0, opacity: 1 }
   ], { duration: ms, delay, easing: ease });
 }
 

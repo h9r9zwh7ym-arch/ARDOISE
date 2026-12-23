@@ -1,5 +1,8 @@
 /* Briques d'interface partagées par le noyau et les modules de jeu.
    Les boutons portent data-act="nom" ; un seul écouteur appelle l'action enregistrée. */
+import { still } from './motion.js';
+import { update } from './live.js';
+export { update, setTally } from './live.js';   // mise à jour ciblée d'un morceau d'écran, pour les jeux
 
 const ACTIONS = {};
 export function on(map) { Object.assign(ACTIONS, map); }
@@ -14,7 +17,6 @@ export function run(fn, ...args) {
     if (r && typeof r.then === 'function') r.then(null, onError);
   } catch (e) { onError(e); }
 }
-export const reducedMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
 
 let noClickUntil = 0;   // après un geste (carte balayée, feuille glissée), le « clic » qui suit est ignoré
 export function installDispatcher(root = document) {
@@ -122,7 +124,7 @@ export function stepper({ value, act, data = {}, label = '', min = 0, max = 99, 
   const d = dataAttrs(data);
   return `<div class="step" role="group" aria-label="${esc(label)}">
     <button class="step-b" data-act="${act}" data-d="-1" ${d} aria-label="${esc(label)} : moins" ${value <= min ? 'disabled' : ''}>${icon('minus', 22)}</button>
-    <output class="step-v" ${id ? `id="${id}"` : ''}>${value}</output>
+    <output class="step-v" ${id ? `id="${id}"` : ''} data-roll>${value}</output>
     <button class="step-b" data-act="${act}" data-d="1" ${d} aria-label="${esc(label)} : plus" ${value >= max ? 'disabled' : ''}>${icon('plus', 22)}</button>
   </div>`;
 }
@@ -165,16 +167,22 @@ export function toast(msg, opts = {}) {
 }
 
 /* ─── Feuille modale (une seule à la fois) ─── */
-let sheetClose = null;
+let sheetClose = null, sheetTitle = '';
 export function openSheet({ title, sub = '', body, foot = '', onClose = null }) {
   const sh = document.getElementById('sheet');
   const wasOpen = sh.classList.contains('on');
-  const scroll = wasOpen ? sh.querySelector('.sh-body').scrollTop : 0;
-  sh.innerHTML = `<div class="sh-grab" aria-hidden="true"></div>
+  const html = `<div class="sh-grab" aria-hidden="true"></div>
     <header class="sh-hd"><div class="sh-tt"><h2>${fr(title)}</h2>${sub ? `<p>${sub}</p>` : ''}</div>
     <button class="icon-btn" data-act="sheetClose" aria-label="Fermer">${icon('close')}</button></header>
     <div class="sh-body">${body}</div>${foot ? `<footer class="sh-foot">${foot}</footer>` : ''}`;
-  sh.querySelector('.sh-body').scrollTop = scroll;
+  // la même feuille, redessinée après un choix : elle se met à jour sur place
+  if (wasOpen && sheetTitle === title) update(sh, html);
+  else {
+    const scroll = wasOpen ? sh.querySelector('.sh-body').scrollTop : 0;
+    sh.innerHTML = html;
+    sh.querySelector('.sh-body').scrollTop = scroll;
+  }
+  sheetTitle = title;
   sheetClose = onClose;
   if (!wasOpen) {
     document.getElementById('scrim').classList.add('on');
@@ -288,7 +296,7 @@ function installSwipe(root) {
 /** La carte part hors de l'écran (dir = -1 vers la gauche, 1 vers la droite) pendant que la suivante s'affiche :
     on anime une copie, la vraie carte est remplacée tout de suite. */
 export function flyOut(el, dir) {
-  if (!el || !el.isConnected || reducedMotion() || !el.animate) return;
+  if (!el || !el.isConnected || still()) return;
   const r = el.getBoundingClientRect();
   if (!r.width) return;
   const from = el.style.transform || 'none';
