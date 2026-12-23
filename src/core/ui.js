@@ -119,23 +119,23 @@ export function avatar(name, cls = '') {
   return `<span class="av ${cls}" aria-hidden="true">${esc(initial(name))}</span>`;
 }
 
-/** Compteur − valeur + ; act reçoit data-d = -1 ou 1 et les data supplémentaires. */
-export function stepper({ value, act, data = {}, label = '', min = 0, max = 99, id = '' }) {
+/** Compteur − valeur + ; act reçoit data-d = -1 ou 1 et les data supplémentaires. fly : clé du nombre qui voyagera (live.js). */
+export function stepper({ value, act, data = {}, label = '', min = 0, max = 99, id = '', fly = '' }) {
   const d = dataAttrs(data);
   return `<div class="step" role="group" aria-label="${esc(label)}">
     <button class="step-b" data-act="${act}" data-d="-1" ${d} aria-label="${esc(label)} : moins" ${value <= min ? 'disabled' : ''}>${icon('minus', 22)}</button>
-    <output class="step-v" ${id ? `id="${id}"` : ''} data-roll>${value}</output>
+    <output class="step-v" ${id ? `id="${id}"` : ''} data-roll ${fly ? `data-fly="${fly}"` : ''}>${value}</output>
     <button class="step-b" data-act="${act}" data-d="1" ${d} aria-label="${esc(label)} : plus" ${value >= max ? 'disabled' : ''}>${icon('plus', 22)}</button>
   </div>`;
 }
 
 /** Champ numérique (clavier chiffré). signed : ajoute une touche ± (le pavé numérique iOS n'a pas de « − »). */
-export function numField({ id, value, input, enter = '', data = {}, label, placeholder = '—', signed = false, signAct = '', cls = '' }) {
+export function numField({ id, value, input, enter = '', data = {}, label, placeholder = '—', signed = false, signAct = '', cls = '', fly = '' }) {
   const d = dataAttrs(data);
   return `<span class="score-in">${signed ? `<button class="icon-btn plain sign-btn" data-act="${signAct}" ${d} aria-label="${esc(label)} : changer le signe">±</button>` : ''}
     <input class="field num score ${cls}" id="${id}" type="text" inputmode="numeric" pattern="-?[0-9]*" autocomplete="off"
       aria-label="${esc(label)}" placeholder="${esc(placeholder)}" value="${value === null || value === undefined ? '' : esc(value)}"
-      data-input="${input}" ${enter ? `data-enter="${enter}"` : ''} ${d}></span>`;
+      data-input="${input}" ${enter ? `data-enter="${enter}"` : ''} ${fly ? `data-fly="${fly}"` : ''} ${d}></span>`;
 }
 
 export function toggle(on, act, data = {}, label = '') {

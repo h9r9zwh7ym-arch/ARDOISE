@@ -1,11 +1,13 @@
 /* L'écran vivant : au lieu d'être remplacé, il est mis à jour sur place. Ce qui n'a pas changé n'est pas
    touché, et ce qui change bouge : un nombre roule, une pastille glisse, un bouton change de texte, une coche
    se trace. Les jeux n'animent rien eux-mêmes ; ils disent seulement ce qui peut bouger :
-     data-roll        ce nombre roule quand il change ;
-     data-key="…"     retrouve un élément d'un affichage à l'autre, même s'il a changé de place.
+     data-roll           ce nombre roule quand il change ;
+     data-fly="clé"      ce nombre voyage jusqu'à l'élément qui porte ensuite la même clé (la mise, du compteur au nom) ;
+     data-swap="étape"   ce texte est remplacé en douceur quand l'étape change ;
+     data-key="…"        retrouve un élément d'un affichage à l'autre, même s'il a changé de place.
    data-fx marque les copies de passage : jamais comparées au nouvel écran, toujours retirées à la fin.
    Les classes « fx-… » accompagnent ces copies ; elles survivent à une mise à jour. */
-import { still, scene, rollAll, stroke, S, EASE } from './motion.js';
+import { still, scene, rollAll, write, rolled, photo, flight, stroke, S, MS, EASE } from './motion.js';
 
 const isEl = n => n.nodeType === 1;
 const real = p => [...p.childNodes].filter(n => !(isEl(n) && n.hasAttribute('data-fx')));
@@ -25,9 +27,11 @@ function attributes(o, n) {
 }
 function morph(o, n, job) {
   if (!isEl(o)) { if (o.data !== n.data) o.data = n.data; return; }
-  const number = rolls(o) && rolls(n);
+  const number = rolls(o) && rolls(n), step = o.dataset.swap !== undefined && n.dataset.swap !== undefined && o.dataset.swap !== n.dataset.swap;
+  if (step && job.was) job.swaps.push({ el: o, ghost: ghost(o) });
   attributes(o, n);
-  if (number) job.rolls.push({ el: o, to: n.textContent }); else children(o, n, job);
+  if (step) o.replaceChildren(...n.childNodes);
+  else if (number) job.rolls.push({ el: o, to: n.textContent }); else children(o, n, job);
 }
 function children(parent, next, job) {
   const old = real(parent), fresh = [...next.childNodes], used = new Set(), keyed = new Map(), out = [];
@@ -50,7 +54,11 @@ function children(parent, next, job) {
     if (o) { used.add(o); morph(o, n, job); } else if (isEl(n)) job.added.push(n);
     out.push(o || n);
   });
-  old.forEach(x => { if (!used.has(x)) x.remove(); });
+  old.forEach(x => {
+    if (used.has(x)) return;
+    if (job.was && job.was.places.has(x)) job.gone.push({ el: x, host: parent });
+    x.remove();
+  });
   let ref = real(parent)[0] || null;
   const after = x => { do x = x.nextSibling; while (x && isEl(x) && x.hasAttribute('data-fx')); return x; };
   out.forEach(x => { if (x === ref) ref = after(ref); else parent.insertBefore(x, ref); });
@@ -61,13 +69,13 @@ function children(parent, next, job) {
  * L'écran est complet dès le retour de la fonction ; les animations ne font que l'accompagner.
  */
 export function update(root, html, { play = true } = {}) {
-  const t = document.createElement('template'), job = { rolls: [], added: [] };
+  const t = document.createElement('template'), job = { rolls: [], added: [], gone: [], swaps: [], was: null };
   t.innerHTML = html;
-  play = play && !still();
-  const was = play ? look(root) : null;
+  if (play && !still()) job.was = look(root, t.content);
+  const was = job.was;
   try { children(root, t.content, job); } catch (e) { console.error(e); root.innerHTML = html; return; }
-  if (!play) { job.rolls.forEach(r => { r.el.textContent = r.to; }); return; }
-  try { rollAll(job.rolls); show(was, job); } catch (e) { console.error('Animation abandonnée', e); }
+  if (!was) { job.rolls.forEach(r => { r.el.textContent = r.to; }); return; }
+  try { show(root, was, job); } catch (e) { console.error('Animation abandonnée', e); job.rolls.forEach(r => write(r.el, r.to)); }
 }
 
 /* ═══ Ce qui bouge ═══ */
@@ -78,24 +86,186 @@ function wording(btn) {
   return c.innerHTML;
 }
 const MAIN = '.bar .btn-primary, .sh-foot .btn-primary';
-function look(root) {
+/** Les blocs qui peuvent changer de place quand un voisin grandit ou s'en va. */
+const BLOCKS = ':scope > *, .section > *, .list > li, .list > li > .row-extra, .prow-main > .step, .prow-main > .score-in';
+const places = root => {
+  const top = root.id === 'sheet' ? root.querySelector('.sh-body') : root, y0 = top === root ? 0 : top.getBoundingClientRect().top;
+  const m = new Map([...top.querySelectorAll(BLOCKS)].filter(e => !e.hasAttribute('data-fx')).map(e => { const r = e.getBoundingClientRect(); return [e, { x: r.left, y: r.top - y0, w: r.width, h: r.height }]; }));
+  m.y0 = y0;
+  return m;
+};
+const trips = r => [...r.querySelectorAll('[data-fly]')], flying = new WeakMap(), moving = new WeakMap();
+
+/** Avant la mise à jour : où est chaque chose. */
+function look(root, next) {
+  const sign = r => trips(r).map(e => e.dataset.fly + e.nodeName).join();
   return {
     segs: [...root.querySelectorAll('.seg')].map(s => [s, s.querySelector('.seg-i.on')]),
     main: [...root.querySelectorAll(MAIN)].map(b => [b, wording(b), real(b).map(n => n.cloneNode(true))]),
-    ko: [...root.querySelectorAll('.tally:not(.ok)')]
+    ko: [...root.querySelectorAll('.tally:not(.ok)')],
+    // un nombre encore en vol repart de là où il en est
+    fly: sign(root) === sign(next) ? null : new Map(trips(root).map(e => [e.dataset.fly, { ...photo(flying.get(e) || e), el: e }])),
+    places: places(root), h: root.offsetHeight
   };
 }
-function show(was, job) {
+/** Après : l'écran est à jour, on montre le chemin. */
+function show(root, was, job) {
+  const fly = was.fly ? depart(root, was.fly, job) : [];
+  rollAll(job.rolls);
   was.segs.forEach(([seg, a]) => { const b = seg.querySelector('.seg-i.on'); if (seg.isConnected && a && b && a !== b) slide(seg, a, b); });
   was.main.forEach(([btn, text, nodes]) => { if (btn.isConnected && wording(btn) !== text) swap(btn, nodes); });
   was.ko.forEach(t => { if (t.isConnected && t.classList.contains('ok')) tick(t); });
-  appear(job.added);
+  const lag = settleInto(root, was, job, fly);
+  appear(job.added, lag);
 }
 
-/** Ce qui arrive à l'écran monte doucement à sa place. */
-function appear(nodes) {
+/** Les nombres qui changent de place, dans l'ordre des lignes. */
+function depart(root, before, job) {
+  const next = el => { const r = job.rolls.find(x => x.el === el); return r ? r.to : el.nodeName === 'INPUT' ? el.value : el.textContent.trim(); };
+  const list = trips(root).map(el => ({ el, key: el.dataset.fly, from: before.get(el.dataset.fly) })).filter(x => x.from && x.from.el !== x.el && x.from.text && x.from.text === next(x.el));
+  const gap = Math.min(50, 300 / Math.max(1, list.length - 1));
+  list.forEach((x, i) => {
+    x.delay = i * gap;
+    // à l'arrivée, c'est la copie qui apporte le nombre
+    const come = job.rolls.findIndex(r => r.el === x.el);
+    if (come >= 0) { write(x.el, job.rolls[come].to); job.rolls.splice(come, 1); }
+    // au départ, le compteur vidé reçoit sa nouvelle valeur par en dessous
+    const o = x.from.el;
+    if (!o.isConnected || !rolls(o)) return;
+    const left = job.rolls.findIndex(r => r.el === o), to = left >= 0 ? job.rolls.splice(left, 1)[0].to : rolled(o);
+    job.rolls.push({ el: o, from: ' ', to, up: true, ms: 300, delay: 170 + x.delay });
+  });
+  return list;
+}
+
+/** Copie muette d'un texte qui va être remplacé, posée à la même place. */
+function ghost(el) {
+  const g = el.cloneNode(true), r = el.getBoundingClientRect();
+  g.querySelectorAll('[data-fx]').forEach(x => x.remove());
+  g.removeAttribute('id');
+  g.dataset.fx = '';
+  g.setAttribute('aria-hidden', 'true');
+  Object.assign(g.style, { position: 'absolute', margin: 0, width: `${r.width}px`, pointerEvents: 'none' });
+  return g;
+}
+/** Le calque où passent les copies d'un bloc : elles le suivent s'il bouge. */
+function air(host) {
+  let a = host.querySelector(':scope > .air');
+  if (!a) {
+    a = document.createElement('div');
+    a.className = 'air';
+    a.dataset.fx = '';
+    a.setAttribute('aria-hidden', 'true');
+    host.classList.add('fx-air');
+    host.appendChild(a);
+  }
+  return a;
+}
+const clearAir = a => { const host = a.parentNode; if (a.childElementCount || !host) return; a.remove(); if (!host.querySelector(':scope > .gone')) host.classList.remove('fx-air'); };
+
+/**
+ * Tout ce qui change de place ensemble : nombres en vol, textes remplacés, lignes qui se décalent, cartes qui grandissent.
+ * Rend, pour un bloc qui vient d'arriver, de combien le bloc du dessus a bougé : il l'accompagne.
+ */
+function settleInto(root, was, job, fly) {
+  const old = was.places, bar = root.classList.contains('bar');
+  let now = places(root), h = root.offsetHeight;
+  const changed = [...now].some(([e, r]) => { const o = old.get(e); return o && (Math.abs(o.y - r.y) > .5 || Math.abs(o.h - r.h) > 1); });
+  const grown = bar && was.h > 0 && h > 0 && Math.abs(was.h - h) > 1;
+  if (!fly.length && !job.swaps.length && !job.gone.length && !changed && !grown) return null;
+  if (moving.has(root)) { moving.get(root).stop(); now = places(root); h = root.offsetHeight; }   // on change d'avis en route : on repart de là où l'on est
+  fly.forEach(x => { x.to = photo(x.el); });
+  const up = e => { let p = e.parentElement; while (p && p !== root && !now.has(p)) p = p.parentElement; return p && p !== root ? p : null; };
+  const delta = e => (e && old.has(e) && now.has(e) ? old.get(e).y - now.get(e).y : 0);
+  // la ligne qui porte un nombre : il s'y déplace, et la suit
+  const row = e => { let p = up(e); while (p && !old.has(p)) p = up(p); return p; };
+  const seen = (o, n) => root.id === 'sheet' || Math.min(o.y, n.y) < innerHeight;
+  const take = scene(t => {
+    t.clean(() => moving.delete(root));
+    now.forEach((n, e) => {
+      const o = old.get(e);
+      if (!o || !seen(o, n)) return;
+      // chacun glisse de ce que son parent ne fait pas déjà ; dans la barre du bas, c'est le bas qui ne bouge pas
+      const d = bar ? o.y + o.h - n.y - n.h : delta(e) - delta(up(e));
+      if (bar && n.h - o.h > 1) t.spring(e, S.souple, p => ({ clipPath: `inset(${Math.max(0, (n.h - o.h) * (1 - p)).toFixed(2)}px 0 0 0 round ${getComputedStyle(e).borderTopLeftRadius})` }));
+      if (Math.abs(d) > .5) t.spring(e, S.souple, p => ({ transform: `translateY(${(d * (1 - p)).toFixed(2)}px)` }));
+      if (Math.abs(o.h - n.h) > 1 && e.matches('.card:not(.dashed)')) resize(t, e, o.h, n.h);
+    });
+    if (grown) resize(t, root, was.h, h);
+    job.gone.slice(0, 24).forEach(({ el, host }) => leave(t, el, host, old, fly));
+    const late = (el, i) => { const li = el.closest('li'), x = li && fly.find(f => li.contains(f.el)); return x ? x.delay : Math.min(50 * i, 300); };
+    job.swaps.forEach(({ el, ghost: g }, i) => {
+      const delay = late(el, i);
+      g.style.left = `${el.offsetLeft}px`;
+      g.style.top = `${el.offsetTop}px`;
+      g.querySelectorAll('[data-fly]').forEach(x => { if (fly.some(f => f.key === x.dataset.fly)) x.style.visibility = 'hidden'; });
+      el.parentNode.appendChild(g);
+      t.clean(() => g.remove());
+      t.play(g, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-9px)' }], { duration: MS.out, delay: delay * .6, fill: 'both' }).onfinish = () => g.remove();
+      t.play(el, [{ opacity: 0, transform: 'translateY(9px)' }, { opacity: 1, transform: 'none' }], { duration: MS.in, delay: 130 + delay, easing: EASE.in });
+    });
+    fly.forEach(x => {
+      const host = row(x.el), layer = air(host || root), box = (host || root).getBoundingClientRect();
+      // la ligne est déjà à sa nouvelle place : le départ se compte par rapport à elle
+      const shift = host ? now.get(host).y + now.y0 - old.get(host).y - old.y0 : 0;
+      const f = flight(layer, { ...x.from, cy: x.from.cy + shift }, x.to, { left: box.left, top: host ? now.get(host).y + now.y0 : box.top });
+      flying.set(x.el, f.el);
+      const land = () => { f.el.remove(); clearAir(layer); hide.cancel(); if (flying.get(x.el) === f.el) flying.delete(x.el); };
+      const hide = t.play(x.el, [{ color: 'transparent' }, { color: 'transparent' }], { duration: S.souple.ms, delay: x.delay });
+      t.spring(f.el, S.souple, p => f.frame(p, x.from.size > 20 ? 20 : 14), x.delay).onfinish = land;
+      t.play(f.top, f.fade, { duration: 200, delay: x.delay });
+      t.cleans.unshift(land);
+    });
+  });
+  if (take) moving.set(root, take);
+  return n => {
+    let p = n.previousElementSibling;
+    while (p && !(old.has(p) && now.has(p))) p = p.previousElementSibling;
+    if (!p || !now.has(n)) return 0;
+    const o = old.get(p), e = now.get(p);
+    return o.y + o.h - e.y - e.h - delta(up(n));
+  };
+}
+
+/** Un bloc qui n'a plus lieu d'être s'efface à sa place, au lieu de disparaître d'un coup. */
+function leave(t, el, host, old, fly) {
+  const o = old.get(el), b = host.getBoundingClientRect();   // la ligne qui le portait est encore, à l'écran, à son ancienne place
+  if (!host.isConnected || !o.h || b.top > innerHeight) return;
+  el.querySelectorAll('[data-fly]').forEach(x => { if (fly.some(f => f.key === x.dataset.fly)) x.style.visibility = 'hidden'; });   // parti de son côté
+  el.dataset.fx = '';
+  el.setAttribute('aria-hidden', 'true');
+  el.inert = true;   // ce n'est plus qu'une image : ni clic, ni clavier, ni identifiant en double
+  [el, ...el.querySelectorAll('[id], [data-act], [data-input]')].forEach(x => ['id', 'data-act', 'data-input'].forEach(k => x.removeAttribute(k)));
+  el.classList.add('gone');
+  Object.assign(el.style, { left: `${o.x - b.left - host.clientLeft}px`, top: `${o.y + old.y0 - b.top - host.clientTop + host.scrollTop}px`, width: `${o.w}px`, height: `${o.h}px` });
+  host.classList.add('fx-air');
+  host.appendChild(el);
+  const off = () => { el.remove(); if (!host.querySelector(':scope > .air, :scope > .gone')) host.classList.remove('fx-air'); };
+  t.clean(off);
+  t.play(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, fill: 'both' }).onfinish = off;
+}
+
+/** Une carte (ou la barre du bas) qui grandit ou rétrécit : son fond suit, au lieu de sauter. */
+function resize(t, box, h0, h1) {
+  const skin = document.createElement('i');
+  skin.className = 'skin';
+  skin.dataset.fx = '';
+  skin.style.height = `${h1}px`;
+  box.classList.add('fx-skin');
+  box.appendChild(skin);
+  t.clean(() => { skin.remove(); box.classList.remove('fx-skin'); });
+  t.spring(skin, S.souple, p => ({ height: `${(h0 + (h1 - h0) * p).toFixed(2)}px` }));
+}
+
+/** Ce qui arrive à l'écran monte doucement à sa place (ou suit le bloc du dessus, s'il bouge). */
+function appear(nodes, lag) {
   const list = nodes.filter(n => n.isConnected && !n.closest('[data-fx], svg') && !getComputedStyle(n).display.startsWith('inline')).slice(0, 24);
-  if (list.length) scene(t => list.forEach(n => t.play(n, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 280, delay: 60, easing: EASE.in })));
+  if (list.length) scene(t => list.forEach(n => {
+    const d = lag ? lag(n) : 0;
+    t.play(n, [{ opacity: 0 }, { opacity: 1 }], { duration: MS.in, delay: 60, easing: EASE.in });
+    if (Math.abs(d) > .5) t.spring(n, S.souple, p => ({ transform: `translateY(${(d * (1 - p)).toFixed(2)}px)` }));
+    else t.play(n, [{ transform: 'translateY(8px)' }, { transform: 'none' }], { duration: MS.in, delay: 60, easing: EASE.in });
+  }));
 }
 
 /** La pastille d'un choix glisse de l'ancienne case à la nouvelle (cases de tailles différentes, ou à la ligne). */

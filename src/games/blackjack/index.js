@@ -23,9 +23,9 @@ const more = new Set();   // joueurs dont les options avancées sont dépliées 
 function betRow(game, R, i, name, p, bank) {
   const bet = R.e[i].hands[0].bet || 0;
   return `<li class="prow"><div class="prow-main">${avatar(name)}
-    <div class="prow-txt"><span class="prow-n">${esc(name)}</span><span class="prow-s">${bank !== undefined ? `${fmt(bank)} jetons` : ''}${bet ? '' : ' · ne joue pas'}</span></div>
-    ${stepper({ value: bet, act: 'bj.betStep', data: { p, i }, label: `Mise de ${name}`, max: 100000 })}</div>
-    <div class="row-extra bet-quick">${QUICK_BETS.map(v => `<button class="chip ${bet === v ? 'on' : 'add'}" data-act="bj.betSet" data-p="${p}" data-i="${i}" data-v="${v}">${v}</button>`).join('')}
+    <div class="prow-txt"><span class="prow-n">${esc(name)}</span><span class="prow-s" data-swap="bets">${bank !== undefined ? `${fmt(bank)} jetons` : ''}${bet ? '' : ' · ne joue pas'}</span></div>
+    ${stepper({ value: bet, act: 'bj.betStep', data: { p, i }, label: `Mise de ${name}`, max: 100000, fly: `${p}${i}` })}</div>
+    <div class="bet-quick row-extra">${QUICK_BETS.map(v => `<button class="chip ${bet === v ? 'on' : 'add'}" data-act="bj.betSet" data-p="${p}" data-i="${i}" data-v="${v}">${v}</button>`).join('')}
       <button class="chip ${bet === 0 ? 'on' : ''}" data-act="bj.betSet" data-p="${p}" data-i="${i}" data-v="0">Passe</button></div></li>`;
 }
 
@@ -41,12 +41,12 @@ function resultGrid(game, hd, p, i, k) {
 }
 function resultRow(game, R, i, name, p) {
   const e = R.e[i], o = game.options, bet = e.hands[0].bet || 0;
-  if (bet <= 0) return `<li class="prow"><div class="prow-main">${avatar(name)}<div class="prow-txt"><span class="prow-n">${esc(name)}</span><span class="prow-s">Ne joue pas cette manche</span></div></div></li>`;
+  if (bet <= 0) return `<li class="prow"><div class="prow-main">${avatar(name)}<div class="prow-txt"><span class="prow-n">${esc(name)}</span><span class="prow-s" data-swap="results">Ne joue pas cette manche</span></div></div></li>`;
   const done = e.hands.every(h => h.result), net = B.entryNet(e, R.dealerBJ, o);
   const open = more.has(`${p}${i}`) || e.hands.length > 1 || e.hands.some(h => h.doubled) || e.insurance;
   let h = `<li class="prow"><div class="prow-main">${avatar(name)}
-    <div class="prow-txt"><span class="prow-n">${esc(name)}</span><span class="prow-s">Mise ${bet}${e.hands.length > 1 ? ` · ${e.hands.length} mains` : ''}</span></div>
-    <span class="pts ${done ? (net > 0 ? 'pos' : net < 0 ? 'neg' : '') : ''}">${done ? fmtSign(net) : '—'}</span></div>`;
+    <div class="prow-txt"><span class="prow-n">${esc(name)}</span><span class="prow-s" data-swap="results">Mise <span data-fly="${p}${i}">${bet}</span>${e.hands.length > 1 ? ` · ${e.hands.length} mains` : ''}</span></div>
+    <span class="pts ${done ? (net > 0 ? 'pos' : net < 0 ? 'neg' : '') : ''}" data-roll>${done ? fmtSign(net) : '—'}</span></div>`;
   e.hands.forEach((hd, k) => {
     h += `<div class="hand">${e.hands.length > 1 ? `<div class="hand-h"><span class="hand-l">Main ${k + 1}</span>${k > 0 ? `<button class="link" data-act="bj.unsplit" data-p="${p}" data-i="${i}" data-h="${k}">Retirer</button>` : ''}</div>` : ''}
       ${resultGrid(game, hd, p, i, k)}

@@ -207,6 +207,8 @@ const textNode = el => {
 };
 /** Le nombre écrit dans un élément, même pendant qu'il défile. */
 export const rolled = el => (el.firstChild && el.firstChild.nodeType === 3 ? el.firstChild.data : '');
+/** Écrit un nombre d'un coup ; s'il défilait, il s'arrête. */
+export const write = (el, text) => { const r = rolling.get(el); if (r) r.end(); textNode(el).data = text; };
 
 /** Place de chaque caractère à l'écran ; `units` : bord droit du chiffre des unités. */
 function boxes(el) {
@@ -306,32 +308,62 @@ export function stroke(take, path, { ms = MS.mark, delay = 0, ease = EASE.mark }
 }
 
 /* ═══ Voyager ═══ Une copie du texte va de son ancienne place à la nouvelle. */
-/** Place du texte d'un élément à l'écran (sans son cadre). */
+/** Place du texte d'un élément à l'écran, sans son cadre ni les copies de passage. */
 export function textRect(el) {
-  const g = document.createRange();
+  const g = document.createRange(), fx = el.querySelector(':scope > [data-fx]');
   g.selectNodeContents(el);
+  if (fx) g.setEndBefore(fx);
   const b = g.getBoundingClientRect();
   return { x: b.left, y: b.top, w: b.width, h: b.height };
 }
-/** À prendre avant que l'écran change : où est ce texte, et de quoi il a l'air. */
+const FONT = ['fontFamily', 'fontSize', 'fontWeight', 'fontVariationSettings', 'letterSpacing', 'fontVariantNumeric'];
+let pen = null;
+/** Photo d'un texte (ou d'un champ) : ce qu'il dit, où il est, de quoi il a l'air. À prendre avant que l'écran change. */
 export function photo(el) {
-  const s = getComputedStyle(el);
-  return { ...textRect(el), color: s.color, fontWeight: s.fontWeight };
+  if (el.classList.contains('fly')) {   // une copie déjà en vol, là où elle en est
+    const f = photo(el.firstChild), k = moved(el).a || 1;
+    return { ...f, el, size: f.size * k };
+  }
+  const s = getComputedStyle(el), p = { el, text: (el.nodeName === 'INPUT' ? el.value : el.textContent).trim(), color: s.color, size: parseFloat(s.fontSize), font: {} };
+  FONT.forEach(k => { p.font[k] = s[k]; });
+  if (el.nodeName === 'INPUT') {
+    const r = el.getBoundingClientRect();
+    pen = pen || document.createElement('canvas').getContext('2d');
+    pen.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    p.w = pen.measureText(p.text).width;
+    p.x = s.textAlign === 'center' ? r.left + (r.width - p.w) / 2 : s.textAlign === 'right' ? r.right - parseFloat(s.paddingRight) - p.w : r.left + parseFloat(s.paddingLeft);
+    p.cy = r.top + r.height / 2;
+  } else {
+    const r = textRect(el);
+    p.x = r.x; p.w = r.w; p.cy = r.y + r.h / 2;
+  }
+  return p;
 }
-/** `from` : une photo ou un élément ; `layer` : calque posé au-dessus de l'écran. */
-export function flight(layer, from, to, text = to.textContent) {
-  const a = from.nodeType ? photo(from) : from, b = textRect(to), o = layer.getBoundingClientRect(), s = getComputedStyle(to), el = document.createElement('span');
+/**
+ * Une copie part de la photo `a` et se pose sur la photo `b`. `layer` : l'élément qui la porte, `o` : sa place à l'écran.
+ * Elle est écrite deux fois, dans l'ancienne et dans la nouvelle graisse, l'une s'effaçant sur l'autre (centrées :
+ * un « 1 » n'a pas la même largeur partout) ; et toujours à la plus grande des deux tailles, pour rester nette.
+ */
+export function flight(layer, a, b, o = layer.getBoundingClientRect()) {
+  const el = document.createElement('span'), big = Math.max(a.size, b.size) || 1, ka = a.size / big, kb = b.size / big, dx = a.x + a.w / 2 - b.x - b.w / 2, dy = a.cy - b.cy;
+  const face = p => {
+    const f = document.createElement('span'), ls = parseFloat(p.font.letterSpacing);
+    f.textContent = b.text;
+    Object.assign(f.style, p.font, { fontSize: `${big}px`, color: p.color, letterSpacing: ls ? `${ls * big / p.size}px` : '' });
+    return f;
+  };
+  const bold = +a.font.fontWeight >= +b.font.fontWeight, top = face(bold ? a : b);
   el.className = 'fly';
-  el.textContent = text;
-  el.setAttribute('aria-hidden', 'true');
   el.dataset.fx = '';
-  Object.assign(el.style, { left: `${b.x - o.left}px`, top: `${b.y - o.top}px`, height: `${b.h}px`, lineHeight: `${b.h}px`, color: s.color,
-    fontFamily: s.fontFamily, fontSize: s.fontSize, fontWeight: s.fontWeight, fontVariationSettings: s.fontVariationSettings,
-    letterSpacing: s.letterSpacing, fontVariantNumeric: s.fontVariantNumeric });
+  el.setAttribute('aria-hidden', 'true');
+  el.style.left = `${(b.x + b.w / 2 - o.left).toFixed(2)}px`;
+  el.style.top = `${(b.cy - big / 2 - o.top).toFixed(2)}px`;
+  el.style.fontSize = `${big}px`;
+  top.style.opacity = bold ? 0 : 1;
+  el.append(face(bold ? b : a), top);
   layer.appendChild(el);
-  const k = a.h / (b.h || 1), dx = a.x - b.x, dy = a.y - b.y;
   return {
-    el, tint: [{ color: a.color }, { color: s.color }],
-    frame: (p, arc = 0) => ({ transform: `translate(${(dx * (1 - p)).toFixed(2)}px,${(dy * (1 - p) - arc * Math.sin(Math.PI * clamp(p))).toFixed(2)}px) scale(${(k + (1 - k) * p).toFixed(4)})` })
+    el, top, fade: [{ opacity: bold ? 1 : 0 }, { opacity: bold ? 0 : 1 }],
+    frame: (p, arc = 0) => ({ transform: `translate(${(dx * (1 - p)).toFixed(2)}px,${(dy * (1 - p) - arc * Math.sin(Math.PI * clamp(p))).toFixed(2)}px) scale(${(ka + (kb - ka) * p).toFixed(4)})` })
   };
 }
