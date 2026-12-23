@@ -11,7 +11,7 @@ import {
   toast, openSheet, closeSheet, shake, buzz, shortDate, warmDates, ask, run, setErrorHandler, reducedMotion, fr
 } from './core/ui.js';
 
-const VERSION = '2.1';
+const VERSION = '2.2';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
