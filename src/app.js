@@ -10,8 +10,9 @@ import {
   on, installDispatcher, esc, sign, num, plural, icon, LOGO, avatar, toggle, segmented,
   toast, openSheet, closeSheet, shake, buzz, shortDate, warmDates, ask, run, setErrorHandler, fr
 } from './core/ui.js';
-import { still, settle } from './core/motion.js';
+import { still, scene, settle } from './core/motion.js';
 import { update } from './core/live.js';
+import { progressParts, marksHtml, drawMark } from './core/tally.js';
 
 const VERSION = '2.2.1';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
@@ -59,8 +60,15 @@ const okGame = g => {
 };
 const liveGames = () => db.games.filter(okGame);
 function progressOf(game) {
-  const p = modOf(game).progress(game, gameTotals(game));
-  return { ...p, ratio: 'ratio' in p ? p.ratio : played(game) / p.total };
+  const p = modOf(game).progress(game, gameTotals(game)), done = played(game);
+  return { ...p, done, ...progressParts(p, done) };
+}
+/** L'avancement : un bâton par manche ; une barre quand on joue jusqu'à un score. `from` : d'où part la barre. */
+function progressHtml(p, { label = '', from = p.track } = {}) {
+  if (!p.marks && p.track === null) return '';
+  const bar = p.track === null ? '' : `<span class="track" ${label ? `role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p.track * 100)}"` : ''}><i style="width:${from * 100}%"></i></span>`;
+  // sans fin prévue, « Manche 8 » est déjà écrit au-dessus : rien de plus à lire
+  return `<span class="prog">${p.marks ? marksHtml(p.marks, { label: bar || p.ratio === null ? '' : label }) : ''}${bar}</span>`;
 }
 
 /* ═══════════════ Navigation et rendu ═══════════════ */
@@ -366,7 +374,7 @@ const SCREENS = {
         <span class="resume-main"><span class="resume-l"><span class="resume-t">${esc(titleOf(playing))}</span><span class="resume-s">${p.label}</span>
             <span class="resume-s resume-who">${esc(playerNamesOf(playing).join(', '))}</span></span>
           ${lead ? `<span class="resume-r"><span class="resume-v">${num(rows[0].total)}</span><span class="resume-s">${lead}</span></span>` : ''}</span>
-        ${p.ratio === null ? '' : `<span class="track"><i style="width:${p.ratio * 100}%"></i></span>`}
+        ${progressHtml(p)}
         <span class="resume-go">Reprendre ${icon('next', 20)}</span>
       </button>`;
     }
@@ -431,17 +439,24 @@ const SCREENS = {
     if (g.status === 'done') { route = { name: 'end', params: { id: g.id, from: p.from } }; return SCREENS.end(route.params, opts); }
     if (isFree(modOf(g))) { route = { name: 'round', params: { id: g.id, from: p.from } }; return SCREENS.round(route.params, opts); }
     const mod = modOf(g), pr = progressOf(g);
-    const prevRatio = p.animate && played(g) > 0 ? progressOf({ ...g, cur: played(g) - 1 }).ratio : pr.ratio;
+    const fresh = p.animate && pr.done > 0;   // une manche vient d'être validée
+    const from = fresh && pr.track !== null ? progressOf({ ...g, cur: pr.done - 1 }).track ?? pr.track : pr.track;
     const rk = rankCard(g, p.animate);
     p.animate = false;
     return {
       title: esc(titleOf(g)), sub: pr.label, back: backFrom(p),
       right: `<button class="icon-btn" data-act="menu" aria-label="Options de la partie">${icon('more')}</button>`,
-      body: `${pr.ratio === null ? '' : `<div class="track" role="progressbar" aria-label="Progression de la partie" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pr.ratio * 100)}"><i id="prog" style="width:${(prevRatio ?? pr.ratio) * 100}%"></i></div>`}
+      body: `${progressHtml(pr, { label: 'Progression de la partie', from })}
         ${rk.html}${scoreSheet(g)}
         ${manualOf(mod, g) && played(g) ? `<button class="btn btn-secondary" data-act="endGame">Terminer la partie</button>` : ''}`,
       bar: `<button class="btn btn-primary" data-act="go" data-to="round" data-id="${g.id}">${mod.nextLabel(g)} ${icon('next', 20)}</button>`,
-      after: () => { rk.after(); const bar = document.getElementById('prog'); if (bar && pr.ratio !== null) requestAnimationFrame(() => { bar.style.width = `${pr.ratio * 100}%`; }); }
+      after: () => {
+        rk.after();
+        if (!fresh) return;
+        const prog = document.querySelector('#view .prog'), bar = prog && prog.querySelector('.track > i');
+        if (pr.marks) scene(t => drawMark(t, prog, pr.marks.done - 1, 160));
+        if (bar) requestAnimationFrame(() => { bar.style.width = `${pr.track * 100}%`; });
+      }
     };
   },
 

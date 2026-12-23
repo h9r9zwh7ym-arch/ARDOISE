@@ -9,7 +9,7 @@
   --bg: #F5F2EB; --surface: #FFFFFF; --surface-2: #EDE8DD; --line: #E2DCCF; --line-2: #D2C9B8;
   --ink: #1D252C; --ink-2: #4A5560; --muted: #5E6871;
   --brand: #2E3A44; --brand-2: #3B4955; --on-brand: #F3EFE6; --on-brand-2: #C9D1D8;
-  --accent: #E3B04B; --accent-ink: #7E5612;
+  --accent: #E3B04B; --accent-ink: #7E5612; --on-brand-accent: #E3B04B;
   --pos: #2E7D57; --pos-bg: #E4F1EA; --neg: #B8433A; --neg-bg: #F8E6E3;
   --shadow: 0 1px 2px rgba(29, 37, 44, .06);
   --shadow-lg: 0 -8px 30px rgba(29, 37, 44, .18);
@@ -23,7 +23,7 @@
     --bg: #000000; --surface: #141414; --surface-2: #1F1F1F; --line: #2A2A2A; --line-2: #3B3B3B;
     --ink: #F2EFE8; --ink-2: #CFCBC3; --muted: #A09B93;
     --brand: #EEEAE0; --brand-2: #DAD5C9; --on-brand: #111111; --on-brand-2: #4A4A4A;
-    --accent: #E3B04B; --accent-ink: #E8BE65;
+    --accent: #E3B04B; --accent-ink: #E8BE65; --on-brand-accent: #7E5612;
     --pos: #5CC08E; --pos-bg: #183327; --neg: #F07D72; --neg-bg: #3A1F1C;
     --shadow: none; --shadow-lg: 0 -8px 30px rgba(0, 0, 0, .5);
     color-scheme: dark;
@@ -33,7 +33,7 @@
   --bg: #000000; --surface: #141414; --surface-2: #1F1F1F; --line: #2A2A2A; --line-2: #3B3B3B;
   --ink: #F2EFE8; --ink-2: #CFCBC3; --muted: #A09B93;
   --brand: #EEEAE0; --brand-2: #DAD5C9; --on-brand: #111111; --on-brand-2: #4A4A4A;
-  --accent: #E3B04B; --accent-ink: #E8BE65;
+  --accent: #E3B04B; --accent-ink: #E8BE65; --on-brand-accent: #7E5612;
   --pos: #5CC08E; --pos-bg: #183327; --neg: #F07D72; --neg-bg: #3A1F1C;
   --shadow: none; --shadow-lg: 0 -8px 30px rgba(0, 0, 0, .5);
   color-scheme: dark;
@@ -218,9 +218,8 @@ button.row:active, a.row:active { opacity: .7; }
 /* ═══ Accueil ═══ */
 .resume { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 22px; background: var(--brand); color: var(--on-brand); text-align: left; width: 100%; }
 .resume:active { transform: scale(.99); }
-.resume-k { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--accent); }
-:root[data-theme="dark"] .resume-k { color: var(--accent-ink); }
-.resume-k::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.resume-k { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--on-brand-accent); }
+.resume-k::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--on-brand-accent); }
 .resume-main { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .resume-l { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .resume-r { flex-shrink: 0; max-width: 46%; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; text-align: right; }
@@ -236,6 +235,20 @@ button.row:active, a.row:active { opacity: .7; }
 .track { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .track > i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .5s cubic-bezier(.2, .8, .2, 1); }
 .resume .track { background: var(--brand-2); }
+.resume .track > i { background: var(--on-brand-accent); }
+/* L'avancement : des bâtons par paquets de cinq (core/tally.js), et une barre s'il y a un score à atteindre */
+.prog { display: flex; align-items: center; gap: 14px; }
+.prog .track { flex: 1; }
+.marks { display: flex; flex-wrap: wrap; gap: 10px 14px; }
+.marks svg { width: 40px; height: 31px; overflow: visible; }
+.marks path { fill: none; stroke: var(--ink); stroke-width: 3.6; stroke-linecap: round; }
+.marks .x { stroke: var(--accent); stroke-width: 4; }
+.marks .todo { stroke: var(--line); stroke-width: 3.6; }
+.resume .marks { gap: 8px 12px; }
+.resume .marks svg { width: 32px; height: 25px; }
+.resume .marks path { stroke: var(--on-brand); }
+.resume .marks .x { stroke: var(--on-brand-accent); }
+.resume .marks .todo { stroke: var(--brand-2); }
 .empty { padding: 28px 12px; text-align: center; color: var(--muted); font-size: 15px; }
 .empty .logo { width: 56px; height: 56px; margin: 0 auto 12px; opacity: .9; }
 

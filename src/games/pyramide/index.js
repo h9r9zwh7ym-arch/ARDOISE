@@ -156,9 +156,9 @@ export default {
   },
   progress(game) {
     const n = pyrCount(game), st = game.st;
-    if (st.phase === 'peek') return { total: n, ratio: 0, label: 'Distribution' };
-    if (st.phase === 'memory') return { total: n, ratio: 1, label: 'Test de mémoire' };
-    return { total: n, ratio: game.cur / n, label: `Carte ${game.cur + 1} sur ${n}` };
+    if (st.phase === 'peek') return { total: n, label: 'Distribution' };
+    if (st.phase === 'memory') return { total: n, label: 'Test de mémoire' };
+    return { total: n, label: `Carte ${game.cur + 1} sur ${n}` };
   },
   nextLabel: () => 'Reprendre',
   endStats(game, names) {
