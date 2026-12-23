@@ -213,7 +213,7 @@ function settleInto(root, was, job, fly) {
       const land = () => { f.el.remove(); clearAir(layer); hide.cancel(); if (flying.get(x.el) === f.el) flying.delete(x.el); };
       const hide = t.play(x.el, [{ color: 'transparent' }, { color: 'transparent' }], { duration: S.souple.ms, delay: x.delay });
       t.spring(f.el, S.souple, p => f.frame(p, x.from.size > 20 ? 20 : 14), x.delay).onfinish = land;
-      t.play(f.top, f.fade, { duration: 200, delay: x.delay });
+      f.fade.forEach(([e, frames]) => t.play(e, frames, { duration: 200, delay: x.delay }));
       t.cleans.unshift(land);
     });
   });

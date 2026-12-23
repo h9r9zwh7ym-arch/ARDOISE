@@ -43,6 +43,7 @@ export const S = {
   net: spring(520, 43),      // petites réponses : pastille, étiquette
   souple: spring(300, 27),   // un objet qui se pose
   ample: spring(190, 25.5),  // un écran, une carte entière
+  repli: spring(297, 32),    // le même, qui se referme : un peu plus vite
   pose: spring(430, 17)      // la couronne qui retombe (elle rebondit une fois)
 };
 
@@ -349,6 +350,8 @@ export function photo(el) {
  * Une copie part de la photo `a` et se pose sur la photo `b`. `layer` : l'élément qui la porte, `o` : sa place à l'écran.
  * Elle est écrite deux fois, dans l'ancienne et dans la nouvelle graisse, l'une s'effaçant sur l'autre (centrées :
  * un « 1 » n'a pas la même largeur partout) ; et toujours à la plus grande des deux tailles, pour rester nette.
+ * `fade` : comment passer de l'une à l'autre, [[élément, images]…]. Si les deux n'ont pas la même largeur (un titre
+ * dessiné autrement), chacune s'étire pour rester sur l'autre pendant l'échange.
  */
 export function flight(layer, a, b, o = layer.getBoundingClientRect()) {
   const el = document.createElement('span'), big = Math.max(a.size, b.size) || 1, ka = a.size / big, kb = b.size / big, dx = a.x + a.w / 2 - b.x - b.w / 2, dy = a.cy - b.cy;
@@ -358,7 +361,9 @@ export function flight(layer, a, b, o = layer.getBoundingClientRect()) {
     Object.assign(f.style, p.font, { fontSize: `${big}px`, color: p.color, letterSpacing: ls ? `${ls * big / p.size}px` : '' });
     return f;
   };
-  const bold = +a.font.fontWeight >= +b.font.fontWeight, top = face(bold ? a : b);
+  const bold = +a.font.fontWeight >= +b.font.fontWeight, wide = (a.w / a.size) / (b.w / b.size), top = face(bold ? a : b), under = face(bold ? b : a);
+  const cover = [[top, [{ opacity: bold ? 1 : 0 }, { opacity: bold ? 0 : 1 }]]], [A, B] = bold ? [top, under] : [under, top], at = (k, opacity) => ({ opacity, transform: `translateX(-50%) scaleX(${k.toFixed(4)})` });
+  const mid = 2 / (1 + wide);   // à mi-chemin, les deux sont là, à la même largeur : le texte ne pâlit pas
   el.className = 'fly';
   el.dataset.fx = '';
   el.setAttribute('aria-hidden', 'true');
@@ -366,10 +371,10 @@ export function flight(layer, a, b, o = layer.getBoundingClientRect()) {
   el.style.top = `${(b.cy - big / 2 - o.top).toFixed(2)}px`;
   el.style.fontSize = `${big}px`;
   top.style.opacity = bold ? 0 : 1;
-  el.append(face(bold ? b : a), top);
+  el.append(under, top);
   layer.appendChild(el);
   return {
-    el, top, fade: [{ opacity: bold ? 1 : 0 }, { opacity: bold ? 0 : 1 }],
+    el, fade: Math.abs(wide - 1) < .012 ? cover : [[A, [at(1, 1), at(1 / wide / mid, 1), at(1 / wide, 0)]], [B, [at(wide, 0), at(1 / mid, 1), at(1, 1)]]],
     frame: (p, arc = 0) => ({ transform: `translate(${(dx * (1 - p)).toFixed(2)}px,${(dy * (1 - p) - arc * Math.sin(Math.PI * clamp(p))).toFixed(2)}px) scale(${(ka + (kb - ka) * p).toFixed(4)})` })
   };
 }

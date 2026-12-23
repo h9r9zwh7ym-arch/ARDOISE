@@ -194,6 +194,16 @@ button.row:active, a.row:active { opacity: .7; }
 .tally.ko { background: var(--neg-bg); color: var(--neg); }
 .shake { animation: shake .4s ease; }
 
+/* ═══ D'un écran à l'autre (core/scenes.js) ═══ La photo de l'écran quitté, l'écran qui s'ouvre, et l'ardoise de la carte */
+.shot, .trip { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.shot, .shot * { animation: none !important; transition: none !important; }
+.shot.top { z-index: 2; }
+.trip { z-index: 40; }
+.app.fx-top { position: relative; z-index: 2; }
+.fx-top > .view, .shot > .app > .view { background: var(--bg); }
+.slab { position: absolute; inset: 0; background: var(--brand); color: var(--on-brand); }
+.slab > .resume, .slab > .btn { position: absolute; background: none; transition: none; }
+
 /* ═══ Mouvement (core/motion.js et core/live.js) ═══
    Le vrai texte est toujours en place ; pendant qu'il bouge, il devient transparent sous une copie muette. */
 .fx-roll { position: relative; -webkit-text-fill-color: transparent; }

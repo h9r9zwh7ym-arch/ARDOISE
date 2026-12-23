@@ -14,6 +14,7 @@ import { still, scene, settle, settleBig } from './core/motion.js';
 import { update } from './core/live.js';
 import { progressParts, marksHtml, drawMark } from './core/tally.js';
 import { playBoard, jumpBoard } from './core/board.js';
+import { shot, openCard, tripNow } from './core/scenes.js';
 
 const VERSION = '2.2.1';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
@@ -85,11 +86,18 @@ function go(name, params = {}) {
   if (route.name === 'history') histFilters = { game: route.params.game || null, player: route.params.player || null };
   const from = DEPTH[route.name] ?? 0, to = DEPTH[name] ?? 0;
   const dir = to > from ? 'fwd' : to < from ? 'back' : 'fade';
+  // entre l'accueil et la partie en cours, c'est la carte qui s'ouvre ou se replie (core/scenes.js)
+  const id = name === 'home' ? route.params.id : params.id, back = name === 'home' && ['game', 'round'].includes(route.name);
+  const card = !still() && (back || (route.name === 'home' && name === 'game' && resumes(id))), at = card ? tripNow() : null, ghost = card ? shot() : null;
   route = { name, params };
-  render({ enter: dir });
+  render({ enter: dir, bare: !!card });
   const keep = dir === 'back' && ['home', 'history', 'players', 'champ', 'compare'].includes(name);
   window.scrollTo(0, keep ? scrollMem[name] || 0 : 0);
+  if (!card) return;
+  if (back && !resumes(id)) { ghost.remove(); arrive(dir); } else openCard({ ghost, back, at });
 }
+/** La carte « Partie en cours » de l'accueil est-elle celle de cette partie ? */
+const resumes = id => { const c = document.querySelector('#view > .resume'); return !!c && !!id && c.dataset.id === id; };
 /** Retour depuis une partie : vers la liste d'où on l'a ouverte (historique, championnat, face-à-face), sinon vers l'accueil. */
 const backFrom = p => (p.from === 'history' ? { to: 'history', keep: 1, label: 'Historique' }
   : p.from === 'champ' && p.champ ? { to: 'champ', id: p.champ, label: 'Championnat' }
@@ -100,6 +108,16 @@ document.addEventListener('click', e => { if (e.target.closest('.step-b')) buzz(
    est seulement mis à jour : ce qui n'a pas changé ne bouge pas, ce qui change roule ou glisse (core/live.js).
    s.live === false : l'écran est toujours redessiné (jeux de cartes, où chaque carte est redonnée). */
 let enterTimer = 0, painted = 0;
+/** Le nouvel écran arrive en glissant dans ce sens ('' : il est là, simplement). */
+function arrive(dir) {
+  const tb = document.getElementById('topbar'), view = document.getElementById('view'), dirs = ['fwd', 'back', 'fade'];
+  clearTimeout(enterTimer);
+  tb.classList.remove(...dirs); view.classList.remove('enter', ...dirs);
+  if (!dir) return;
+  tb.classList.add(dir);
+  void view.offsetWidth; view.classList.add('enter', dir);
+  enterTimer = setTimeout(() => arrive(''), 800);
+}
 function paint(opts = {}) {
   const screen = SCREENS[route.name] || SCREENS.home;
   const s = screen(route.params, opts);
@@ -115,16 +133,7 @@ function paint(opts = {}) {
        <div class="tb-txt">${s.sub ? `<span class="tb-sub">${s.sub}</span>` : ''}<h1 class="tb-title">${s.title}</h1></div>${s.right || ''}`;
   if (live) update(tb, head); else tb.innerHTML = head;
   if (live && s.live !== false) update(view, s.body); else view.innerHTML = s.body;
-  if (!live) {
-    const dirs = ['fwd', 'back', 'fade'];
-    clearTimeout(enterTimer);
-    tb.classList.remove(...dirs); view.classList.remove('enter', ...dirs);
-    if (enter) {
-      tb.classList.add(enter);
-      void view.offsetWidth; view.classList.add('enter', enter);
-      enterTimer = setTimeout(() => { tb.classList.remove(...dirs); view.classList.remove('enter', ...dirs); }, 800);
-    }
-  }
+  if (!live) arrive(opts.bare ? '' : enter);   // bare : une scène s'occupe de l'arrivée
   update(document.getElementById('bar'), s.bar || '');
   const tabs = document.getElementById('tabs');
   tabs.hidden = !s.tab;
