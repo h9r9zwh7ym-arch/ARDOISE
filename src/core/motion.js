@@ -114,16 +114,21 @@ export class Take {
 
 /* ═══ Les scènes en cours ═══ */
 const scenes = new Set(), rolling = new Map();
-/** Joue une scène. Elle ne casse jamais l'écran : en cas d'erreur, l'écran est déjà complet. */
-export function scene(build) {
+/** Joue une scène. Elle ne casse jamais l'écran : en cas d'erreur, l'écran est déjà complet.
+    `big` : une grande scène (classement, duel…). Une seule à la fois, et l'écran ne change jamais sous elle. */
+export function scene(build, { big = false } = {}) {
   if (still()) return null;
+  if (big) settleBig();
   const t = new Take();
+  t.big = big;
   scenes.add(t);
   t.clean(() => scenes.delete(t));
   try { build(t); } catch (e) { console.error('Animation abandonnée', e); t.stop(); return null; }
   t.arm();
   return t;
 }
+/** Termine la grande scène en cours, avant que l'écran soit mis à jour. */
+export const settleBig = () => [...scenes].forEach(t => { if (t.big) t.finish(); });
 /** Termine tout ce qui bouge (écran quitté, app en arrière-plan). */
 export function settle() {
   [...scenes].forEach(t => t.finish());
@@ -210,18 +215,19 @@ export const rolled = el => (el.firstChild && el.firstChild.nodeType === 3 ? el.
 /** Écrit un nombre d'un coup ; s'il défilait, il s'arrête. */
 export const write = (el, text) => { const r = rolling.get(el); if (r) r.end(); textNode(el).data = text; };
 
-/** Place de chaque caractère à l'écran ; `units` : bord droit du chiffre des unités. */
-function boxes(el) {
+/** Place de chaque caractère ; `units` : bord droit du chiffre des unités ; `zoom` : l'échelle à laquelle l'élément est montré. */
+function boxes(el, zoom) {
   const t = textNode(el), g = document.createRange(), list = [];
-  for (let i = 0; i < t.data.length; i++) { g.setStart(t, i); g.setEnd(t, i + 1); const r = g.getBoundingClientRect(); list.push({ x: r.left, y: r.top, w: r.width, h: r.height }); }
+  for (let i = 0; i < t.data.length; i++) { g.setStart(t, i); g.setEnd(t, i + 1); const r = g.getBoundingClientRect(); list.push({ x: r.left / zoom, y: r.top / zoom, w: r.width / zoom, h: r.height / zoom }); }
   const u = list[parts(t.data)[0].length - 1];
   return { list, units: u ? u.x + u.w : 0 };
 }
 const moved = el => new DOMMatrixReadOnly(getComputedStyle(el).transform);
 
 /**
- * Fait défiler des nombres : [{ el, to, from, up, ms, delay, step, short, ease }].
- * `up` : sens du défilement (par défaut, celui du changement) ; `short` : un seul cran par chiffre.
+ * Fait défiler des nombres : [{ el, to, from, up, ms, delay, step, short, ease, zoom }].
+ * `up` : sens du défilement (par défaut, celui du changement) ; `short` : un seul cran par chiffre ;
+ * `zoom` : échelle de l'élément, s'il est agrandi ou réduit.
  * Rappelé en plein défilement, un nombre repart de là où il en est.
  * Tout est lu, puis écrit, puis lu : la page n'est mesurée que deux fois, quel que soit le nombre de lignes.
  */
@@ -231,18 +237,18 @@ export function rollAll(list) {
     const el = j.el, to = String(j.to), run = rolling.get(el), old = j.from === undefined ? rolled(el) : String(j.from);
     if (still() || !old || old === to || !el.isConnected) { if (run && old !== to) run.end(); textNode(el).data = to; continue; }
     if (j.from !== undefined) textNode(el).data = old;
-    todo.push({ ms: MS.roll, delay: 0, step: 0, short: true, ease: EASE.roll, ...j, to, old, run, up: j.up ?? (valueOf(to) ?? 0) >= (valueOf(old) ?? 0) });
+    todo.push({ ms: MS.roll, delay: 0, step: 0, short: true, ease: EASE.roll, zoom: 1, ...j, to, old, run, up: j.up ?? (valueOf(to) ?? 0) >= (valueOf(old) ?? 0) });
   }
   for (const t of todo) {                                 // où en est-on ? place des unités, chiffres encore en route
     t.size = parseFloat(getComputedStyle(t.el).fontSize);
     t.was = new Map();
-    t.shift = t.old.trim() ? boxes(t.el).units : null;
+    t.shift = t.old.trim() ? boxes(t.el, t.zoom).units : null;
     if (!t.run) continue;
     if (t.shift !== null) t.shift += moved(t.run.fx).m41;
     t.run.cells.forEach((c, k) => t.was.set(k, { ...c, pos: -moved(c.col).m42 / (LH * t.size) }));
   }
   for (const t of todo) { if (t.run) t.run.end(); textNode(t.el).data = t.to; }
-  for (const t of todo) { t.place = boxes(t.el); const r = t.el.getClientRects()[0]; t.o = r && { x: r.left + t.el.clientLeft, y: r.top + t.el.clientTop }; }
+  for (const t of todo) { t.place = boxes(t.el, t.zoom); const r = t.el.getClientRects()[0]; t.o = r && { x: r.left / t.zoom + t.el.clientLeft, y: r.top / t.zoom + t.el.clientTop }; }
   return todo.map(t => (t.o && t.place.list.length ? unroll(t) : null));
 }
 export const roll = (el, to, opts = {}) => rollAll([{ el, to, ...opts }])[0] || null;

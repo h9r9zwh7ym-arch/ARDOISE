@@ -10,9 +10,10 @@ import {
   on, installDispatcher, esc, sign, num, plural, icon, LOGO, avatar, toggle, segmented,
   toast, openSheet, closeSheet, shake, buzz, shortDate, warmDates, ask, run, setErrorHandler, fr
 } from './core/ui.js';
-import { still, scene, settle } from './core/motion.js';
+import { still, scene, settle, settleBig } from './core/motion.js';
 import { update } from './core/live.js';
 import { progressParts, marksHtml, drawMark } from './core/tally.js';
+import { playBoard, jumpBoard } from './core/board.js';
 
 const VERSION = '2.2.1';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
@@ -23,7 +24,7 @@ let db = store.load();
 let route = { name: 'home', params: {} };
 let setup = null;      // brouillon de nouvelle partie
 let draft = null;      // brouillon de modification de manche
-const lastOrder = {};  // ordre du classement affiché, pour animer les changements de place
+let shown = null;      // dernier classement affiché, pour animer une manche modifiée
 
 // Verdict « partie lisible » gardé par partie entre deux enregistrements : naviguer ne recalcule pas tout l'historique.
 let okSeen = new WeakMap();
@@ -93,25 +94,12 @@ function go(name, params = {}) {
 const backFrom = p => (p.from === 'history' ? { to: 'history', keep: 1, label: 'Historique' }
   : p.from === 'champ' && p.champ ? { to: 'champ', id: p.champ, label: 'Championnat' }
   : p.from === 'compare' ? { to: 'compare', label: 'Face-à-face' } : { to: 'home', label: 'Accueil' });
-/** Compteur animé (totaux du classement) : de from à to, en ralentissant à l'arrivée. */
-function countUp(el, from, to, ms = 700) {
-  if (still() || from === to) { el.textContent = num(to); return; }
-  const t0 = performance.now();
-  const step = t => {
-    const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3);
-    const v = from + (to - from) * e;
-    el.textContent = num(Number.isInteger(from) && Number.isInteger(to) ? Math.round(v) : Math.round(v * 10) / 10);
-    if (k < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
-
 document.addEventListener('click', e => { if (e.target.closest('.step-b')) buzz(); }, true);
 
 /* Un nouvel écran remplace l'ancien et arrive dans le sens de la navigation. Le même écran, après une saisie,
    est seulement mis à jour : ce qui n'a pas changé ne bouge pas, ce qui change roule ou glisse (core/live.js).
    s.live === false : l'écran est toujours redessiné (jeux de cartes, où chaque carte est redonnée). */
-let enterTimer = 0;
+let enterTimer = 0, painted = 0;
 function paint(opts = {}) {
   const screen = SCREENS[route.name] || SCREENS.home;
   const s = screen(route.params, opts);
@@ -119,7 +107,7 @@ function paint(opts = {}) {
   const enter = opts.enter === true ? 'fade' : opts.enter || '';
   const tb = document.getElementById('topbar'), view = document.getElementById('view');
   const live = !enter && !!view.firstElementChild;
-  if (!live) settle();   // ce qui bougeait encore sur l'écran d'avant se termine
+  if (live) settleBig(); else settle();   // ce qui bougeait encore sur l'écran d'avant se termine
   tb.classList.toggle('large', !!s.large);
   const head = s.large
     ? `${LOGO}<div class="tb-txt"><h1 class="tb-title">${s.title}</h1></div>${s.right || ''}`
@@ -146,8 +134,9 @@ function paint(opts = {}) {
   }
   document.title = s.large ? 'Ardoise' : `${s.title.replace(/<[^>]+>/g, '')} · Ardoise`;
   keepAwake(['game', 'round'].includes(route.name));
-  // les animations d'après affichage sont un plus : une erreur dedans ne casse pas l'écran
-  if (s.after) requestAnimationFrame(() => { try { s.after(); } catch (e) { console.error(e); } });
+  // les animations d'après affichage sont un plus : une erreur dedans ne casse pas l'écran ; si l'écran a déjà changé, on les oublie
+  const turn = ++painted;
+  if (s.after) requestAnimationFrame(() => { if (turn === painted) try { s.after(live); } catch (e) { console.error(e); } });
 }
 
 /* ═══════════════ Filets de sécurité ═══════════════
@@ -221,7 +210,7 @@ function used() {
 }
 document.addEventListener('pointerdown', used, { capture: true, passive: true });
 document.addEventListener('keydown', used, { capture: true });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') used(); else syncWake(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') used(); else { syncWake(); settle(); } });
 
 window.addEventListener('scroll', () => {
   document.getElementById('topbar').classList.toggle('scrolled', window.scrollY > 4);
@@ -233,39 +222,29 @@ window.addEventListener('scroll', () => {
 const plainScore = (mod, game) => isDrink(mod) || winnerMode(mod, game) === 'lowest';
 const tone = (mod, game, v) => (plainScore(mod, game) ? '' : v > 0 ? 'pos' : v < 0 ? 'neg' : '');
 const roundsLabel = (mod, n, g) => (mod.roundsLabel ? mod.roundsLabel(n, g) : plural(n, 'manche', 'manches'));
+/** Le classement. `after(live)` le met en mouvement : après une manche validée (`animate`), ou après une manche
+    modifiée si l'écran était déjà là (`live`). */
 function rankCard(game, animate) {
-  const mod = modOf(game), names = namesOf(game), rows = ranking(mod, game), n = played(game);
-  // colonne Total à la largeur du plus long total affiché (décompte animé compris) : la place libérée revient aux prénoms
+  const mod = modOf(game), names = namesOf(game), rows = ranking(mod, game), n = played(game), drink = isDrink(mod);
+  // colonne Total à la largeur du plus long total affiché (celui d'avant la manche compris) : la place libérée revient aux prénoms
   const tw = Math.max(2, ...rows.map(r => Math.max(num(r.total).length, animate ? num(r.total - r.delta).length : 0)));
-  const html = `<section class="section"><div class="section-h"><h2 class="label">${isDrink(mod) ? 'Gorgées' : 'Classement'}</h2><span class="label">Total</span></div>
-    <div class="card rank" style="--tw:${tw}">${rows.map((r, k) => `
-    <div class="rank-row ${r.rank === 1 ? 'first' : ''}" data-pi="${r.i}">
-      <span class="rank-pos">${r.rank === 1 && n && !isDrink(mod) ? icon('crown', 20, 'role="img" aria-label="En tête"') : r.rank}</span>
+  const fmt = { num, delta: v => (drink ? (v ? `+${num(v)}` : '') : sign(v)), tone: v => tone(mod, game, v), crown: !drink };
+  const html = `<section class="section"><div class="section-h"><h2 class="label">${drink ? 'Gorgées' : 'Classement'}</h2><span class="label">Total</span></div>
+    <div class="card rank" style="--tw:${tw}">${rows.map(r => `
+    <div class="rank-row ${r.rank === 1 ? 'first' : ''}" data-pi="${r.i}" data-key="r${r.i}"><div class="rr">
+      <span class="rank-pos">${r.rank === 1 && n && !drink ? icon('crown', 20, 'role="img" aria-label="En tête"') : `<span>${r.rank}</span>`}</span>
       ${avatar(names[r.i], r.rank === 1 && n ? 'lead' : '')}
       <span class="rank-n">${esc(names[r.i])}</span>
-      ${n ? `<span class="rank-d ${tone(mod, game, r.delta)}">${isDrink(mod) ? (r.delta ? `+${num(r.delta)}` : '') : sign(r.delta)}</span>` : ''}
-      <span class="rank-total">${num(animate ? r.total - r.delta : r.total)}</span>
-    </div>`).join('')}</div></section>`;
-  const order = rows.map(r => r.i);
-  const before = animate && n > 0 ? ranking(mod, { ...game, status: 'playing', cur: n - 1 }) : null;
-  const prev = before ? before.map(r => r.i) : lastOrder[game.id];
-  lastOrder[game.id] = order;
-  const after = () => {
-    if (!animate || !prev) return;
-    document.querySelectorAll('.rank-row').forEach((el, k) => {
-      const i = +el.dataset.pi, from = prev.indexOf(i), to = order.indexOf(i);
-      el.classList.add('flash');
-      const tot = el.querySelector('.rank-total'), d = el.querySelector('.rank-d'), row = rows.find(r => r.i === i);
-      if (tot && row) countUp(tot, row.total - row.delta, row.total);
-      if (d) { d.style.animationDelay = `${120 + k * 70}ms`; d.classList.add('pop'); }
-      if (from >= 0 && from !== to) {
-        el.style.transform = `translateY(${(from - to) * el.offsetHeight}px)`;
-        el.style.transition = 'none';
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          el.style.transition = 'transform .5s cubic-bezier(.2,.8,.2,1)'; el.style.transform = '';
-        }));
-      }
-    });
+      ${n ? `<span class="rank-d ${fmt.tone(r.delta)}">${fmt.delta(r.delta)}</span>` : ''}
+      <span class="rank-total">${num(r.total)}</span>
+    </div></div>`).join('')}</div></section>`;
+  const last = shown;
+  shown = { id: game.id, n, rows };
+  const after = live => {
+    const card = document.querySelector('#view .card.rank');
+    if (!card || !n) return;
+    if (animate) playBoard(card, ranking(mod, { ...game, status: 'playing', cur: n - 1 }), rows, { ...fmt, first: n === 1 });
+    else if (live && last && last.id === game.id && last.n && rows.some((r, k) => r.i !== last.rows[k].i || r.total !== last.rows[k].total)) jumpBoard(card, last.rows, rows, fmt);
   };
   return { html, after };
 }
@@ -450,8 +429,8 @@ const SCREENS = {
         ${rk.html}${scoreSheet(g)}
         ${manualOf(mod, g) && played(g) ? `<button class="btn btn-secondary" data-act="endGame">Terminer la partie</button>` : ''}`,
       bar: `<button class="btn btn-primary" data-act="go" data-to="round" data-id="${g.id}">${mod.nextLabel(g)} ${icon('next', 20)}</button>`,
-      after: () => {
-        rk.after();
+      after: live => {
+        rk.after(live);
         if (!fresh) return;
         const prog = document.querySelector('#view .prog'), bar = prog && prog.querySelector('.track > i');
         if (pr.marks) scene(t => drawMark(t, prog, pr.marks.done - 1, 160));
@@ -495,11 +474,12 @@ const SCREENS = {
           ${rankCard(g, false).html}${tiles}${endCharts(g, p)}${scoreSheet(g)}`,
         bar: `<button class="btn btn-primary" data-act="rematch">Rejouer</button>` };
     }
+    const rk = rankCard(g, false);
     const body = `${win('crown', `${esc(titleOf(g))} · ${roundsLabel(mod, g.rounds.length, g)}`,
         tie ? who : `${who} ${teamGame(g) ? 'gagnent' : 'gagne'}`,
         tie ? `Égalité à ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}${mod.tieHint ? ` — ${mod.tieHint}` : ''}` : `${num(t[w[0]])} ${unitOf(mod, t[w[0]])}`)}
-      ${champLinks(g)}${rankCard(g, false).html}${tiles}${endCharts(g, p)}${scoreSheet(g)}`;
-    return { ...head, body, bar: `<button class="btn btn-primary" data-act="rematch">Revanche</button>` };
+      ${champLinks(g)}${rk.html}${tiles}${endCharts(g, p)}${scoreSheet(g)}`;
+    return { ...head, body, after: rk.after, bar: `<button class="btn btn-primary" data-act="rematch">Revanche</button>` };
   },
 
   players() {
@@ -556,10 +536,10 @@ const SCREENS = {
     const ranks = `<section class="section"><div class="section-h"><h2 class="label">Classement</h2><span class="label">Victoires</span></div>
       <div class="card rank" style="--tw:${tw}">${s.rows.map(r => {
         const top = r.rank === 1 && r.wins > 0;
-        return `<div class="rank-row ${top ? 'first' : ''}"><span class="rank-pos">${top ? icon('crown', 20, 'role="img" aria-label="En tête"') : n ? r.rank : '–'}</span>
+        return `<div class="rank-row ${top ? 'first' : ''}"><div class="rr"><span class="rank-pos">${top ? icon('crown', 20, 'role="img" aria-label="En tête"') : n ? r.rank : '–'}</span>
           ${avatar(nameOf(r.id), top ? 'lead' : '')}
           <span class="rank-n duo"><span>${name(r.id)}</span><span class="rank-s">${r.played ? `${plural(r.played, 'partie', 'parties')} · ${Math.round(r.rate * 100)} %` : 'Aucune partie'}</span></span>
-          <span class="rank-total">${r.wins}</span></div>`;
+          <span class="rank-total">${r.wins}</span></div></div>`;
       }).join('')}</div>
       ${tieByRate ? '<p class="hint">À égalité de victoires, le meilleur taux de victoire passe devant.</p>' : ''}</section>`;
     // repères : parties comptées, plus longue série de victoires, jours restants

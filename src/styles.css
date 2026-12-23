@@ -13,6 +13,7 @@
   --pos: #2E7D57; --pos-bg: #E4F1EA; --neg: #B8433A; --neg-bg: #F8E6E3;
   --shadow: 0 1px 2px rgba(29, 37, 44, .06);
   --shadow-lg: 0 -8px 30px rgba(29, 37, 44, .18);
+  --lift: #FFFFFF; --lift-sh: 0 14px 30px rgba(29, 37, 44, .20), 0 2px 6px rgba(29, 37, 44, .10);   /* ce qu'on soulève */
   --radius: 20px; --radius-sm: 14px;
   --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
   --display: 'Fraunces', Georgia, serif; --text: 'Manrope', -apple-system, system-ui, sans-serif;
@@ -25,7 +26,7 @@
     --brand: #EEEAE0; --brand-2: #DAD5C9; --on-brand: #111111; --on-brand-2: #4A4A4A;
     --accent: #E3B04B; --accent-ink: #E8BE65; --on-brand-accent: #7E5612;
     --pos: #5CC08E; --pos-bg: #183327; --neg: #F07D72; --neg-bg: #3A1F1C;
-    --shadow: none; --shadow-lg: 0 -8px 30px rgba(0, 0, 0, .5);
+    --shadow: none; --shadow-lg: 0 -8px 30px rgba(0, 0, 0, .5); --lift: #262626; --lift-sh: 0 14px 30px rgba(0, 0, 0, .7);
     color-scheme: dark;
   }
 }
@@ -35,7 +36,7 @@
   --brand: #EEEAE0; --brand-2: #DAD5C9; --on-brand: #111111; --on-brand-2: #4A4A4A;
   --accent: #E3B04B; --accent-ink: #E8BE65; --on-brand-accent: #7E5612;
   --pos: #5CC08E; --pos-bg: #183327; --neg: #F07D72; --neg-bg: #3A1F1C;
-  --shadow: none; --shadow-lg: 0 -8px 30px rgba(0, 0, 0, .5);
+  --shadow: none; --shadow-lg: 0 -8px 30px rgba(0, 0, 0, .5); --lift: #262626; --lift-sh: 0 14px 30px rgba(0, 0, 0, .7);
   color-scheme: dark;
 }
 
@@ -233,7 +234,7 @@ button.row:active, a.row:active { opacity: .7; }
 .resume-go { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: 14px;
   background: var(--on-brand); color: var(--brand); font-size: 16px; font-weight: 800; }
 .track { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
-.track > i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .5s cubic-bezier(.2, .8, .2, 1); }
+.track > i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .7s cubic-bezier(.2, .8, .2, 1); }
 .resume .track { background: var(--brand-2); }
 .resume .track > i { background: var(--on-brand-accent); }
 /* L'avancement : des bâtons par paquets de cinq (core/tally.js), et une barre s'il y a un score à atteindre */
@@ -254,7 +255,8 @@ button.row:active, a.row:active { opacity: .7; }
 
 /* ═══ Classement ═══ */
 .rank { padding: 2px 16px; }
-.rank-row { display: flex; align-items: center; gap: 12px; min-height: 64px; position: relative; }
+.rank-row { position: relative; }
+.rr { position: relative; display: flex; align-items: center; gap: 12px; min-height: 64px; }
 .rank-row + .rank-row { border-top: 1px solid var(--line); }
 .rank-pos { width: 24px; text-align: center; font-size: 16px; font-weight: 800; color: var(--muted); display: flex; justify-content: center; }
 .rank-pos .ic { color: var(--accent); }
@@ -263,9 +265,21 @@ button.row:active, a.row:active { opacity: .7; }
 /* --tw : nombre de caractères du plus long total (app.js) ; 18 px par chiffre suffit au 30 px du premier */
 .rank-total { width: calc(var(--tw, 4) * 18px + 4px); flex-shrink: 0; text-align: right; font-size: 26px; font-weight: 800; }
 .rank-row.first .rank-total { font-size: 30px; }
-.rank-row.flash { animation: flash .9s ease; }
-.rank-d.pop { animation: popIn .5s cubic-bezier(.2, 1.5, .4, 1) both; }
-.track > i { transition: width .7s cubic-bezier(.2, .8, .2, 1); }
+/* En mouvement (core/board.js) : chaque ligne garde sa place, son contenu (.rr) se déplace. Rang, couronne et anneau
+   sont alors des copies ; tous les totaux sont écrits à la taille du premier, puis réduits. */
+.fx-board, .fx-board .rank-pos, .fx-board .av { position: relative; }
+.fx-board .rank-pos > :not([data-fx]) { visibility: hidden; }
+.fx-board .av.lead { box-shadow: none; }
+.fx-board .rank-total { font-size: 30px; transform-origin: 100% 50%; }
+.fx-board .rk, .fx-board .ck { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.fx-board .ck { color: var(--accent); pointer-events: none; }
+.fx-board .fly-crown { inset: 0 auto auto 16px; width: 24px; z-index: 40; opacity: 0; }
+.fx-board .rr.on { background: var(--surface); }
+.lift { position: absolute; inset: 3px -10px; z-index: -1; }
+.lift i { position: absolute; inset: 0; border-radius: 16px; background: var(--lift); box-shadow: var(--lift-sh); opacity: 0; }
+.ring { position: absolute; inset: -3px; opacity: 0; }
+.ring svg { display: block; width: 44px; height: 44px; overflow: visible; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
 
 /* ═══ Feuille de score ═══ */
 .sheet-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -16px; padding: 0 16px; }
@@ -417,7 +431,6 @@ button.row:active, a.row:active { opacity: .7; }
 @keyframes enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 @keyframes pop { 0% { transform: scale(.94); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-@keyframes flash { 0%, 100% { background: transparent; } 40% { background: var(--surface-2); } }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
