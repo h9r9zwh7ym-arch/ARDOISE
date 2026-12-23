@@ -23,7 +23,7 @@ let noClickUntil = 0;   // après un geste (carte balayée, feuille glissée), l
 export const noClick = () => { noClickUntil = performance.now() + 350; };
 export function installDispatcher(root = document) {
   root.addEventListener('click', e => {
-    if (performance.now() < noClickUntil) { e.preventDefault(); e.stopPropagation(); }
+    if (performance.now() < noClickUntil) { noClickUntil = 0; e.preventDefault(); e.stopPropagation(); }   // un seul : le toucher suivant compte
   }, true);
   root.addEventListener('click', e => {
     const el = e.target.closest('[data-act]');

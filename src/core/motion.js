@@ -306,9 +306,10 @@ function unroll({ el, to, old, up, ms, delay, step, short, ease, size, was, shif
 
 /* ═══ Tracer ═══ Un trait de craie, dans le sens de la main. */
 export function stroke(take, path, { ms = MS.mark, delay = 0, ease = EASE.mark } = {}) {
-  const L = Math.ceil(path.getTotalLength()) + 1, strokeDasharray = `${L} ${L + 20}`;
+  const real = path.getTotalLength(), u = (+path.getAttribute('pathLength') || real) / real;   // `u` : l'unité de longueur du dessin
+  const L = (Math.ceil(real) + 1) * u, strokeDasharray = `${L} ${L + 20 * u}`;
   return take.play(path, [
-    { strokeDasharray, strokeDashoffset: L + 6, opacity: 0 },
+    { strokeDasharray, strokeDashoffset: L + 6 * u, opacity: 0 },
     { strokeDasharray, strokeDashoffset: L, opacity: 1, offset: .01 },
     { strokeDasharray, strokeDashoffset: 0, opacity: 1 }
   ], { duration: ms, delay, easing: ease });

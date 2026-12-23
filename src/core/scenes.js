@@ -1,7 +1,8 @@
 /* D'un écran à l'autre. L'écran quitté est photographié avant d'être remplacé ; le nouveau est déjà là,
    complet, et répond au doigt : la scène ne fait que montrer le chemin, et se coupe à tout instant. */
-import { scene, photo, flight, clamp, lerp, S, EASE } from './motion.js';
+import { scene, photo, flight, stroke, clamp, lerp, S, EASE } from './motion.js';
 import { noClick } from './ui.js';
+import { Board } from './board.js';
 
 const live = () => document.querySelector('.app');
 const one = (root, s) => (root ? root.querySelector(s) : null), all = (root, s) => [...root.querySelectorAll(s)];
@@ -49,11 +50,12 @@ const shift = (own, a, b) => p => ({
 
 /** Ce qui arrive à l'écran. */
 const enter = (t, e, delay, from, duration = 360) => t.play(e, [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration, delay, easing: EASE.in });
-/** Un toucher sur `el` passe tout de suite à la fin, sans rien déclencher dessous. */
-function skippable(t, el) {
-  const skip = () => { noClick(); t.finish(); };
+/** Un toucher sur `el` passe tout de suite à la fin, sans rien déclencher dessous ; `until` : jusqu'à quel moment. */
+function skippable(t, el, until) {
+  const skip = () => { noClick(); t.finish(); }, off = () => el.removeEventListener('pointerdown', skip);
   el.addEventListener('pointerdown', skip);
-  t.clean(() => el.removeEventListener('pointerdown', skip));
+  t.clean(off);
+  if (until) t.at(until, off);
 }
 
 /* ═══ L'ouverture ═══ Les bâtons se tracent avant que l'app soit chargée (index.html, styles.css). Ici, l'ardoise se
@@ -182,3 +184,94 @@ function unfold(t, { home, game, card, ghost, back, at }) {
   addEventListener('scroll', moved, { passive: true });
   t.clean(() => removeEventListener('scroll', moved));
 }
+
+/* ═══ Le duel final ═══ Juste après la dernière manche, une seule fois. L'écran de fin est déjà complet dessous : les
+   places se dévoilent depuis le bas, il reste deux noms, leurs scores montent ensemble, et l'un s'arrête. */
+/** Qui s'affronte, d'après `ranking()`. Null s'il n'y a pas de duel à raconter : égalité en tête, un seul joueur, ou
+    vainqueur désigné par un départage. */
+export function duelOf([win, lose], { lowest = false } = {}) {
+  if (!win || !lose || lose.rank === 1 || (lowest ? win.total >= lose.total : win.total <= lose.total)) return null;
+  return { win, lose };
+}
+/** Ce que montre un score pendant la montée : il part de zéro, dans son sens, et s'arrête à son total. */
+export const duelScore = (total, s) => Math.sign(total) * Math.min(Math.abs(total), s) || 0;
+
+/** La taille des deux noms, et sur combien de lignes au plus : la première où les deux tiennent. */
+const FIT = [[34, 1], [30, 1], [26, 1], [24, 2], [20, 2], [17, 2], [15, 3]];
+function fit(els) {
+  for (const [size, lines] of FIT) {
+    els.forEach(e => { e.style.fontSize = `${size}px`; });
+    if (els.every(e => e.scrollWidth <= e.clientWidth + 1 && e.offsetHeight < size * 1.12 * (lines + .5))) return;
+  }
+}
+
+/** `rows` : le classement final ; `names` : les noms ; `fmt` : comment l'écran écrit ses nombres (voir Board). */
+export const duel = ({ win, lose }, rows, { names, ...fmt }) => scene(t => {
+  const view = one(live(), '.view'), card = one(view, '.win'), list = one(view, '.card.rank'), q = s => one(card, s);
+  const board = new Board(list, fmt), row = x => board.row.get(x.i), floor = one(live(), '.bar').getBoundingClientRect().top;
+  t.clean(() => board.close());
+  board.set(rows);
+  view.classList.add('fx-duel');
+  t.clean(() => view.classList.remove('fx-duel'));
+  // on n'attend pas les places qui sont plus bas que l'écran
+  const others = rows.slice(2).reverse().filter(x => row(x).el.getBoundingClientRect().top + 24 < floor);
+  /* Le déroulé : A, les deux noms ; B, les scores montent ; C, on sait. */
+  const gap = others.length ? Math.min(240, 620 / others.length) : 0, A = 140 + gap * others.length, B = A + 380, RUN = 1100, C = B + RUN + 160;
+  skippable(t, view, C + 500);
+  const mask = (e, ms) => t.play(e, [{ opacity: 0 }, { opacity: 0 }], { duration: ms, fill: 'both' });
+  /* 1 · Les places, depuis le bas. */
+  others.forEach((x, k) => enter(t, row(x).rr, 140 + gap * k, 'translateX(-18px)', 420));
+  /* 2 · Deux noms, dans l'ordre de la table pour ne rien dire, et deux scores qui montent ensemble. */
+  const duo = pane('duo'), pair = [win, lose].sort((a, b) => a.i - b.i), top = q('.win-n').offsetTop, sub = q('.win-p');
+  duo.innerHTML = '<div><b></b><i></i></div>'.repeat(2);
+  const side = new Map(pair.map((x, k) => [x, duo.children[k]]));
+  side.forEach((d, x) => { d.firstChild.textContent = names[x.i]; d.lastChild.textContent = fmt.num(0); });
+  Object.assign(duo.style, { top: `${top}px`, height: `${sub.offsetTop + sub.offsetHeight - top}px` });
+  card.appendChild(duo);
+  t.clean(() => duo.remove());
+  fit(all(duo, 'b'));
+  pair.forEach((x, k) => t.spring(side.get(x), S.souple, p => ({ opacity: clamp(p * 1.4), transform: `translateX(${((k ? 34 : -34) * (1 - p)).toFixed(1)}px)` }), A + 80 * k));
+  const sizes = pair.map(x => Math.abs(x.total)), far = Math.max(...sizes), near = Math.min(...sizes);
+  t.tick(B, RUN, p => {
+    const s = p < 1 ? Math.round(far * (1 - (1 - p) ** 2.1)) : far;
+    side.forEach((d, x) => { d.lastChild.textContent = fmt.num(duelScore(x.total, s)); });
+    if (s >= near) side.get(lose).classList.add('out');
+  });
+  /* 3 · L'un descend à sa place, l'autre prend toute l'ardoise. */
+  const l = row(lose), w = row(win), trips = [[side.get(win).firstChild, q('.win-tx')], [side.get(win).lastChild, q('.win-pt')], [side.get(lose).firstChild, one(l.el, '.rank-n')], [side.get(lose).lastChild, l.total]];
+  const masks = trips.map(([, b]) => mask(b, C));
+  all(card, '.ic path, .ic circle').forEach(e => stroke(t, e, { ms: 640, delay: C + 150, ease: 'cubic-bezier(.55,0,.3,1)' }));
+  t.play(q('.win-pu'), [{ opacity: 0 }, { opacity: 1 }], { duration: 360, delay: C + 320 });
+  t.play(q('.win-g'), [{ clipPath: 'inset(-20% 100% -20% 0)' }, { clipPath: 'inset(-20% -6% -20% 0)' }], { duration: 320, delay: C + 380, easing: 'cubic-bezier(.3,0,.3,1)' });
+  stroke(t, q('.win-ul path'), { ms: 340, delay: C + 640, ease: 'cubic-bezier(.5,0,.15,1)' });
+  enter(t, l.rr, C + 160, 'none', 300);
+  enter(t, w.rr, C + 520, 'translateY(-10px)', 380);
+  stroke(t, one(w.ring, 'circle'), { ms: 460, delay: C + 700 });
+  all(view, ':scope > *').filter(e => e !== card && !e.contains(list)).forEach((e, i) => enter(t, e, C + 700 + 60 * Math.min(i, 5), 'translateY(14px)'));
+  t.at(C, () => {
+    const layer = pane('duel-fx'), line = e => e.getClientRects().length === 1 && e.scrollWidth <= e.clientWidth + 1;
+    view.appendChild(layer);
+    t.clean(() => layer.remove());
+    const o = layer.getBoundingClientRect(), landed = [];
+    trips.forEach(([a, b], k) => {
+      const from = photo(a), to = photo(b);
+      if (b === l.total) to.size *= board.zoom(l);
+      // un nom sur deux lignes ne voyage pas : il s'efface, et reparaît à sa place
+      if (a.offsetHeight > from.size * 1.7 || b.offsetHeight > to.size * 2 || !line(b)) {
+        if (k < 2) t.play(a, [{ opacity: 1, visibility: 'visible' }, { opacity: 0, visibility: 'visible' }], { duration: 200 });
+        t.play(b, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 120 });
+        masks[k].cancel();
+        return;
+      }
+      const f = flight(layer, from, to, o);
+      // le perdant change d'écriture en route : l'ancienne s'éteint sur place, la nouvelle s'allume en partant
+      t.spring(f.el, S.ample, p => (k < 2 ? f.frame(p) : { ...f.frame(p), opacity: clamp(p * 3) * (.5 + .5 * clamp(p)) }), 0, 'both');
+      f.fade.forEach(([e, frames]) => t.play(e, frames, { duration: k < 2 ? S.ample.ms : 1, fill: 'both' }));
+      landed.push(mask(b, S.ample.ms));
+      masks[k].cancel();
+    });
+    t.play(side.get(lose), [{ opacity: .4, visibility: 'visible' }, { opacity: 0, visibility: 'visible' }], { duration: 130 });
+    duo.style.visibility = 'hidden';
+    t.at(S.ample.ms, () => { layer.remove(); landed.forEach(a => a.cancel()); });
+  });
+}, { big: true });

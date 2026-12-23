@@ -14,7 +14,7 @@ import { still, scene, settle, settleBig } from './core/motion.js';
 import { update } from './core/live.js';
 import { progressParts, marksHtml, drawMark } from './core/tally.js';
 import { playBoard, jumpBoard } from './core/board.js';
-import { shot, openCard, tripNow, opening } from './core/scenes.js';
+import { shot, openCard, tripNow, opening, duelOf, duel } from './core/scenes.js';
 
 const VERSION = '2.2.1';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
@@ -255,7 +255,7 @@ function rankCard(game, animate) {
     if (animate) playBoard(card, ranking(mod, { ...game, status: 'playing', cur: n - 1 }), rows, { ...fmt, first: n === 1 });
     else if (live && last && last.id === game.id && last.n && rows.some((r, k) => r.i !== last.rows[k].i || r.total !== last.rows[k].total)) jumpBoard(card, last.rows, rows, fmt);
   };
-  return { html, after };
+  return { html, rows, fmt, after };
 }
 
 function scoreSheet(game) {
@@ -465,7 +465,7 @@ const SCREENS = {
     const celebrate = p.celebrate; p.celebrate = false;
     const head = { title: 'Fin de partie', sub: `${esc(titleOf(g))} · ${shortDate(g.endedAt || g.startedAt)}`, back: backFrom(p),
       right: `<button class="icon-btn" data-act="menu" aria-label="Options de la partie">${icon('more')}</button>` };
-    const win = (ic, k, n, sub) => `<section class="win ${celebrate ? 'celebrate' : ''}">${chalkIcon(ic)}
+    const win = (ic, k, n, sub, chalk = celebrate) => `<section class="win ${chalk ? 'celebrate' : ''}">${chalkIcon(ic)}
         <span class="win-k">${k}</span><h2 class="win-n">${n}</h2><span class="win-p">${sub}</span></section>`;
     const who = w.map(i => underline(names[i])).join(' et ');
     if (isFree(mod)) {
@@ -483,12 +483,14 @@ const SCREENS = {
           ${rankCard(g, false).html}${tiles}${endCharts(g, p)}${scoreSheet(g)}`,
         bar: `<button class="btn btn-primary" data-act="rematch">Rejouer</button>` };
     }
-    const rk = rankCard(g, false);
+    const rk = rankCard(g, false), rivals = celebrate && !still() ? duelOf(rk.rows, { lowest: winnerMode(mod, g) === 'lowest' }) : null;
     const body = `${win('crown', `${esc(titleOf(g))} · ${roundsLabel(mod, g.rounds.length, g)}`,
-        tie ? who : `${who} ${teamGame(g) ? 'gagnent' : 'gagne'}`,
-        tie ? `Égalité à ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}${mod.tieHint ? ` — ${mod.tieHint}` : ''}` : `${num(t[w[0]])} ${unitOf(mod, t[w[0]])}`)}
+        tie ? who : `${who} <span class="win-g">${teamGame(g) ? 'gagnent' : 'gagne'}</span>`,
+        tie ? `Égalité à ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}${mod.tieHint ? ` — ${mod.tieHint}` : ''}` : `<span class="win-pt">${num(t[w[0]])}</span> <span class="win-pu">${unitOf(mod, t[w[0]])}</span>`,
+        celebrate && !rivals)}
       ${champLinks(g)}${rk.html}${tiles}${endCharts(g, p)}${scoreSheet(g)}`;
-    return { ...head, body, after: rk.after, bar: `<button class="btn btn-primary" data-act="rematch">Revanche</button>` };
+    // la partie vient de finir : le duel ; sinon (égalité en tête, écran rouvert), le vainqueur est déjà là
+    return { ...head, body, after: rivals ? () => duel(rivals, rk.rows, { names, ...rk.fmt }) : rk.after, bar: `<button class="btn btn-primary" data-act="rematch">Revanche</button>` };
   },
 
   players() {
@@ -718,7 +720,7 @@ function histStats(list, f) {
 /* Fin de partie : l'icône se trace comme un trait de craie (pathLength normalise la longueur des traits),
    le nom du gagnant reçoit le trait ocre du logo. */
 const chalkIcon = name => icon(name, 40).replace(/<(path|circle) /g, '<$1 pathLength="1" ');
-const underline = name => `<span class="win-nm">${esc(name)}<svg class="win-ul" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M1.5 6.6C24 4.4 58 3.5 98.5 5.2"/></svg></span>`;
+const underline = name => `<span class="win-nm"><span class="win-tx">${esc(name)}</span><svg class="win-ul" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M1.5 6.6C24 4.4 58 3.5 98.5 5.2"/></svg></span>`;
 
 /* ═══════════════ Graphiques ═══════════════ */
 const roundWord = mod => { const w = roundsLabel(mod, 1).replace(/^1 /, ''); return w[0].toUpperCase() + w.slice(1); };

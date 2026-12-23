@@ -314,12 +314,21 @@ button.row:active, a.row:active { opacity: .7; }
 .win-nm { position: relative; display: inline-block; }
 .win-ul { position: absolute; left: -3%; bottom: -.08em; width: 106%; height: 10px; overflow: visible; }
 .win-ul path { fill: none; stroke: var(--accent); stroke-width: 3.4; stroke-linecap: round; }
-/* partie qui vient de se terminer : un seul moment, orchestré */
-.win.celebrate .ic path, .win.celebrate .ic circle { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .9s cubic-bezier(.55, 0, .3, 1) .15s forwards; }
+.win-g { display: inline-block; }
+/* le duel final (core/scenes.js) : deux noms, deux scores, à la place du vainqueur tant qu'on ne le connaît pas */
+.fx-duel { position: relative; }
+.duel-fx { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.duo { position: absolute; left: 12px; right: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
+.duo > div { min-width: 0; padding: 0 4px; transition: opacity .3s; }
+.duo > .out { opacity: .4; }
+.duo b { display: block; font: 600 34px/1.12 var(--display); font-variation-settings: 'SOFT' 100, 'opsz' 144; text-wrap: balance; }
+.duo i { display: block; margin-top: 4px; font-style: normal; font-size: 28px; line-height: 1.2; font-weight: 800; font-variant-numeric: tabular-nums; }
+/* partie qui vient de se terminer, sans duel : un seul moment, orchestré */
+.win.celebrate .ic path, .win.celebrate .ic circle { stroke-dasharray: 1 1.2; stroke-dashoffset: 1.1; animation: draw .9s cubic-bezier(.55, 0, .3, 1) .15s forwards; }
 .win.celebrate .win-k { animation: rise .5s cubic-bezier(.2, .8, .2, 1) .35s both; }
 .win.celebrate .win-n { animation: rise .55s cubic-bezier(.2, .8, .2, 1) .45s both; }
 .win.celebrate .win-p { animation: rise .5s cubic-bezier(.2, .8, .2, 1) .6s both; }
-.win.celebrate .win-ul path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .5s cubic-bezier(.5, 0, .25, 1) 1s forwards; }
+.win.celebrate .win-ul path { stroke-dasharray: 1 1.2; stroke-dashoffset: 1.1; animation: draw .5s cubic-bezier(.5, 0, .25, 1) 1s forwards; }
 /* Face-à-face : les deux noms (à toucher pour changer), et sous chacun le nombre de fois où il a fini devant l'autre */
 .duel { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 8px; width: 100%; }
 .duel-p { display: block; min-width: 0; min-height: 44px; padding: 6px 0; border-radius: 12px; text-align: center;
