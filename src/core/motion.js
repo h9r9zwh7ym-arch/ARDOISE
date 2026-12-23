@@ -1,0 +1,333 @@
+/* Le mouvement d'Ardoise : des ressorts et quelques gestes (tracer, rouler, voyager…), sans bibliothèque.
+   Toutes les vitesses de l'app sont ici ; les écrans et les jeux ne font qu'appeler ces gestes.
+   Règle commune : l'écran est d'abord posé dans son état final, puis l'animation part de l'ancien état.
+   On peut donc la couper à tout instant : tout est déjà à sa place. */
+
+const screen = typeof window !== 'undefined' && typeof matchMedia === 'function';
+const calm = screen ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+/** Vrai si rien ne doit bouger : « Réduire les animations », ou navigateur qui ne sait pas animer. */
+export const still = () => !screen || calm.matches || typeof Element.prototype.animate !== 'function';
+
+export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+export const lerp = (a, b, p) => a + (b - a) * p;
+const now = () => performance.now();
+
+/* ═══ Les vitesses de l'app ═══ */
+export const MS = { roll: 280, total: 600, mark: 210, cross: 250, out: 170, in: 280, swap: 300 };
+export const EASE = {
+  roll: 'cubic-bezier(.2,.9,.3,1.12)',    // un chiffre qu'on pousse du doigt : il dépasse à peine
+  total: 'cubic-bezier(.2,.85,.25,1)',    // un total qui défile puis se pose
+  mark: 'cubic-bezier(.45,0,.2,1)',       // un trait de craie
+  cross: 'cubic-bezier(.5,0,.15,1)',      // le trait qui barre
+  in: 'cubic-bezier(.2,.8,.2,1)'          // ce qui arrive à l'écran
+};
+
+/* ═══ Ressorts ═══ La courbe est calculée une fois, puis le navigateur la joue. */
+export function spring(k, c) {
+  const dt = 1 / 240, s = [0];
+  let x = 0, v = 0;
+  for (let i = 0; i < 480; i++) {
+    v += (k * (1 - x) - c * v) * dt;
+    x += v * dt;
+    s.push(x);
+    if (i > 24 && Math.abs(1 - x) < .002 && Math.abs(v) < .03) break;
+  }
+  const last = s.length - 1;
+  s[last] = 1;
+  return {
+    ms: last * dt * 1000,
+    at(p) { const f = clamp(p) * last, i = Math.floor(f); return i >= last ? 1 : lerp(s[i], s[i + 1], f - i); }
+  };
+}
+export const S = {
+  net: spring(520, 43),      // petites réponses : pastille, étiquette
+  souple: spring(300, 27),   // un objet qui se pose
+  ample: spring(190, 25.5),  // un écran, une carte entière
+  pose: spring(430, 17)      // la couronne qui retombe (elle rebondit une fois)
+};
+
+/* ═══ Une prise ═══ Tout ce qu'une scène joue, qu'on peut finir ou couper d'un coup. */
+export class Take {
+  constructor() { this.anims = []; this.cues = []; this.ends = []; this.cleans = []; this.live = true; this.end = 0; this.timer = 0; }
+  /** La prise dure au moins jusque-là. */
+  over(ms) { this.end = Math.max(this.end, now() + ms); }
+  play(el, frames, opts) {
+    const a = el.animate(frames, { fill: 'backwards', ...opts });
+    this.anims.push(a);
+    this.over((opts.delay || 0) + opts.duration);
+    return a;
+  }
+  /** frame(p) donne le style quand p va de 0 à 1 (un ressort dépasse un peu 1 avant de se poser). */
+  spring(el, sp, frame, delay = 0, fill = 'backwards') {
+    const n = Math.ceil(sp.ms / 1000 * 60), f = [];
+    for (let i = 0; i <= n; i++) f.push(frame(sp.at(i / n)));
+    return this.play(el, f, { duration: sp.ms, delay, fill });
+  }
+  at(ms, fn) {
+    const c = { ms, fn, done: false };
+    c.id = setTimeout(() => this.cue(c), ms);
+    this.cues.push(c);
+    this.over(ms);
+  }
+  cue(c) { if (!this.live || c.done) return; c.done = true; clearTimeout(c.id); c.fn(); }
+  /** Une valeur qui avance image par image ; fn(1) est toujours appelé. */
+  tick(delay, ms, fn) {
+    let id = 0, t0 = 0, done = false;
+    const f = t => {
+      if (done || !this.live) return;
+      t0 = t0 || t;
+      const p = Math.min(1, (t - t0) / ms);
+      done = p >= 1;
+      fn(p);
+      if (!done) id = requestAnimationFrame(f);
+    };
+    this.at(delay, () => { id = requestAnimationFrame(f); });
+    this.over(delay + ms + 60);
+    this.ends.push(() => { if (done) return; done = true; cancelAnimationFrame(id); fn(1); });
+    this.cleans.push(() => { done = true; cancelAnimationFrame(id); });
+  }
+  /** Le ménage : fait une fois, que la prise aille au bout ou soit coupée. */
+  clean(fn) { this.cleans.push(fn); }
+  /** La prise se range d'elle-même quand tout est joué. */
+  arm() {
+    if (!this.live) return;
+    const left = this.end - now();
+    if (left <= 0) this.finish(); else this.timer = setTimeout(() => this.arm(), left + 20);
+  }
+  /** Passe tout de suite à la fin : les étapes restantes, dans l'ordre. */
+  finish() {
+    if (!this.live) return;
+    for (let c; (c = this.cues.filter(x => !x.done).sort((a, b) => a.ms - b.ms)[0]);) this.cue(c);
+    this.ends.forEach(fn => fn());
+    this.stop();
+  }
+  /** Coupe : plus rien ne se joue, l'écran est déjà dans son état final. */
+  stop() {
+    if (!this.live) return;
+    this.live = false;
+    clearTimeout(this.timer);
+    this.cues.forEach(c => clearTimeout(c.id));
+    this.anims.forEach(a => a.cancel());
+    this.cleans.forEach(fn => fn());
+  }
+}
+
+/* ═══ Les scènes en cours ═══ */
+const scenes = new Set(), rolling = new Map();
+/** Joue une scène. Elle ne casse jamais l'écran : en cas d'erreur, l'écran est déjà complet. */
+export function scene(build) {
+  if (still()) return null;
+  const t = new Take();
+  scenes.add(t);
+  t.clean(() => scenes.delete(t));
+  try { build(t); } catch (e) { console.error('Animation abandonnée', e); t.stop(); return null; }
+  t.arm();
+  return t;
+}
+/** Termine tout ce qui bouge (écran quitté, app en arrière-plan). */
+export function settle() {
+  [...scenes].forEach(t => t.finish());
+  [...rolling.values()].forEach(r => r.end());
+}
+
+/* ═══ Corps à ressort ═══ Pour ce qui change d'avis en route : une ligne du classement, une carte lancée.
+   Une seule boucle, qui s'arrête dès que tout est posé. */
+const awake = new Set();
+let frame = 0, last = 0;
+function loop(t) {
+  const dt = last ? Math.min(.034, (t - last) / 1000) : 1 / 60;
+  last = t;
+  awake.forEach(b => { if (b.step(dt)) { awake.delete(b); if (b.rest) b.rest(); } });
+  frame = awake.size ? requestAnimationFrame(loop) : 0;
+}
+export class Body {
+  constructor(at, draw) {
+    this.x = { ...at }; this.goal = { ...at }; this.v = {}; this.draw = draw; this.k = 200; this.c = 24; this.rest = null;
+    for (const p in at) this.v[p] = 0;
+    draw(this.x);
+  }
+  to(goal, k, c, v) {
+    Object.assign(this.goal, goal);
+    if (k) { this.k = k; this.c = c; }
+    if (v) Object.assign(this.v, v);
+    if (still()) { this.snap(); if (this.rest) this.rest(); return this; }
+    awake.add(this);
+    if (!frame) { last = 0; frame = requestAnimationFrame(loop); }
+    return this;
+  }
+  snap(goal) {
+    if (goal) Object.assign(this.goal, goal);
+    for (const p in this.goal) { this.x[p] = this.goal[p]; this.v[p] = 0; }
+    awake.delete(this);
+    this.draw(this.x);
+    return this;
+  }
+  hold() { awake.delete(this); for (const p in this.v) this.v[p] = 0; return this; }
+  step(dt) {
+    let rest = true;
+    for (const p in this.goal) {
+      const eps = p === 'x' || p === 'y' ? .08 : .002, h = dt / 4;
+      for (let i = 0; i < 4; i++) {
+        this.v[p] += (this.k * (this.goal[p] - this.x[p]) - this.c * this.v[p]) * h;
+        this.x[p] += this.v[p] * h;
+      }
+      if (Math.abs(this.goal[p] - this.x[p]) < eps && Math.abs(this.v[p]) < eps * 12) { this.x[p] = this.goal[p]; this.v[p] = 0; } else rest = false;
+    }
+    this.draw(this.x);
+    return rest;
+  }
+}
+
+/* ═══ Rouler ═══ Les chiffres défilent dans le sens du changement. Le vrai texte est écrit tout de suite ;
+   par-dessus, une copie muette fait défiler les chiffres, puis s'efface. */
+const LH = 1.2, digit = c => c >= '0' && c <= '9';
+const parts = s => { const i = s.indexOf(','); return i < 0 ? [s, ''] : [s.slice(0, i), s.slice(i)]; };
+
+/** La valeur d'un nombre écrit à la française, ou null. */
+export function valueOf(text) {
+  const v = parseFloat(String(text).replace('−', '-').replace('±', '').replace(',', '.'));
+  return Number.isFinite(v) ? v : null;
+}
+
+/** Ce que fait chaque chiffre pour passer de `from` à `to`, les unités restant sous les unités. */
+export function rollCells(from, to, { up = true, short = false } = {}) {
+  const [ai, ad] = parts(from), [bi, bd] = parts(to), n = Math.max(ai.length, bi.length), m = Math.max(ad.length, bd.length);
+  const A = ai.padStart(n) + ad.padEnd(m), B = bi.padStart(n) + bd.padEnd(m);
+  return [...B].map((b, i) => {
+    const a = A[i], seq = [a];
+    if (a !== b && !short && digit(a) && digit(b)) for (let d = +a; d !== +b;) { d = (d + (up ? 1 : 9)) % 10; seq.push(String(d)); }
+    else if (a !== b) seq.push(b);
+    return { a, b, seq };
+  });
+}
+
+const textNode = el => {
+  const t = el.firstChild;
+  return t && t.nodeType === 3 ? t : el.insertBefore(document.createTextNode(''), t);
+};
+/** Le nombre écrit dans un élément, même pendant qu'il défile. */
+export const rolled = el => (el.firstChild && el.firstChild.nodeType === 3 ? el.firstChild.data : '');
+
+/** Place de chaque caractère à l'écran ; `units` : bord droit du chiffre des unités. */
+function boxes(el) {
+  const t = textNode(el), g = document.createRange(), list = [];
+  for (let i = 0; i < t.data.length; i++) { g.setStart(t, i); g.setEnd(t, i + 1); const r = g.getBoundingClientRect(); list.push({ x: r.left, y: r.top, w: r.width, h: r.height }); }
+  const u = list[parts(t.data)[0].length - 1];
+  return { list, units: u ? u.x + u.w : 0 };
+}
+
+/**
+ * Fait défiler `el` jusqu'à `to`. `up` : sens du défilement (par défaut, celui du changement) ;
+ * `short` : un seul cran par chiffre. Rappelé en plein défilement, il repart de là où il en est.
+ */
+export function roll(el, to, { from, up, ms = MS.roll, delay = 0, step = 0, short = true, ease = EASE.roll } = {}) {
+  to = String(to);
+  const run = rolling.get(el), old = from === undefined ? rolled(el) : String(from);
+  if (still() || !el.isConnected || !old) { if (run) run.end(); textNode(el).data = to; return null; }
+  if (old === to) { textNode(el).data = to; return run || null; }
+  if (up === undefined) up = (valueOf(to) ?? 0) >= (valueOf(old) ?? 0);
+
+  // Où en est-on ? (place des unités, et chiffres encore en route)
+  const size = parseFloat(getComputedStyle(el).fontSize), before = new Map();
+  if (from !== undefined) textNode(el).data = old;
+  let shift = boxes(el).units;
+  if (run) {
+    shift += new DOMMatrixReadOnly(getComputedStyle(run.fx).transform).m41;
+    run.cells.forEach((c, k) => before.set(k, { ...c, pos: c.col ? -new DOMMatrixReadOnly(getComputedStyle(c.col).transform).m42 / (LH * size) : c.at }));
+    run.end();
+  }
+  textNode(el).data = to;
+  const place = boxes(el), cells = rollCells(old, to, { up, short }), ints = Math.max(parts(old)[0].length, parts(to)[0].length);
+  shift -= place.units;
+
+  const fx = document.createElement('span');
+  fx.className = 'roll';
+  fx.setAttribute('aria-hidden', 'true');
+  fx.dataset.fx = '';
+  el.classList.add('rolling');
+  el.appendChild(fx);
+  const o = fx.getBoundingClientRect(), wide = Math.max(...place.list.map(b => b.w), size * .5), first = place.list[0] || { x: place.units, y: o.top, h: size };
+  const lead = cells.findIndex(c => c.b !== ' '), made = new Map(), anims = [];
+  let seen = 0;
+  cells.forEach((c, i) => {
+    const key = i - ints, b = c.b === ' ' ? null : place.list[seen++];
+    // un chiffre en moins garde sa place, à gauche des autres (ou à droite, pour une décimale)
+    const lastBox = place.list[place.list.length - 1] || first;
+    const x = b ? b.x : i < ints ? first.x - (lead < 0 ? ints - i : lead - i) * wide : lastBox.x + lastBox.w + (i - cells.length + parts(old)[1].length) * wide;
+    const p = before.get(key) || { strip: [c.a], at: 0, pos: 0 }, more = c.seq.slice(1);
+    let strip, at, pos;
+    if (up) { strip = p.strip.slice(0, p.at + 1).concat(more); at = strip.length - 1; pos = p.pos; }
+    else { strip = more.reverse().concat(p.strip.slice(p.at)); at = 0; pos = p.pos - p.at + more.length; }
+    const rd = document.createElement('span'), col = document.createElement('i'), moves = Math.abs(pos - at) > .01;
+    rd.className = moves ? 'rd on' : 'rd';
+    rd.style.left = `${(x - first.x).toFixed(2)}px`;
+    rd.style.width = `${(b ? b.w : wide).toFixed(2)}px`;
+    col.dataset.d = strip.join('\n');
+    rd.appendChild(col);
+    fx.appendChild(rd);
+    made.set(key, { strip, at, col });
+    if (moves) {
+      anims.push(col.animate([{ transform: `translateY(${-pos * LH}em)` }, { transform: `translateY(${-at * LH}em)` }],
+        { duration: ms, delay: delay + (cells.length - 1 - i) * step, easing: ease, fill: 'both' }));
+    } else col.style.transform = `translateY(${-at * LH}em)`;
+  });
+  fx.style.left = `${(first.x - o.left).toFixed(2)}px`;
+  fx.style.top = `${(first.y - o.top - (LH * size - first.h) / 2).toFixed(2)}px`;
+  if (Math.abs(shift) > .5) anims.push(fx.animate([{ transform: `translateX(${shift.toFixed(2)}px)` }, { transform: 'none' }], { duration: ms, delay, easing: EASE.in, fill: 'both' }));
+
+  const me = {
+    fx, cells: made,
+    end() {
+      clearTimeout(me.timer);
+      anims.forEach(a => a.cancel());
+      fx.remove();
+      if (rolling.get(el) === me) { rolling.delete(el); el.classList.remove('rolling'); }
+    }
+  };
+  me.timer = setTimeout(me.end, delay + ms + (cells.length - 1) * step + 20);
+  rolling.set(el, me);
+  return me;
+}
+
+/* ═══ Tracer ═══ Un trait de craie, dans le sens de la main. */
+export function stroke(take, path, { ms = MS.mark, delay = 0, ease = EASE.mark } = {}) {
+  const L = Math.ceil(path.getTotalLength()) + 1;
+  path.style.strokeDasharray = `${L} ${L + 20}`;
+  take.clean(() => { path.style.strokeDasharray = ''; });
+  return take.play(path, [
+    { strokeDashoffset: L + 6, opacity: 0 },
+    { strokeDashoffset: L, opacity: 1, offset: .01 },
+    { strokeDashoffset: 0, opacity: 1 }
+  ], { duration: ms, delay, easing: ease });
+}
+
+/* ═══ Voyager ═══ Une copie du texte va de son ancienne place à la nouvelle. */
+/** Place du texte d'un élément à l'écran (sans son cadre). */
+export function textRect(el) {
+  const g = document.createRange();
+  g.selectNodeContents(el);
+  const b = g.getBoundingClientRect();
+  return { x: b.left, y: b.top, w: b.width, h: b.height };
+}
+/** À prendre avant que l'écran change : où est ce texte, et de quoi il a l'air. */
+export function photo(el) {
+  const s = getComputedStyle(el);
+  return { ...textRect(el), color: s.color, fontWeight: s.fontWeight };
+}
+/** `from` : une photo ou un élément ; `layer` : calque posé au-dessus de l'écran. */
+export function flight(layer, from, to, text = to.textContent) {
+  const a = from.nodeType ? photo(from) : from, b = textRect(to), o = layer.getBoundingClientRect(), s = getComputedStyle(to), el = document.createElement('span');
+  el.className = 'fly';
+  el.textContent = text;
+  el.setAttribute('aria-hidden', 'true');
+  el.dataset.fx = '';
+  Object.assign(el.style, { left: `${b.x - o.left}px`, top: `${b.y - o.top}px`, height: `${b.h}px`, lineHeight: `${b.h}px`, color: s.color,
+    fontFamily: s.fontFamily, fontSize: s.fontSize, fontWeight: s.fontWeight, fontVariationSettings: s.fontVariationSettings,
+    letterSpacing: s.letterSpacing, fontVariantNumeric: s.fontVariantNumeric });
+  layer.appendChild(el);
+  const k = a.h / (b.h || 1), dx = a.x - b.x, dy = a.y - b.y;
+  return {
+    el, tint: [{ color: a.color }, { color: s.color }],
+    frame: (p, arc = 0) => ({ transform: `translate(${(dx * (1 - p)).toFixed(2)}px,${(dy * (1 - p) - arc * Math.sin(Math.PI * clamp(p))).toFixed(2)}px) scale(${(k + (1 - k) * p).toFixed(4)})` })
+  };
+}
