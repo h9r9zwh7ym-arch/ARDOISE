@@ -14,7 +14,7 @@ import { still, scene, settle, settleBig } from './core/motion.js';
 import { update } from './core/live.js';
 import { progressParts, marksHtml, drawMark } from './core/tally.js';
 import { playBoard, jumpBoard } from './core/board.js';
-import { shot, openCard, tripNow } from './core/scenes.js';
+import { shot, openCard, tripNow, opening } from './core/scenes.js';
 
 const VERSION = '2.2.1';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
@@ -1422,12 +1422,10 @@ const splash = document.getElementById('splash');
 const justUpdated = (() => { try { const v = sessionStorage.getItem('ardoise.updated'); sessionStorage.removeItem('ardoise.updated'); return !!v; } catch (e) { return false; } })();
 if (justUpdated) { splash.remove(); setTimeout(() => toast('Ardoise est à jour'), 300); }
 else {
-  // l'ouverture ne se joue qu'au premier lancement de la session, et brièvement
+  // l'ouverture ne se joue qu'au premier lancement de la session ; sinon, l'ardoise s'efface tout de suite
   let seen = false;
   try { seen = !!sessionStorage.getItem('ardoise.seen'); sessionStorage.setItem('ardoise.seen', '1'); } catch (e) { /* rien */ }
-  const ms = seen || still() ? 0 : 850;
-  setTimeout(() => splash.classList.add('out'), ms);
-  setTimeout(() => splash.remove(), ms + 400);
+  if (seen || !opening(splash)) { splash.classList.add('out'); setTimeout(() => splash.remove(), 400); }
 }
 
 /* ═══════════════ Mise à jour automatique (comme Zeste et ASCEN) ═══════════════

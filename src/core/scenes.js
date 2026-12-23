@@ -1,6 +1,7 @@
 /* D'un écran à l'autre. L'écran quitté est photographié avant d'être remplacé ; le nouveau est déjà là,
    complet, et répond au doigt : la scène ne fait que montrer le chemin, et se coupe à tout instant. */
 import { scene, photo, flight, clamp, lerp, S, EASE } from './motion.js';
+import { noClick } from './ui.js';
 
 const live = () => document.querySelector('.app');
 const one = (root, s) => (root ? root.querySelector(s) : null), all = (root, s) => [...root.querySelectorAll(s)];
@@ -45,6 +46,50 @@ const shift = (own, a, b) => p => ({
   transformOrigin: '0 0',
   transform: `translate(${(lerp(a.x, b.x, p) - own.x).toFixed(2)}px,${(lerp(a.y, b.y, p) - own.y).toFixed(2)}px) scale(${(lerp(a.w, b.w, p) / own.w).toFixed(4)},${(lerp(a.h, b.h, p) / own.h).toFixed(4)})`
 });
+
+/** Ce qui arrive à l'écran. */
+const enter = (t, e, delay, from, duration = 360) => t.play(e, [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration, delay, easing: EASE.in });
+/** Un toucher sur `el` passe tout de suite à la fin, sans rien déclencher dessous. */
+function skippable(t, el) {
+  const skip = () => { noClick(); t.finish(); };
+  el.addEventListener('pointerdown', skip);
+  t.clean(() => el.removeEventListener('pointerdown', skip));
+}
+
+/* ═══ L'ouverture ═══ Les bâtons se tracent avant que l'app soit chargée (index.html, styles.css). Ici, l'ardoise se
+   replie dans le logo de l'accueil, déjà prêt dessous. Faux si elle ne se joue pas. */
+const DRAWN = 700;   // les bâtons sont barrés, le nom est lu
+export function opening(splash) {
+  const logo = one(live(), '.topbar .logo'), title = one(live(), '.tb-title'), name = one(splash, '.splash-n');
+  return !!(logo && title) && !!scene(t => {
+    const first = name.getAnimations ? name.getAnimations()[0] : null, since = first && first.startTime !== null ? document.timeline.currentTime - first.startTime : 0;
+    t.clean(() => splash.remove());
+    skippable(t, splash);
+    t.at(DRAWN - clamp(since, 0, DRAWN), () => fold(t, splash, { logo, title, name }));
+  }, { big: true });
+}
+function fold(t, splash, { logo, title, name }) {
+  const big = one(splash, '.splash-l'), full = { x: 0, y: 0, w: innerWidth, h: innerHeight }, q = rect(big), to = rect(logo), a = photo(name), b = photo(title), sp = S.ample;
+  // le nom est écrit deux fois au même endroit, à la craie sur l'ardoise et à l'encre dessous : il change de couleur pile au bord
+  const ride = (el, me) => {
+    const own = rect(el);
+    return p => {
+      const k = lerp(a.size, b.size, p) / me.size, x = lerp(a.x, b.x, p) - own.x - k * (me.x - own.x), y = lerp(a.cy, b.cy, p) - own.y - k * (me.cy - own.y);
+      return { transformOrigin: '0 0', transform: `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${k.toFixed(4)})` };
+    };
+  };
+  const rides = [[name, ride(name, a)], [title, ride(title, b)]], bg = e => getComputedStyle(e).backgroundColor;
+  // en sombre, l'ardoise est noire comme la page : seuls le logo et le nom voyagent, et rien ne cache ce qui arrive
+  if (bg(splash) === bg(document.body)) { splash.style.background = 'none'; t.play(name, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: 240, fill: 'both' }); }
+  t.play(logo, [{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'both' });   // le vrai logo attend le sien
+  t.spring(splash, sp, cut(splash, full, to, 28, 9.4), 0, 'forwards');
+  t.spring(big, sp, shift(q, q, to), 0, 'forwards');
+  rides.forEach(([el, f]) => t.spring(el, sp, f, 0, 'forwards'));
+  // l'accueil attend que le titre soit passé
+  enter(t, one(live(), '.tabs'), 0, 'none', 260);
+  all(live(), '.topbar .icon-btn').forEach(e => enter(t, e, 230, 'scale(.7)', 320));
+  all(live(), '.view > *').forEach((e, i) => enter(t, e, 230 + 40 * Math.min(i, 8), 'translateY(30px)', 360));
+}
 
 /* ═══ La carte qui s'ouvre ═══ La partie s'ouvre depuis sa carte d'accueil, dont l'ardoise glisse en bas pour
    devenir le bouton. Au retour tout se replie, même si l'on change d'avis en route. */
@@ -119,13 +164,12 @@ function unfold(t, { home, game, card, ghost, back, at }) {
     [...blocks, ...small, sub, ...(goes(title) ? [] : [title])].filter(Boolean).forEach(e => fade(e, 0, 130));
     t.play(bar, [{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: 220, easing: 'ease-in', fill: 'both' });
   } else {
-    const enter = (e, delay, from) => t.play(e, [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: 360, delay, easing: EASE.in });
-    small.forEach(e => enter(e, 170, 'scale(.7)'));
-    if (!goes(title)) enter(title, 150, 'translateY(6px)');
-    if (sub) enter(sub, 230, 'translateY(6px)');
-    blocks.forEach((e, i) => enter(e, 130 + 65 * Math.min(i, 5), 'translateY(20px)'));
-    all(game, '.rr').forEach((e, i) => enter(e, 150 + 45 * Math.min(i, 7), 'translateY(14px)'));
-    enter(bar, 130, btn ? 'none' : 'translateY(20px)');
+    small.forEach(e => enter(t, e, 170, 'scale(.7)'));
+    if (!goes(title)) enter(t, title, 150, 'translateY(6px)');
+    if (sub) enter(t, sub, 230, 'translateY(6px)');
+    blocks.forEach((e, i) => enter(t, e, 130 + 65 * Math.min(i, 5), 'translateY(20px)'));
+    all(game, '.rr').forEach((e, i) => enter(t, e, 150 + 45 * Math.min(i, 7), 'translateY(14px)'));
+    enter(t, bar, 130, btn ? 'none' : 'translateY(20px)');
   }
   /* 4 · Arrivé : les copies s'en vont, l'écran est déjà tout entier dessous. */
   const land = () => { road.forEach(a => a.cancel()); layer.remove(); ghost.remove(); top.classList.remove(cls); if (trip === now) trip = null; };

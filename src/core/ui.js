@@ -19,6 +19,8 @@ export function run(fn, ...args) {
 }
 
 let noClickUntil = 0;   // après un geste (carte balayée, feuille glissée), le « clic » qui suit est ignoré
+/** Le toucher en cours a déjà servi : le « clic » qui le termine ne fait rien. */
+export const noClick = () => { noClickUntil = performance.now() + 350; };
 export function installDispatcher(root = document) {
   root.addEventListener('click', e => {
     if (performance.now() < noClickUntil) { e.preventDefault(); e.stopPropagation(); }
@@ -244,7 +246,7 @@ function installSheetDrag() {
     if (!d || e.pointerId !== d.id) return;
     const { dy, t0, h } = d; d = null;
     sh.classList.remove('drag'); sh.style.transform = ''; scrim.style.opacity = '';
-    if (Math.abs(dy) > 3) noClickUntil = performance.now() + 350;
+    if (Math.abs(dy) > 3) noClick();
     const v = dy / Math.max(1, performance.now() - t0);
     if (dy > Math.min(140, h * .3) || (dy > 24 && v > .55)) closeSheet();
   };
@@ -280,7 +282,7 @@ function installSwipe(root) {
     if (!s || e.pointerId !== s.id) return;
     const { el, dx, on: moved, t0 } = s; s = null;
     if (!moved) return;
-    noClickUntil = performance.now() + 350;
+    noClick();
     el.classList.remove('drag');
     const act = dx < 0 ? el.dataset.swipeL : el.dataset.swipeR;
     const v = Math.abs(dx) / Math.max(1, performance.now() - t0);
