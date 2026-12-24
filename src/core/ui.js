@@ -1,5 +1,8 @@
 /* Briques d'interface partagées par le noyau et les modules de jeu.
    Les boutons portent data-act="nom" ; un seul écouteur appelle l'action enregistrée. */
+import { update, stretch } from './live.js';
+import { settle } from './motion.js';
+export { update, setTally } from './live.js';   // mise à jour ciblée d'un morceau d'écran, pour les jeux
 
 const ACTIONS = {};
 export function on(map) { Object.assign(ACTIONS, map); }
@@ -14,18 +17,24 @@ export function run(fn, ...args) {
     if (r && typeof r.then === 'function') r.then(null, onError);
   } catch (e) { onError(e); }
 }
-export const reducedMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
 
-let noClickUntil = 0;   // après un geste (carte balayée, feuille glissée), le « clic » qui suit est ignoré
+/** Lance une action par son nom. Faux si elle n'existe pas. */
+export function act(name, el, e) { const fn = ACTIONS[name]; if (fn) run(fn, el.dataset, el, e); return !!fn; }
+
+let noClickUntil = 0;   // après un geste (carte tirée, feuille glissée), le « clic » qui suit est ignoré
+/** Le toucher en cours a déjà servi : le « clic » qui le termine ne fait rien. `held` : le doigt est encore posé,
+    et peut le rester longtemps ; le délai ne compte qu'à partir du moment où il se lève. */
+export const noClick = (held = false) => { noClickUntil = held ? Infinity : performance.now() + 350; };
 export function installDispatcher(root = document) {
+  root.addEventListener('pointerdown', () => { noClickUntil = 0; }, true);   // un nouveau toucher compte toujours
+  ['pointerup', 'pointercancel'].forEach(t => root.addEventListener(t, () => { if (noClickUntil === Infinity) noClick(); }, true));
   root.addEventListener('click', e => {
-    if (performance.now() < noClickUntil) { e.preventDefault(); e.stopPropagation(); }
+    if (performance.now() < noClickUntil) { noClickUntil = 0; e.preventDefault(); e.stopPropagation(); }   // un seul : le toucher suivant compte
   }, true);
   root.addEventListener('click', e => {
     const el = e.target.closest('[data-act]');
     if (!el || el.disabled) return;
-    const fn = ACTIONS[el.dataset.act];
-    if (fn) { e.preventDefault(); run(fn, el.dataset, el, e); }
+    if (act(el.dataset.act, el, e)) e.preventDefault();
   });
   root.addEventListener('input', e => {
     const el = e.target.closest('[data-input]');
@@ -38,7 +47,6 @@ export function installDispatcher(root = document) {
     if (el && e.key === 'Enter') { const fn = ACTIONS[el.dataset.enter]; if (fn) { e.preventDefault(); run(fn, el.value, el, e); } }
   });
   installSheetDrag();
-  installSwipe(root);
   // [data-hold] : la classe « held » reste posée tant que le doigt appuie (contenu secret à lire)
   root.addEventListener('pointerdown', e => {
     const el = e.target.closest('[data-hold]');
@@ -80,6 +88,7 @@ const P = {
   share: '<path d="M12 4v11M8 8l4-4 4 4"/><path d="M5 13v6h14v-6"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',
   book: '<path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6"/>',
+  again: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/>',
   history: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/><path d="M12 8v4l3 2"/>',
   trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/>',
   star: '<path d="M12 3.5l2.5 5.3 5.8.7-4.3 4 1.1 5.7L12 16.4l-5.1 2.8 1.1-5.7-4.3-4 5.8-.7z"/>',
@@ -117,23 +126,23 @@ export function avatar(name, cls = '') {
   return `<span class="av ${cls}" aria-hidden="true">${esc(initial(name))}</span>`;
 }
 
-/** Compteur − valeur + ; act reçoit data-d = -1 ou 1 et les data supplémentaires. */
-export function stepper({ value, act, data = {}, label = '', min = 0, max = 99, id = '' }) {
+/** Compteur − valeur + ; act reçoit data-d = -1 ou 1 et les data supplémentaires. fly : clé du nombre qui voyagera (live.js). */
+export function stepper({ value, act, data = {}, label = '', min = 0, max = 99, id = '', fly = '' }) {
   const d = dataAttrs(data);
   return `<div class="step" role="group" aria-label="${esc(label)}">
     <button class="step-b" data-act="${act}" data-d="-1" ${d} aria-label="${esc(label)} : moins" ${value <= min ? 'disabled' : ''}>${icon('minus', 22)}</button>
-    <output class="step-v" ${id ? `id="${id}"` : ''}>${value}</output>
+    <output class="step-v" ${id ? `id="${id}"` : ''} data-roll ${fly ? `data-fly="${fly}"` : ''}>${value}</output>
     <button class="step-b" data-act="${act}" data-d="1" ${d} aria-label="${esc(label)} : plus" ${value >= max ? 'disabled' : ''}>${icon('plus', 22)}</button>
   </div>`;
 }
 
 /** Champ numérique (clavier chiffré). signed : ajoute une touche ± (le pavé numérique iOS n'a pas de « − »). */
-export function numField({ id, value, input, enter = '', data = {}, label, placeholder = '—', signed = false, signAct = '', cls = '' }) {
+export function numField({ id, value, input, enter = '', data = {}, label, placeholder = '—', signed = false, signAct = '', cls = '', fly = '' }) {
   const d = dataAttrs(data);
   return `<span class="score-in">${signed ? `<button class="icon-btn plain sign-btn" data-act="${signAct}" ${d} aria-label="${esc(label)} : changer le signe">±</button>` : ''}
     <input class="field num score ${cls}" id="${id}" type="text" inputmode="numeric" pattern="-?[0-9]*" autocomplete="off"
       aria-label="${esc(label)}" placeholder="${esc(placeholder)}" value="${value === null || value === undefined ? '' : esc(value)}"
-      data-input="${input}" ${enter ? `data-enter="${enter}"` : ''} ${d}></span>`;
+      data-input="${input}" ${enter ? `data-enter="${enter}"` : ''} ${fly ? `data-fly="${fly}"` : ''} ${d}></span>`;
 }
 
 export function toggle(on, act, data = {}, label = '') {
@@ -165,20 +174,28 @@ export function toast(msg, opts = {}) {
 }
 
 /* ─── Feuille modale (une seule à la fois) ─── */
-let sheetClose = null;
+let sheetClose = null, sheetTitle = '';
 export function openSheet({ title, sub = '', body, foot = '', onClose = null }) {
   const sh = document.getElementById('sheet');
   const wasOpen = sh.classList.contains('on');
-  const scroll = wasOpen ? sh.querySelector('.sh-body').scrollTop : 0;
-  sh.innerHTML = `<div class="sh-grab" aria-hidden="true"></div>
+  const html = `<div class="sh-grab" aria-hidden="true"></div>
     <header class="sh-hd"><div class="sh-tt"><h2>${fr(title)}</h2>${sub ? `<p>${sub}</p>` : ''}</div>
     <button class="icon-btn" data-act="sheetClose" aria-label="Fermer">${icon('close')}</button></header>
     <div class="sh-body">${body}</div>${foot ? `<footer class="sh-foot">${foot}</footer>` : ''}`;
-  sh.querySelector('.sh-body').scrollTop = scroll;
+  const fill = () => {
+    // la même feuille, redessinée après un choix : elle se met à jour sur place
+    if (wasOpen && sheetTitle === title) { update(sh, html); return; }
+    const scroll = wasOpen ? sh.querySelector('.sh-body').scrollTop : 0;
+    sh.innerHTML = html;
+    sh.classList.add('on');
+    sh.querySelector('.sh-body').scrollTop = scroll;
+  };
+  // une autre est encore à l'écran (ouverte, ou qui descend) : celle-ci part de sa hauteur
+  if (sh.getBoundingClientRect().top < innerHeight) stretch(sh, fill); else fill();
+  sheetTitle = title;
   sheetClose = onClose;
   if (!wasOpen) {
     document.getElementById('scrim').classList.add('on');
-    sh.classList.add('on');
     sh.setAttribute('aria-hidden', 'false');
     document.body.classList.add('locked');
   }
@@ -186,6 +203,7 @@ export function openSheet({ title, sub = '', body, foot = '', onClose = null }) 
 export function closeSheet(silent) {
   const sh = document.getElementById('sheet');
   if (!sh.classList.contains('on')) return;
+  settle();   // ce qui s'y jouait se termine : elle se referme sur son dernier état
   sh.classList.remove('on'); sh.setAttribute('aria-hidden', 'true');
   document.getElementById('scrim').classList.remove('on');
   document.body.classList.remove('locked');
@@ -228,6 +246,7 @@ function installSheetDrag() {
     const dy = e.clientY - d.y0;
     d.dy = dy > 0 ? dy : dy / 6;   // vers le haut : simple résistance
     if (Math.abs(d.dy) < 3) return;
+    if (!sh.classList.contains('drag')) sh.getAnimations().forEach(a => a.finish());   // elle suit le doigt, même si elle glissait encore
     sh.classList.add('drag');
     sh.style.transform = `translateY(${d.dy}px)`;
     scrim.style.opacity = String(Math.max(0, 1 - Math.max(0, d.dy) / d.h));
@@ -236,77 +255,12 @@ function installSheetDrag() {
     if (!d || e.pointerId !== d.id) return;
     const { dy, t0, h } = d; d = null;
     sh.classList.remove('drag'); sh.style.transform = ''; scrim.style.opacity = '';
-    if (Math.abs(dy) > 3) noClickUntil = performance.now() + 350;
+    if (Math.abs(dy) > 3) noClick();
     const v = dy / Math.max(1, performance.now() - t0);
     if (dy > Math.min(140, h * .3) || (dy > 24 && v > .55)) closeSheet();
   };
   sh.addEventListener('pointerup', end);
   sh.addEventListener('pointercancel', end);
-}
-
-/* Cartes à balayer (Tournée) : data-swipe-l / data-swipe-r = action lancée en glissant la carte vers la
-   gauche / la droite. La carte suit le doigt, revient en place si le geste est trop court. */
-function installSwipe(root) {
-  let s = null;
-  root.addEventListener('pointerdown', e => {
-    const el = e.target.closest('[data-swipe-l]');
-    if (!el || e.button > 0 || e.target.closest('button, input, a, [data-hold]')) return;
-    s = { el, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, t0: performance.now(), on: false };
-  });
-  root.addEventListener('pointermove', e => {
-    if (!s || e.pointerId !== s.id) return;
-    const dx = e.clientX - s.x0, dy = e.clientY - s.y0;
-    if (!s.on) {
-      if (Math.abs(dx) < 8) return;
-      if (Math.abs(dy) > Math.abs(dx)) { s = null; return; }   // c'est un défilement vertical
-      s.on = true;
-      s.el.classList.remove('in', 'back');                      // l'entrée en cours ne doit pas bloquer la carte
-      s.el.classList.add('drag');
-      try { s.el.setPointerCapture(s.id); } catch (err) { /* rien */ }
-    }
-    const act = dx < 0 ? s.el.dataset.swipeL : s.el.dataset.swipeR;
-    s.dx = act ? dx : dx / 5;                                   // pas d'action de ce côté : la carte résiste
-    s.el.style.transform = `translateX(${s.dx}px) rotate(${s.dx / 28}deg)`;
-  });
-  const end = e => {
-    if (!s || e.pointerId !== s.id) return;
-    const { el, dx, on: moved, t0 } = s; s = null;
-    if (!moved) return;
-    noClickUntil = performance.now() + 350;
-    el.classList.remove('drag');
-    const act = dx < 0 ? el.dataset.swipeL : el.dataset.swipeR;
-    const v = Math.abs(dx) / Math.max(1, performance.now() - t0);
-    if (act && ACTIONS[act] && (Math.abs(dx) > el.offsetWidth * .25 || (Math.abs(dx) > 40 && v > .45))) run(ACTIONS[act], el.dataset, el, e);
-    else el.style.transform = '';
-  };
-  root.addEventListener('pointerup', end);
-  root.addEventListener('pointercancel', end);
-  // un glisser-déposer natif (texte, image) annulerait le geste
-  root.addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('[data-swipe-l]')) e.preventDefault(); });
-}
-
-/** La carte part hors de l'écran (dir = -1 vers la gauche, 1 vers la droite) pendant que la suivante s'affiche :
-    on anime une copie, la vraie carte est remplacée tout de suite. */
-export function flyOut(el, dir) {
-  if (!el || !el.isConnected || reducedMotion() || !el.animate) return;
-  const r = el.getBoundingClientRect();
-  if (!r.width) return;
-  const from = el.style.transform || 'none';
-  const g = el.cloneNode(true);
-  g.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
-  ['data-act', 'data-swipe-l', 'data-swipe-r', 'id'].forEach(a => g.removeAttribute(a));
-  g.classList.remove('in', 'back', 'drag');
-  g.classList.add('ghost');
-  g.setAttribute('aria-hidden', 'true');
-  Object.assign(g.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`,
-    margin: '0', zIndex: '20', pointerEvents: 'none', transform: from });
-  document.body.appendChild(g);
-  // la copie reste opaque (elle cache la carte suivante en partant) et ne s'efface qu'une fois presque sortie
-  const to = `translateX(${dir * Math.max(innerWidth, r.width) * 1.05}px) rotate(${dir * 9}deg)`;
-  const a = g.animate([{ transform: from, opacity: 1 }, { opacity: 1, offset: .75 }, { transform: to, opacity: 0 }],
-    { duration: 300, easing: 'cubic-bezier(.4, 0, .7, .6)', fill: 'forwards' });
-  a.onfinish = a.oncancel = () => g.remove();
-  setTimeout(() => g.remove(), 600);   // filet de sécurité
 }
 
 export function shake(el) { if (!el) return; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }

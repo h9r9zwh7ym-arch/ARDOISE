@@ -3,7 +3,7 @@
    joueurs 1 et 3 contre 2 et 4) ; le Différenzler se joue chacun pour soi. */
 import * as J from './scoring.js';
 import { RULES_HTML } from './rules-fr.js';
-import { esc, sign, avatar, segmented, icon, numField, plural } from '../../core/ui.js';
+import { esc, sign, avatar, segmented, icon, numField, plural, update, setTally } from '../../core/ui.js';
 
 const VARIANTS = [['schieber', 'Schieber'], ['coiffeur', 'Coiffeur'], ['diff', 'Différenzler'], ['deux', 'À deux']];
 const DECK_OPT = { key: 'deck', label: 'Jeu de cartes', type: 'choice', prominent: true, def: '36',
@@ -118,17 +118,17 @@ function coiffeurStatus(game, R, sides, exceptR) {
 
 /* ═══════════ Différenzler ═══════════ */
 function diffBody(game, R, p, names, step, totals) {
-  const key = step === 'pred' ? 'pred' : 'pts';
+  const key = step === 'pred' ? 'pred' : 'pts', ed = p === 'ed' || p === 'edp';
   const rows = names.map((n, i) => `<li class="prow"><div class="prow-main">${avatar(n)}
-    <div class="prow-txt"><span class="prow-n">${esc(n)}</span><span class="prow-s" id="${p}s${i}">${diffSub(game, R, i, step, totals)}</span></div>
-    ${numField({ id: `${p}${key}${i}`, value: R[key][i], input: 'ja.dval', enter: 'ja.dnext', data: { p, i, k: key }, label: `${step === 'pred' ? 'Annonce' : 'Points'} de ${n}` })}</div></li>`).join('');
+    <div class="prow-txt"><span class="prow-n">${esc(n)}</span><span class="prow-s" id="${p}s${i}" ${ed ? '' : `data-swap="${step}"`}>${diffSub(game, R, i, step, totals)}</span></div>
+    ${numField({ id: `${p}${key}${i}`, value: R[key][i], input: 'ja.dval', enter: 'ja.dnext', data: { p, i, k: key }, label: `${step === 'pred' ? 'Annonce' : 'Points'} de ${n}`, fly: step === 'pred' && !ed ? `p${i}` : '' })}</div></li>`).join('');
   return `<ul class="card list">${rows}</ul>`;
 }
 function diffSub(game, R, i, step, totals) {
   if (step === 'pred') return totals ? `Total ${totals[i]}` : '';
   const pred = R.pred[i], pts = R.pts[i];
-  if (typeof pts !== 'number') return `Annonce ${pred ?? '—'}`;
-  return `Annonce ${pred} · écart ${J.diffPoints({ pred: [pred], pts: [pts] }, game.options)[0]}`;
+  const said = `Annonce <span data-fly="p${i}">${pred ?? '—'}</span>`;
+  return typeof pts !== 'number' ? said : `${said} · écart ${J.diffPoints({ pred: [pred], pts: [pts] }, game.options)[0]}`;
 }
 function diffStatus(game, R, step) {
   if (step === 'pred') {
@@ -276,12 +276,11 @@ export default {
     const roundOf = p => (p === 'ed' || p === 'edp' ? api.draft().round : g().rounds[g().cur]);
     const redraw = p => { if (p === 'ed' || p === 'edp') api.editorRefresh(); else { api.save(); api.render(); } };
     const tally = p => document.getElementById(p === 'ed' || p === 'edp' ? 'ed-tally' : 'ja-tally');
-    const setTally = (p, st) => { const el = tally(p); if (el) { el.className = `tally ${st.ok ? 'ok' : 'ko'}`; el.innerHTML = st.html; } };
     const num = v => { const t = String(v ?? '').trim(); if (t === '') return null; const n = parseInt(t, 10); return Number.isNaN(n) ? null : Math.max(0, Math.min(J.GAME_POINTS, n)); };
     const isEd = p => p === 'ed' || p === 'edp';
     const exceptR = p => (isEd(p) ? api.draft().r : g().cur);
     return {
-      'ja.step': d => { g().step = d.v; api.save(); api.render(true); },
+      'ja.step': d => { g().step = d.v; api.save(); api.render(); },
       'ja.trump': d => { const R = roundOf(d.p); R.trump = d.v; const t = J.trumpOf(d.v); if (t && (t.id === 'obe' || t.id === 'unde')) R.stoeck = null; redraw(d.p); },
       'ja.pts': (value, el) => {
         const p = el.dataset.p, R = roundOf(p);
@@ -289,7 +288,7 @@ export default {
         const o = document.getElementById(`${p}other`);
         if (o) o.textContent = typeof R.pts === 'number' ? J.schieberCards(R)[1] : '—';
         if (!isEd(p)) api.save();
-        setTally(p, schieberStatus(g(), R, api.sideNames(g())));
+        setTally(tally(p), schieberStatus(g(), R, api.sideNames(g())));
       },
       'ja.match': d => { const R = roundOf(d.p); R.match = R.match === +d.i ? null : +d.i; redraw(d.p); },
       'ja.weis': d => { const R = roundOf(d.p); R.weis[+d.i] = (R.weis[+d.i] || 0) + +d.v; redraw(d.p); },
@@ -301,7 +300,7 @@ export default {
         const p = el.dataset.p, R = roundOf(p);
         R.pts = num(value);
         if (!isEd(p)) api.save();
-        setTally(p, coiffeurStatus(g(), R, api.sideNames(g()), exceptR(p)));
+        setTally(tally(p), coiffeurStatus(g(), R, api.sideNames(g()), exceptR(p)));
       },
       'ja.cmatch': d => { const R = roundOf(d.p); R.match = !R.match; redraw(d.p); },
       'ja.dval': (value, el) => {
@@ -310,10 +309,10 @@ export default {
         if (!isEd(p)) api.save();
         const step = k === 'pred' ? 'pred' : 'pts';
         const t = isEd(p) ? null : api.totals(g());
-        R.pred.forEach((_, j) => { const s = document.getElementById(`${p}s${j}`); if (s) s.innerHTML = diffSub(g(), R, j, step, t); });
+        R.pred.forEach((_, j) => { const s = document.getElementById(`${p}s${j}`); if (s) update(s, diffSub(g(), R, j, step, t)); });
         // dans l'éditeur, une annonce modifiée change l'écart affiché sous les points
-        if (isEd(p)) R.pred.forEach((_, j) => { const s = document.getElementById(`eds${j}`); if (s) s.innerHTML = diffSub(g(), R, j, 'pts'); });
-        setTally(p, diffStatus(g(), R, isEd(p) ? 'pts' : step));
+        if (isEd(p)) R.pred.forEach((_, j) => { const s = document.getElementById(`eds${j}`); if (s) update(s, diffSub(g(), R, j, 'pts')); });
+        setTally(tally(p), diffStatus(g(), R, isEd(p) ? 'pts' : step));
       },
       'ja.dnext': (value, el) => {
         const next = document.getElementById(`${el.dataset.p}${el.dataset.k}${+el.dataset.i + 1}`);

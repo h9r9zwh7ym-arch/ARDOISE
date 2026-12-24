@@ -4,7 +4,7 @@
    la partie dès qu'un joueur atteint 100 points. */
 import * as SJ from './scoring.js';
 import { RULES_HTML } from './rules-fr.js';
-import { esc, avatar, icon } from '../../core/ui.js';
+import { esc, avatar, icon, update, setTally } from '../../core/ui.js';
 
 // Pas de variante : la notice officielle n'en propose aucune.
 const OPTIONS = [];
@@ -126,9 +126,8 @@ export default {
       const R = roundOf(p), game = g();
       const t = p === 'ed' ? api.previewTotals(game, api.draft().r, R) : api.totals(game);
       if (p === 'ed') api.draft().after = t;
-      R.scores.forEach((_, i) => { const el = document.getElementById(`${p}s${i}`); if (el) el.innerHTML = rowSub(R, i, t[i]); });
-      const st = statusOf(R), el = document.getElementById(tallyId(p));
-      if (el) { el.className = `tally ${st.ok ? 'ok' : 'ko'}`; el.innerHTML = st.html; }
+      R.scores.forEach((_, i) => { const el = document.getElementById(`${p}s${i}`); if (el) update(el, rowSub(R, i, t[i])); });
+      setTally(document.getElementById(tallyId(p)), statusOf(R));
     };
     const redraw = p => { if (p === 'ed') api.editorRefresh(); else { api.save(); api.render(); } };
     return {

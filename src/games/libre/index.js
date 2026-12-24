@@ -5,7 +5,7 @@
    Un jeu nommé est gardé dans « Nouvelle partie » avec ses réglages. */
 import * as L from './logic.js';
 import { RULES_HTML } from './rules-fr.js';
-import { esc, avatar, icon, num, numField } from '../../core/ui.js';
+import { esc, avatar, icon, num, numField, setTally } from '../../core/ui.js';
 
 const OPTIONS = [
   { key: 'name', label: 'Nom du jeu', type: 'text', prominent: true, def: '', placeholder: 'Tarot, Belote, Mölkky, Uno…', max: 20 },
@@ -246,8 +246,7 @@ export default {
       const game = g(), d = api.draft(); if (!d) return;
       d.after = api.previewTotals(game, d.r, d.round);
       d.after.forEach((v, i) => { const el = document.getElementById(`li-eds${i}`); if (el) el.textContent = `Total ${fmt(v)}`; });
-      const st = edStatus(game, d.round), el = document.getElementById('ed-tally');
-      if (el) { el.className = `tally ${st.ok ? 'ok' : 'ko'}`; el.innerHTML = st.html; }
+      setTally(document.getElementById('ed-tally'), edStatus(game, d.round));
     };
     return {
       'li.key': d => act.key(d.k),

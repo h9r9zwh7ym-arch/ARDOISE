@@ -29,6 +29,13 @@ src/
     store.js            persistance (localStorage « ardoise.v1 ») + reprise de « skullking.v3 »
     scoring.js          totaux, classement (ex æquo), gagnants, statistiques joueurs
     ui.js               composants : compteur, interrupteur, choix segmenté, feuille, toast, icônes
+    motion.js           le mouvement : ressorts, vitesses et gestes, réglés ici pour toute l'app
+    live.js             met l'écran à jour sur place et anime ce qui a changé
+    tally.js            les bâtons : un trait de craie par manche
+    board.js            le classement : dépassement, couronne, totaux qui roulent
+    scenes.js           d'un écran à l'autre : ouverture, carte qui s'ouvre, duel final, coup d'éponge
+    deck.js             le paquet de cartes : lancer, reprendre, mélanger
+    film.js             le film de la partie, sur l'écran de fin
     championship.js     championnat : un groupe suivi sur une année civile, tous jeux confondus (pur, testé)
     compare.js          face-à-face de deux joueurs : qui finit devant l'autre quand ils jouent ensemble (pur, testé)
   games/
@@ -42,7 +49,8 @@ src/
     libre/              « Autre jeu » : compteur libre (pavé calculateur, jeux enregistrés)
     purple/ pyramide/ tournee/   jeux à boire (logic.js testé ; tournee/cards.js + packs.js + talk.js + mini.js
                         + couple.js : 1795 cartes, 19 jeux)
-tests/                  npm test (node --test, sans dépendance)
+tests/                  npm test (node --test, sans dépendance) ; offline.test.js échoue si un fichier manque dans
+                        sw.js ou index.html
 ```
 
 ## Contrat d'un module de jeu
@@ -68,7 +76,11 @@ export default {
   finalize?(game, totals, upto),           // ajustement global des totaux (inutilisé pour l'instant)
   firstPlayerLabel?,                       // « Donne en premier » (Skull King) : ordre des joueurs modifiable
   validateRound(game, round),              // { ok, msg }
-  roundHead(game, r), progress(game, totals), nextLabel(game), endStats(game, names),
+  roundHead(game, r), nextLabel(game), endStats(game, names),
+  progress(game, totals),                  // { label, total, ratio } : l'avancement, montré en bâtons
+                                           //   sans ratio : `total` manches prévues, un bâton pour chacune
+                                           //   ratio null : pas de fin prévue, un bâton par manche jouée
+                                           //   ratio 0 à 1 : un score à atteindre, les bâtons et une barre
   roundScreen(api, game),                  // écran de saisie de la manche en cours
   editorBody(api, game, draft),            // contenu de « Modifier la manche »
   actions(api),                            // gestionnaires des boutons du module
@@ -87,6 +99,22 @@ export default {
 
 Les jeux à boire utilisent un paquet virtuel commun (`src/games/shared/cards.js`) : l'app tire
 et affiche les cartes, et compte les gorgées toute seule.
+
+Un module n'anime rien lui-même. Les compteurs, les choix, le bouton principal, le classement, les
+bâtons, la fin de partie et son film bougent déjà. Pour le reste, il marque dans son écran ce qui
+peut bouger, et le noyau s'en charge (`src/core/live.js`) :
+
+| Attribut | Effet |
+|---|---|
+| `data-roll` | ce nombre roule quand il change |
+| `data-fly="clé"` | ce nombre voyage jusqu'à l'élément qui porte ensuite la même clé (la mise, du compteur au nom) |
+| `data-swap="étape"` | ce texte est remplacé en douceur quand l'étape change |
+| `data-key="…"` | retrouve un élément d'un affichage à l'autre, même s'il a changé de place : à mettre sur les lignes qui peuvent apparaître, partir ou changer d'ordre |
+| `data-wipe="300"` | s'il s'en va, ce bloc est d'abord essuyé sur place (ici, au bout de 300 ms) |
+| `data-self` | ce bloc s'anime lui-même (un paquet de cartes) |
+
+Un jeu qui a un paquet de cartes suit le modèle décrit en tête de `src/core/deck.js` ; pour retourner
+une carte devant tout le monde, `suspense()` est dans `src/games/shared/cards.js`.
 
 Le noyau gère tout ce qui est commun aux jeux, et un module ne contient que ce qui est propre au
 jeu. Le noyau s'occupe de :
@@ -153,6 +181,7 @@ est conservée intacte, par sécurité.
 | 12 | Version 2.0 « Ultime » : sauvegarde et restauration des données (fichier), parties abîmées mises de côté au lieu de bloquer l'app, « Annuler » après chaque suppression, filet de sécurité au démarrage ; gestes (glisser les cartes Tournée, fermer les feuilles vers le bas) ; animations douces (paquet de cartes, titre et onglets qui glissent, écran du vainqueur dessiné à la craie), sans confettis ; historique plus rapide ; Tournée : 1505 cartes | ✅ fait (à valider) |
 | 13 | Version 2.1 : économie de batterie (écran gardé allumé tant qu'on s'en sert, libéré après 2 minutes sans toucher ; plus aucune animation qui tourne en continu ; minuteries arrêtées en arrière-plan) ; championnat annuel d'un groupe de joueurs (onglet Joueurs : classement, séries, course aux victoires, détail par jeu, partage) ; Tournée : jeux rangés dans des groupes repliables, durée Court / Moyen / Long (30, 60 ou 100 cartes), 290 cartes sur de nouveaux terrains (famille, argent, travail, la bande elle-même) ; 1795 cartes | ✅ fait (à valider) |
 | 14 | Version 2.2 : comparer deux joueurs depuis leur fiche (« Comparer avec… ») : face-à-face sur les parties jouées ensemble (qui finit devant l'autre, égalités, parties en équipe), victoires et taux de chacun côte à côte, détail par jeu, parties communes ; 2.2.1 : un message avec bouton (« Annuler », « Recharger ») ne capte plus les touchers une fois disparu (le bouton Retour, juste dessous, répondait mal) | ✅ fait |
+| 15 | Version 2.3 : l'ardoise en mouvement. Une base commune (cinq gestes, vitesses réglées à un seul endroit) et dix animations : l'ouverture qui se replie dans le logo, la carte qui s'ouvre, la mise qui se range sous le nom, les bâtons à la place de la barre, le dépassement au classement, le duel final, le coup d'éponge de la revanche, le paquet de cartes lancé du doigt, la carte retournée au Menteur de la Pyramide, le film de la partie ; le logo au dos des cartes ; « Partie en cours » lisible en thème sombre | ✅ fait (à valider) |
 
 Pour chaque jeu, on suit les mêmes étapes :
 
@@ -222,9 +251,32 @@ Pour chaque jeu, on suit les mêmes étapes :
   sauvegarde et de la restaurer. Une partie abîmée est mise de côté (les Réglages proposent de
   l'effacer) au lieu de bloquer l'app.
 - **Gestes.** Les feuilles se ferment en les glissant vers le bas ; dans Tournée, on glisse la
-  carte vers la gauche pour la suivante, vers la droite pour revenir en arrière.
+  carte vers la gauche pour la suivante, vers la droite pour revenir en arrière. Sur l'écran de fin,
+  glisser le doigt sur les bâtons remonte le temps.
 - **Le total n'est affiché qu'à un endroit**, dans le classement. La feuille de score montre les
   points de chaque manche, et toucher une manche permet de la modifier.
+
+## Le mouvement
+
+Une animation montre ce qui vient de changer, puis laisse la place au jeu. La conception complète est
+dans `docs/superpowers/specs/2026-12-23-ardoise-en-mouvement-design.md`.
+
+- **Cinq gestes, pas un de plus** : tracer (un bâton, une coche), rouler (un nombre), voyager (une
+  mise, un titre), retourner (une carte), effacer (l'éponge). Ils sont dans `src/core/motion.js`,
+  avec les vitesses de toute l'app.
+- **L'écran d'abord.** Il est tout de suite complet, à jour, et répond au doigt. L'animation part de
+  l'ancien état : la couper à n'importe quel moment laisse le bon écran, et une animation qui échoue
+  ne casse rien.
+- **Rien ne tourne au repos** : ni animation, ni minuterie, ni image demandée. Aucun effet en boucle.
+- **Tout ce qui passe est une copie** (`data-fx`, classes `fx-…`), muette pour les lecteurs d'écran,
+  insensible au doigt, retirée à la fin. Son ménage (`t.clean`) se prévoit avant de la poser : si le
+  navigateur refuse une animation en route, il ne reste rien à l'écran.
+- **Un toucher passe une scène** (`skippable`) sans rien déclencher dessous, même si le doigt reste
+  posé.
+- **« Réduire les animations » coupe tout** et montre directement le résultat ; un iPhone
+  d'avant iOS 14.5 aussi.
+- **On n'anime que** la position, l'opacité, la découpe, le tracé et la couleur d'un texte, pour
+  rester fluide sur un vieil iPhone. Seule exception : la hauteur des fonds de carte, qui sont vides.
 
 ## Mise à jour de l'app
 
@@ -253,7 +305,7 @@ couleurs, la typographie et les écrans iPhone (ouverture, accueil, nouvelle par
 classement, saisie d'une manche, fin de partie, joueurs).
 
 - **Logo** : quatre traits de craie barrés d'un cinquième, en ocre, sur fond ardoise
-  (`icons/logo.svg`).
+  (`icons/logo.svg`). Il est aussi au dos de toutes les cartes à jouer.
 - **Couleurs** : ardoise `#2E3A44`, craie `#F3EFE6`, ocre `#E3B04B` (seul accent),
   encre `#1D252C`, fond papier `#F5F2EB`, gain `#2E7D57`, perte `#B8433A`.
   Le thème sombre est noir pur (`#000000`) avec des surfaces gris très foncé (`#141414`).

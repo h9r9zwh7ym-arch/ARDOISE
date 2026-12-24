@@ -8,10 +8,17 @@ import { champGames, standings, phase, defaultYear } from './core/championship.j
 import { compare as faceToFace, opponents } from './core/compare.js';
 import {
   on, installDispatcher, esc, sign, num, plural, icon, LOGO, avatar, toggle, segmented,
-  toast, openSheet, closeSheet, shake, buzz, shortDate, warmDates, ask, run, setErrorHandler, reducedMotion, fr
+  toast, openSheet, closeSheet, shake, buzz, shortDate, warmDates, ask, run, setErrorHandler, fr
 } from './core/ui.js';
+import { still, scene, settle, settleBig } from './core/motion.js';
+import { installDeck } from './core/deck.js';
+import { installFilm, filmHtml, frames } from './core/film.js';
+import { update } from './core/live.js';
+import { progressParts, marksHtml, drawMark } from './core/tally.js';
+import { playBoard, jumpBoard } from './core/board.js';
+import { shot, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
 
-const VERSION = '2.2.1';
+const VERSION = '2.3';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
@@ -20,7 +27,7 @@ let db = store.load();
 let route = { name: 'home', params: {} };
 let setup = null;      // brouillon de nouvelle partie
 let draft = null;      // brouillon de modification de manche
-const lastOrder = {};  // ordre du classement affiché, pour animer les changements de place
+let shown = null;      // dernier classement affiché, pour animer une manche modifiée
 
 // Verdict « partie lisible » gardé par partie entre deux enregistrements : naviguer ne recalcule pas tout l'historique.
 let okSeen = new WeakMap();
@@ -57,8 +64,15 @@ const okGame = g => {
 };
 const liveGames = () => db.games.filter(okGame);
 function progressOf(game) {
-  const p = modOf(game).progress(game, gameTotals(game));
-  return { ...p, ratio: 'ratio' in p ? p.ratio : played(game) / p.total };
+  const p = modOf(game).progress(game, gameTotals(game)), done = played(game);
+  return { ...p, done, ...progressParts(p, done) };
+}
+/** L'avancement : un bâton par manche ; une barre quand on joue jusqu'à un score. `from` : d'où part la barre. */
+function progressHtml(p, { label = '', from = p.track } = {}) {
+  if (!p.marks && p.track === null) return '';
+  const bar = p.track === null ? '' : `<span class="track" ${label ? `role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p.track * 100)}"` : ''}><i style="width:${from * 100}%"></i></span>`;
+  // sans fin prévue, « Manche 8 » est déjà écrit au-dessus : rien de plus à lire
+  return `<span class="prog">${p.marks ? marksHtml(p.marks, { label: bar || p.ratio === null ? '' : label }) : ''}${bar}</span>`;
 }
 
 /* ═══════════════ Navigation et rendu ═══════════════ */
@@ -68,70 +82,65 @@ const DEPTH = { home: 0, players: 0, history: 1, champ: 1, compare: 1, newgame: 
 const scrollMem = {};
 let histFilters = {};   // filtres de l'historique, retrouvés en revenant d'une partie ouverte depuis lui
 let cmpPair = null;     // les deux joueurs du face-à-face, retrouvés de même
-function go(name, params = {}) {
+/** Change d'écran. `via` : la scène qui mène de l'un à l'autre, à qui l'on confie la photo de l'écran quitté ;
+    `plain` : sans scène, le nouvel écran arrive simplement. */
+function go(name, params = {}, { via = null, plain = false } = {}) {
   closeSheet(true);
   scrollMem[route.name] = window.scrollY;
   if (route.name === 'history') histFilters = { game: route.params.game || null, player: route.params.player || null };
   const from = DEPTH[route.name] ?? 0, to = DEPTH[name] ?? 0;
   const dir = to > from ? 'fwd' : to < from ? 'back' : 'fade';
+  // entre l'accueil et la partie en cours, c'est la carte qui s'ouvre ou se replie (core/scenes.js)
+  const id = name === 'home' ? route.params.id : params.id, back = name === 'home' && ['game', 'round'].includes(route.name);
+  const card = !via && !plain && !still() && (back || (route.name === 'home' && name === 'game' && resumes(id))), at = card ? tripNow() : null;
+  const ghost = card || (via && !still()) ? shot() : null;
   route = { name, params };
-  render({ enter: dir });
+  render({ enter: dir, bare: !!ghost });
   const keep = dir === 'back' && ['home', 'history', 'players', 'champ', 'compare'].includes(name);
   window.scrollTo(0, keep ? scrollMem[name] || 0 : 0);
+  if (!ghost) return;
+  if (via) via(ghost);
+  else if (back && !resumes(id)) { ghost.remove(); arrive(dir); } else openCard({ ghost, back, at });
 }
+/** La carte « Partie en cours » de l'accueil est-elle celle de cette partie ? */
+const resumes = id => { const c = document.querySelector('#view > .resume'); return !!c && !!id && c.dataset.id === id; };
 /** Retour depuis une partie : vers la liste d'où on l'a ouverte (historique, championnat, face-à-face), sinon vers l'accueil. */
 const backFrom = p => (p.from === 'history' ? { to: 'history', keep: 1, label: 'Historique' }
   : p.from === 'champ' && p.champ ? { to: 'champ', id: p.champ, label: 'Championnat' }
   : p.from === 'compare' ? { to: 'compare', label: 'Face-à-face' } : { to: 'home', label: 'Accueil' });
-/** Compteur animé (totaux du classement) : de from à to, en ralentissant à l'arrivée. */
-function countUp(el, from, to, ms = 700) {
-  if (reducedMotion() || from === to) { el.textContent = num(to); return; }
-  const t0 = performance.now();
-  const step = t => {
-    const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3);
-    const v = from + (to - from) * e;
-    el.textContent = num(Number.isInteger(from) && Number.isInteger(to) ? Math.round(v) : Math.round(v * 10) / 10);
-    if (k < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
+document.addEventListener('click', e => { if (e.target.closest('.step-b')) buzz(); }, true);
 
-let pendingTick = null;
-document.addEventListener('click', e => {
-  const b = e.target.closest('.step-b');
-  pendingTick = b ? { act: b.dataset.act, i: b.dataset.i, k: b.dataset.k } : null;
-  if (b) buzz();
-}, true);
-function applyTick() {
-  if (!pendingTick) return;
-  const { act, i, k } = pendingTick;
-  let sel = `.step-b[data-act="${act}"]`;
-  if (i !== undefined) sel += `[data-i="${i}"]`;
-  if (k !== undefined) sel += `[data-k="${k}"]`;
-  const b = document.querySelector(sel);
-  const v = b && b.closest('.step').querySelector('.step-v');
-  if (v) { v.classList.remove('tick'); void v.offsetWidth; v.classList.add('tick'); }
-  pendingTick = null;
+/* Un nouvel écran remplace l'ancien et arrive dans le sens de la navigation. Le même écran, après une saisie,
+   est seulement mis à jour : ce qui n'a pas changé ne bouge pas, ce qui change roule ou glisse (core/live.js).
+   s.live === false : l'écran est toujours redessiné (jeux de cartes, où chaque carte est redonnée). */
+let enterTimer = 0, painted = 0;
+/** Le nouvel écran arrive en glissant dans ce sens ('' : il est là, simplement). */
+function arrive(dir) {
+  const tb = document.getElementById('topbar'), view = document.getElementById('view'), dirs = ['fwd', 'back', 'fade'];
+  clearTimeout(enterTimer);
+  tb.classList.remove(...dirs); view.classList.remove('enter', ...dirs);
+  if (!dir) return;
+  tb.classList.add(dir);
+  void view.offsetWidth; view.classList.add('enter', dir);
+  enterTimer = setTimeout(() => arrive(''), 800);
 }
-
 function paint(opts = {}) {
   const screen = SCREENS[route.name] || SCREENS.home;
   const s = screen(route.params, opts);
   if (!s) return;
   const enter = opts.enter === true ? 'fade' : opts.enter || '';
-  const tb = document.getElementById('topbar');
+  const tb = document.getElementById('topbar'), view = document.getElementById('view');
+  const live = !enter && !!view.firstElementChild;
+  if (live) settleBig(); else settle();   // ce qui bougeait encore sur l'écran d'avant se termine
   tb.classList.toggle('large', !!s.large);
-  tb.classList.remove('fwd', 'back', 'fade');
-  if (enter) tb.classList.add(enter);
-  tb.innerHTML = s.large
+  const head = s.large
     ? `${LOGO}<div class="tb-txt"><h1 class="tb-title">${s.title}</h1></div>${s.right || ''}`
     : `${s.back ? `<button class="icon-btn" data-act="go" data-to="${s.back.to}" ${s.back.id ? `data-id="${s.back.id}"` : ''} ${s.back.keep ? 'data-keep="1"' : ''} aria-label="${s.back.label || 'Retour'}">${icon('back')}</button>` : ''}
        <div class="tb-txt">${s.sub ? `<span class="tb-sub">${s.sub}</span>` : ''}<h1 class="tb-title">${s.title}</h1></div>${s.right || ''}`;
-  const view = document.getElementById('view');
-  view.innerHTML = s.body;
-  view.classList.remove('enter', 'fwd', 'back', 'fade');
-  if (enter) { void view.offsetWidth; view.classList.add('enter', enter); }
-  document.getElementById('bar').innerHTML = s.bar || '';
+  if (live) update(tb, head); else tb.innerHTML = head;
+  if (live && s.live !== false) update(view, s.body); else view.innerHTML = s.body;
+  if (!live) arrive(opts.bare ? '' : enter);   // bare : une scène s'occupe de l'arrivée
+  update(document.getElementById('bar'), s.bar || '', { play: !opts.bare });
   const tabs = document.getElementById('tabs');
   tabs.hidden = !s.tab;
   if (s.tab) {
@@ -139,10 +148,10 @@ function paint(opts = {}) {
     tabs.style.setProperty('--tab', s.tab === 'players' ? 1 : 0);
   }
   document.title = s.large ? 'Ardoise' : `${s.title.replace(/<[^>]+>/g, '')} · Ardoise`;
-  applyTick();
   keepAwake(['game', 'round'].includes(route.name));
-  // les animations d'après affichage sont un plus : une erreur dedans ne casse pas l'écran
-  if (s.after) requestAnimationFrame(() => { try { s.after(); } catch (e) { console.error(e); } });
+  // les animations d'après affichage sont un plus : une erreur dedans ne casse pas l'écran ; si l'écran a déjà changé, on les oublie
+  const turn = ++painted;
+  if (s.after) requestAnimationFrame(() => { if (turn === painted) try { s.after(live, opts); } catch (e) { console.error(e); } });
 }
 
 /* ═══════════════ Filets de sécurité ═══════════════
@@ -216,7 +225,7 @@ function used() {
 }
 document.addEventListener('pointerdown', used, { capture: true, passive: true });
 document.addEventListener('keydown', used, { capture: true });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') used(); else syncWake(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') used(); else { syncWake(); settle(); } });
 
 window.addEventListener('scroll', () => {
   document.getElementById('topbar').classList.toggle('scrolled', window.scrollY > 4);
@@ -227,42 +236,34 @@ window.addEventListener('scroll', () => {
 // au Skyjo, où le plus petit score gagne, les points restent neutres.
 const plainScore = (mod, game) => isDrink(mod) || winnerMode(mod, game) === 'lowest';
 const tone = (mod, game, v) => (plainScore(mod, game) ? '' : v > 0 ? 'pos' : v < 0 ? 'neg' : '');
+/** Comment le classement écrit ses nombres. */
+const rankFmt = (mod, game) => ({ num, delta: v => (isDrink(mod) ? (v ? `+${num(v)}` : '') : sign(v)), tone: v => tone(mod, game, v), crown: !isDrink(mod) });
 const roundsLabel = (mod, n, g) => (mod.roundsLabel ? mod.roundsLabel(n, g) : plural(n, 'manche', 'manches'));
+/** Le classement. `after(live)` le met en mouvement : après une manche validée (`animate`), ou après une manche
+    modifiée si l'écran était déjà là (`live`). */
 function rankCard(game, animate) {
-  const mod = modOf(game), names = namesOf(game), rows = ranking(mod, game), n = played(game);
-  // colonne Total à la largeur du plus long total affiché (décompte animé compris) : la place libérée revient aux prénoms
+  const mod = modOf(game), names = namesOf(game), rows = ranking(mod, game), n = played(game), drink = isDrink(mod);
+  // colonne Total à la largeur du plus long total affiché (celui d'avant la manche compris) : la place libérée revient aux prénoms
   const tw = Math.max(2, ...rows.map(r => Math.max(num(r.total).length, animate ? num(r.total - r.delta).length : 0)));
-  const html = `<section class="section"><div class="section-h"><h2 class="label">${isDrink(mod) ? 'Gorgées' : 'Classement'}</h2><span class="label">Total</span></div>
-    <div class="card rank" style="--tw:${tw}">${rows.map((r, k) => `
-    <div class="rank-row ${r.rank === 1 ? 'first' : ''}" data-pi="${r.i}">
-      <span class="rank-pos">${r.rank === 1 && n && !isDrink(mod) ? icon('crown', 20, 'role="img" aria-label="En tête"') : r.rank}</span>
+  const fmt = rankFmt(mod, game);
+  const html = `<section class="section"><div class="section-h"><h2 class="label">${drink ? 'Gorgées' : 'Classement'}</h2><span class="label">Total</span></div>
+    <div class="card rank" style="--tw:${tw}">${rows.map(r => `
+    <div class="rank-row ${r.rank === 1 ? 'first' : ''}" data-pi="${r.i}" data-key="r${r.i}"><div class="rr">
+      <span class="rank-pos">${r.rank === 1 && n && !drink ? icon('crown', 20, 'role="img" aria-label="En tête"') : `<span>${r.rank}</span>`}</span>
       ${avatar(names[r.i], r.rank === 1 && n ? 'lead' : '')}
       <span class="rank-n">${esc(names[r.i])}</span>
-      ${n ? `<span class="rank-d ${tone(mod, game, r.delta)}">${isDrink(mod) ? (r.delta ? `+${num(r.delta)}` : '') : sign(r.delta)}</span>` : ''}
-      <span class="rank-total">${num(animate ? r.total - r.delta : r.total)}</span>
-    </div>`).join('')}</div></section>`;
-  const order = rows.map(r => r.i);
-  const before = animate && n > 0 ? ranking(mod, { ...game, status: 'playing', cur: n - 1 }) : null;
-  const prev = before ? before.map(r => r.i) : lastOrder[game.id];
-  lastOrder[game.id] = order;
-  const after = () => {
-    if (!animate || !prev) return;
-    document.querySelectorAll('.rank-row').forEach((el, k) => {
-      const i = +el.dataset.pi, from = prev.indexOf(i), to = order.indexOf(i);
-      el.classList.add('flash');
-      const tot = el.querySelector('.rank-total'), d = el.querySelector('.rank-d'), row = rows.find(r => r.i === i);
-      if (tot && row) countUp(tot, row.total - row.delta, row.total);
-      if (d) { d.style.animationDelay = `${120 + k * 70}ms`; d.classList.add('pop'); }
-      if (from >= 0 && from !== to) {
-        el.style.transform = `translateY(${(from - to) * el.offsetHeight}px)`;
-        el.style.transition = 'none';
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          el.style.transition = 'transform .5s cubic-bezier(.2,.8,.2,1)'; el.style.transform = '';
-        }));
-      }
-    });
+      ${n ? `<span class="rank-d ${fmt.tone(r.delta)}">${fmt.delta(r.delta)}</span>` : ''}
+      <span class="rank-total">${num(r.total)}</span>
+    </div></div>`).join('')}</div></section>`;
+  const last = shown;
+  shown = { id: game.id, n, rows };
+  const after = live => {
+    const card = document.querySelector('#view .card.rank');
+    if (!card || !n) return;
+    if (animate) playBoard(card, ranking(mod, { ...game, status: 'playing', cur: n - 1 }), rows, { ...fmt, first: n === 1 });
+    else if (live && last && last.id === game.id && last.n && rows.some((r, k) => r.i !== last.rows[k].i || r.total !== last.rows[k].total)) jumpBoard(card, last.rows, rows, fmt);
   };
-  return { html, after };
+  return { html, rows, fmt, after };
 }
 
 function scoreSheet(game) {
@@ -288,7 +289,7 @@ function gameRow(g) {
   const names = namesOf(g), n = played(g);
   let title, val = '';
   if (isFree(mod)) {
-    return `<li><button class="row" data-act="open" data-id="${g.id}">
+    return `<li data-key="${g.id}"><button class="row" data-act="open" data-id="${g.id}">
     <div class="row-txt"><span class="row-t">${esc(titleOf(g))} · ${g.status === 'done' ? 'terminée' : 'En cours'}</span>
     <span class="row-s">${shortDate(g.startedAt)} · ${plural(names.length, 'joueur', 'joueurs')} · ${mod.progress(g).label}</span></div>
     ${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
@@ -302,7 +303,7 @@ function gameRow(g) {
     title = `${w.map(i => esc(names[i])).join(' et ')} ${w.length > 1 ? 'à égalité' : teamGame(g) ? 'gagnent' : 'gagne'}`;
     val = `<span class="row-v">${num(t[w[0]])}</span>`;
   } else title = 'En cours';
-  return `<li><button class="row" data-act="open" data-id="${g.id}">
+  return `<li data-key="${g.id}"><button class="row" data-act="open" data-id="${g.id}">
     <div class="row-txt"><span class="row-t">${esc(titleOf(g))} · ${title}</span>
     <span class="row-s">${shortDate(g.startedAt)} · ${plural(names.length, 'joueur', 'joueurs')} · ${roundsLabel(mod, n, g)}</span></div>
     ${val}${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
@@ -364,12 +365,12 @@ const SCREENS = {
     if (playing) {
       const mod = modOf(playing), rows = ranking(mod, playing), names = namesOf(playing), p = progressOf(playing);
       const lead = isFree(mod) ? '' : !played(playing) ? '' : isDrink(mod) ? `${esc(names[rows[0].i])} a le plus bu` : `${esc(names[rows[0].i])} mène`;
-      body += `<button class="resume" data-act="go" data-to="game" data-id="${playing.id}">
+      body += `<button class="resume" data-key="${playing.id}" data-act="go" data-to="game" data-id="${playing.id}">
         <span class="resume-k">Partie en cours</span>
         <span class="resume-main"><span class="resume-l"><span class="resume-t">${esc(titleOf(playing))}</span><span class="resume-s">${p.label}</span>
             <span class="resume-s resume-who">${esc(playerNamesOf(playing).join(', '))}</span></span>
           ${lead ? `<span class="resume-r"><span class="resume-v">${num(rows[0].total)}</span><span class="resume-s">${lead}</span></span>` : ''}</span>
-        ${p.ratio === null ? '' : `<span class="track"><i style="width:${p.ratio * 100}%"></i></span>`}
+        ${progressHtml(p)}
         <span class="resume-go">Reprendre ${icon('next', 20)}</span>
       </button>`;
     }
@@ -397,14 +398,14 @@ const SCREENS = {
           <ul class="card list">${drink.map(li).join('')}</ul>` : ''}` };
     }
     const mod = getGame(setup.gameId), n = setup.playerIds.length, range = rangeOf(mod, setup.options);
-    const sel = setup.playerIds.map((id, k) => `<li class="prow"><div class="prow-main">${avatar(nameOf(id))}
+    const sel = setup.playerIds.map((id, k) => `<li class="prow" data-key="${id}"><div class="prow-main">${avatar(nameOf(id))}
       <div class="prow-txt"><span class="prow-n">${esc(nameOf(id))}</span>${mod.seatLabel && mod.seatLabel(k, setup.options) ? `<span class="prow-s">${mod.seatLabel(k, setup.options)}</span>` : ''}</div>
       ${k > 0 && mod.seatLabel ? `<button class="icon-btn plain" data-act="setupUp" data-k="${k}" aria-label="Faire monter ${esc(nameOf(id))}"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>` : ''}
       <button class="icon-btn plain" data-act="setupRemove" data-k="${k}" aria-label="Retirer ${esc(nameOf(id))}">${icon('close', 20)}</button></div></li>`).join('');
     const sugg = recentPlayers(db).filter(p => !setup.playerIds.includes(p.id)).slice(0, 6);
     const full = n >= range.max;
     const body = `
-      <section class="section"><div class="section-h"><h2 class="label">Joueurs · ${n}</h2><span class="hint">${range.min === range.max ? `${range.max} joueurs` : `${range.min} à ${range.max}`}</span></div>
+      <section class="section"><div class="section-h"><h2 class="label">Joueurs · <span data-roll>${n}</span></h2><span class="hint">${range.min === range.max ? `${range.max} joueurs` : `${range.min} à ${range.max}`}</span></div>
         ${n ? `<ul class="card list">${sel}</ul>` : ''}
         ${full ? '' : `<div class="add-row"><input class="field" id="np" type="text" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="done"
             placeholder="Nom d’un joueur" aria-label="Nom d’un joueur" data-input="setupName" data-enter="setupAdd" value="${esc(setup.typing || '')}">
@@ -425,7 +426,7 @@ const SCREENS = {
     const block = ok && mod.startBlock ? mod.startBlock(setup.options, n) : null;
     const need = n < range.min ? (range.min === range.max ? `Il faut ${range.min} joueurs` : `Ajoutez au moins ${range.min} joueur${range.min > 1 ? 's' : ''}`) : `${range.max} joueurs au maximum`;
     return { title: esc(mod.title ? mod.title({ options: setup.options }) : mod.name), sub: 'Nouvelle partie', back: GAMES.length > 1 ? { to: 'newgamePick' } : { to: 'home' }, body,
-      bar: `<button class="btn btn-primary" data-act="startGame" ${ok && !block ? '' : 'disabled'}>${!ok ? need : block ? esc(block) : `Commencer · ${plural(n, 'joueur', 'joueurs')}`}</button>` };
+      bar: `<button class="btn btn-primary" data-act="startGame" ${ok && !block ? '' : 'disabled'}>${!ok ? need : block ? esc(block) : `Commencer · <span data-roll>${n}</span> joueur${n > 1 ? 's' : ''}`}</button>` };
   },
 
   game(p, opts) {
@@ -434,17 +435,24 @@ const SCREENS = {
     if (g.status === 'done') { route = { name: 'end', params: { id: g.id, from: p.from } }; return SCREENS.end(route.params, opts); }
     if (isFree(modOf(g))) { route = { name: 'round', params: { id: g.id, from: p.from } }; return SCREENS.round(route.params, opts); }
     const mod = modOf(g), pr = progressOf(g);
-    const prevRatio = p.animate && played(g) > 0 ? progressOf({ ...g, cur: played(g) - 1 }).ratio : pr.ratio;
+    const fresh = p.animate && pr.done > 0;   // une manche vient d'être validée
+    const from = fresh && pr.track !== null ? progressOf({ ...g, cur: pr.done - 1 }).track ?? pr.track : pr.track;
     const rk = rankCard(g, p.animate);
     p.animate = false;
     return {
       title: esc(titleOf(g)), sub: pr.label, back: backFrom(p),
       right: `<button class="icon-btn" data-act="menu" aria-label="Options de la partie">${icon('more')}</button>`,
-      body: `${pr.ratio === null ? '' : `<div class="track" role="progressbar" aria-label="Progression de la partie" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pr.ratio * 100)}"><i id="prog" style="width:${(prevRatio ?? pr.ratio) * 100}%"></i></div>`}
+      body: `${progressHtml(pr, { label: 'Progression de la partie', from })}
         ${rk.html}${scoreSheet(g)}
         ${manualOf(mod, g) && played(g) ? `<button class="btn btn-secondary" data-act="endGame">Terminer la partie</button>` : ''}`,
       bar: `<button class="btn btn-primary" data-act="go" data-to="round" data-id="${g.id}">${mod.nextLabel(g)} ${icon('next', 20)}</button>`,
-      after: () => { rk.after(); const bar = document.getElementById('prog'); if (bar && pr.ratio !== null) requestAnimationFrame(() => { bar.style.width = `${pr.ratio * 100}%`; }); }
+      after: live => {
+        rk.after(live);
+        if (!fresh) return;
+        const prog = document.querySelector('#view .prog'), bar = prog && prog.querySelector('.track > i');
+        if (pr.marks) scene(t => drawMark(t, prog, pr.marks.done - 1, 160));
+        if (bar) requestAnimationFrame(() => { bar.style.width = `${pr.track * 100}%`; });
+      }
     };
   },
 
@@ -452,6 +460,7 @@ const SCREENS = {
     const g = gameById(p.id);
     if (!g || g.status === 'done' || !modOf(g)) return SCREENS.home();
     const s = modOf(g).roundScreen(api, g);
+    if (isDrink(modOf(g)) && !s.live) s.live = false;   // jeux de cartes : chaque carte est redonnée
     s.back = isFree(modOf(g)) ? backFrom(p) : { to: 'game', id: g.id, label: isDrink(modOf(g)) ? 'Gorgées' : 'Classement' };
     return s;
   },
@@ -464,7 +473,7 @@ const SCREENS = {
     const celebrate = p.celebrate; p.celebrate = false;
     const head = { title: 'Fin de partie', sub: `${esc(titleOf(g))} · ${shortDate(g.endedAt || g.startedAt)}`, back: backFrom(p),
       right: `<button class="icon-btn" data-act="menu" aria-label="Options de la partie">${icon('more')}</button>` };
-    const win = (ic, k, n, sub) => `<section class="win ${celebrate ? 'celebrate' : ''}">${chalkIcon(ic)}
+    const win = (ic, k, n, sub, chalk = celebrate) => `<section class="win ${chalk ? 'celebrate' : ''}">${chalkIcon(ic)}
         <span class="win-k">${k}</span><h2 class="win-n">${n}</h2><span class="win-p">${sub}</span></section>`;
     const who = w.map(i => underline(names[i])).join(' et ');
     if (isFree(mod)) {
@@ -479,14 +488,17 @@ const SCREENS = {
       return { ...head,
         body: `${win('glass', `${esc(titleOf(g))} · ${roundsLabel(mod, g.rounds.length, g)}`, who,
             `${tie ? 'ont' : 'a'} le plus bu · ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}`)}
-          ${rankCard(g, false).html}${tiles}${endCharts(g, p)}${scoreSheet(g)}`,
+          ${rankCard(g, false).html}${filmHtml(played(g), roundWord(mod))}${tiles}${endCharts(g, p)}${scoreSheet(g)}`,
         bar: `<button class="btn btn-primary" data-act="rematch">Rejouer</button>` };
     }
+    const rk = rankCard(g, false), rivals = celebrate && !still() ? duelOf(rk.rows, { lowest: winnerMode(mod, g) === 'lowest' }) : null;
     const body = `${win('crown', `${esc(titleOf(g))} · ${roundsLabel(mod, g.rounds.length, g)}`,
-        tie ? who : `${who} ${teamGame(g) ? 'gagnent' : 'gagne'}`,
-        tie ? `Égalité à ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}${mod.tieHint ? ` — ${mod.tieHint}` : ''}` : `${num(t[w[0]])} ${unitOf(mod, t[w[0]])}`)}
-      ${champLinks(g)}${rankCard(g, false).html}${tiles}${endCharts(g, p)}${scoreSheet(g)}`;
-    return { ...head, body, bar: `<button class="btn btn-primary" data-act="rematch">Revanche</button>` };
+        tie ? who : `${who} <span class="win-g">${teamGame(g) ? 'gagnent' : 'gagne'}</span>`,
+        tie ? `Égalité à ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}${mod.tieHint ? ` — ${mod.tieHint}` : ''}` : `<span class="win-pt">${num(t[w[0]])}</span> <span class="win-pu">${unitOf(mod, t[w[0]])}</span>`,
+        celebrate && !rivals)}
+      ${champLinks(g)}${rk.html}${filmHtml(played(g), roundWord(mod))}${tiles}${endCharts(g, p)}${scoreSheet(g)}`;
+    // la partie vient de finir : le duel ; sinon (égalité en tête, écran rouvert), le vainqueur est déjà là
+    return { ...head, body, after: rivals ? () => duel(rivals, rk.rows, { names, ...rk.fmt }) : rk.after, bar: `<button class="btn btn-primary" data-act="rematch">Revanche</button>` };
   },
 
   players() {
@@ -543,10 +555,10 @@ const SCREENS = {
     const ranks = `<section class="section"><div class="section-h"><h2 class="label">Classement</h2><span class="label">Victoires</span></div>
       <div class="card rank" style="--tw:${tw}">${s.rows.map(r => {
         const top = r.rank === 1 && r.wins > 0;
-        return `<div class="rank-row ${top ? 'first' : ''}"><span class="rank-pos">${top ? icon('crown', 20, 'role="img" aria-label="En tête"') : n ? r.rank : '–'}</span>
+        return `<div class="rank-row ${top ? 'first' : ''}"><div class="rr"><span class="rank-pos">${top ? icon('crown', 20, 'role="img" aria-label="En tête"') : n ? r.rank : '–'}</span>
           ${avatar(nameOf(r.id), top ? 'lead' : '')}
           <span class="rank-n duo"><span>${name(r.id)}</span><span class="rank-s">${r.played ? `${plural(r.played, 'partie', 'parties')} · ${Math.round(r.rate * 100)} %` : 'Aucune partie'}</span></span>
-          <span class="rank-total">${r.wins}</span></div>`;
+          <span class="rank-total">${r.wins}</span></div></div>`;
       }).join('')}</div>
       ${tieByRate ? '<p class="hint">À égalité de victoires, le meilleur taux de victoire passe devant.</p>' : ''}</section>`;
     // repères : parties comptées, plus longue série de victoires, jours restants
@@ -716,7 +728,7 @@ function histStats(list, f) {
 /* Fin de partie : l'icône se trace comme un trait de craie (pathLength normalise la longueur des traits),
    le nom du gagnant reçoit le trait ocre du logo. */
 const chalkIcon = name => icon(name, 40).replace(/<(path|circle) /g, '<$1 pathLength="1" ');
-const underline = name => `<span class="win-nm">${esc(name)}<svg class="win-ul" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M1.5 6.6C24 4.4 58 3.5 98.5 5.2"/></svg></span>`;
+const underline = name => `<span class="win-nm"><span class="win-tx">${esc(name)}</span><svg class="win-ul" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M1.5 6.6C24 4.4 58 3.5 98.5 5.2"/></svg></span>`;
 
 /* ═══════════════ Graphiques ═══════════════ */
 const roundWord = mod => { const w = roundsLabel(mod, 1).replace(/^1 /, ''); return w[0].toUpperCase() + w.slice(1); };
@@ -766,7 +778,6 @@ function renderEditor() {
       <button class="btn btn-primary" data-act="edSave">Enregistrer</button></div>`,
     onClose: () => { draft = null; }
   });
-  applyTick();
 }
 
 /* ═══════════════ Feuilles : réglages, menu, options… ═══════════════ */
@@ -840,8 +851,8 @@ function formatSheet() {
 function optionsSheet() {
   const mod = getGame(setup.gameId), o = setup.options, n = setup.playerIds.length;
   const rows = mod.visibleOptions(o, n).filter(d => !d.prominent).map(d => d.type === 'choice'
-    ? `<section class="section"><h3 class="label">${d.label}</h3>${segmented(d.choices, o[d.key], 'setOpt', d.label, { k: d.key })}<p class="hint">${fr(d.desc(o))}</p></section>`
-    : `<div class="opt-row"><div class="row-txt"><span class="row-t">${d.label}</span><span class="row-s" style="white-space:normal">${fr(d.desc(o))}</span></div>${toggle(!!o[d.key], 'setOpt', { k: d.key }, d.label)}</div>`);
+    ? `<section class="section" data-key="o-${d.key}"><h3 class="label">${d.label}</h3>${segmented(d.choices, o[d.key], 'setOpt', d.label, { k: d.key })}<p class="hint">${fr(d.desc(o))}</p></section>`
+    : `<div class="opt-row" data-key="o-${d.key}"><div class="row-txt"><span class="row-t">${d.label}</span><span class="row-s" style="white-space:normal">${fr(d.desc(o))}</span></div>${toggle(!!o[d.key], 'setOpt', { k: d.key }, d.label)}</div>`);
   const first = rows.findIndex(r => r.startsWith('<div'));
   const choices = rows.filter(r => r.startsWith('<section')).join('');
   const toggles = rows.filter(r => r.startsWith('<div'));
@@ -943,7 +954,7 @@ const api = {
   render: anim => render({ enter: !!anim }),
   toast,
   shake: id => shake(document.getElementById(id)),
-  sheet: o => { openSheet(o); applyTick(); },
+  sheet: openSheet,
   closeSheet: () => closeSheet(true),
   draft: () => draft,
   editorRefresh: renderEditor,
@@ -977,10 +988,10 @@ GAMES.forEach(m => on(m.actions(api)));
 function mainOption(o) {
   const v = setup.options[o.key];
   const lbl = `<h2 class="label"><label for="opt-${o.key}">${o.label}</label></h2>`;
-  if (o.type === 'text') return `<section class="section">${lbl}
+  if (o.type === 'text') return `<section class="section" data-key="o-${o.key}">${lbl}
     <input class="field" id="opt-${o.key}" type="text" maxlength="${o.max || 20}" autocomplete="off" autocapitalize="sentences" enterkeyhint="done"
       placeholder="${esc(o.placeholder || '')}" value="${esc(v || '')}" data-input="setOptText" data-k="${o.key}" data-enter="blurField"></section>`;
-  if (o.type === 'number') return `<section class="section">${lbl}
+  if (o.type === 'number') return `<section class="section" data-key="o-${o.key}">${lbl}
     <div class="num-pick"><input class="field num" id="opt-${o.key}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done"
       value="${esc(v ?? '')}" data-input="setOptNum" data-k="${o.key}" data-enter="blurField">
       ${(o.presets || []).map(p => `<button class="chip ${+v === p ? 'on' : ''}" data-act="setOptPreset" data-k="${o.key}" data-v="${p}" aria-pressed="${+v === p}">${num(p)}</button>`).join('')}</div></section>`;
@@ -1008,10 +1019,10 @@ function mainOption(o) {
           ${on.length ? `<span class="pack-n" aria-label="${plural(on.length, 'jeu coché', 'jeux cochés')}">${on.length}</span>` : ''}<span class="pack-c">${icon('caret', 20)}</span></button>
         ${isOpen ? g.items.map(item).join('') : ''}</div>`;
     };
-    return `<section class="section"><div class="section-h"><h2 class="label">${o.label}</h2>${groups.length > 1 ? `<span class="hint">${plural(sel.length, 'jeu choisi', 'jeux choisis')}</span>` : ''}</div>
+    return `<section class="section" data-key="o-${o.key}"><div class="section-h"><h2 class="label">${o.label}</h2>${groups.length > 1 ? `<span class="hint">${plural(sel.length, 'jeu choisi', 'jeux choisis')}</span>` : ''}</div>
       <div class="packs" role="group" aria-label="${esc(o.label)}">${groups.map(block).join('')}</div>${o.desc ? `<p class="hint">${fr(o.desc(setup.options))}</p>` : ''}</section>`;
   }
-  return `<section class="section"><h2 class="label">${o.label}</h2>
+  return `<section class="section" data-key="o-${o.key}"><h2 class="label">${o.label}</h2>
     ${segmented(o.choices, v, 'setOptMain', o.label, { k: o.key })}${o.desc && o.desc(setup.options) ? `<p class="hint">${fr(o.desc(setup.options))}</p>` : ''}</section>`;
 }
 /** Jeux proposés dans « Nouvelle partie » : les plus récents d'abord, les jeux enregistrés parmi eux. */
@@ -1169,8 +1180,8 @@ on({
       playerIds: old.playerIds.slice(), format: old.format, options: { ...old.options }, dealer: (old.dealer + 1) % old.playerIds.length };
     mod.setup(g);
     db.games.push(g); db.current = g.id; save();
-    toast(isDrink(mod) || isFree(mod) ? 'C’est reparti !' : 'Revanche !');
-    go('round', { id: g.id });
+    if (still()) toast(isDrink(mod) || isFree(mod) ? 'C’est reparti !' : 'Revanche !');   // sinon, l'éponge le dit : le titre s'écrit là où serait le message
+    go('round', { id: g.id }, { via: sponge });
   },
   edit: d => openEditor(route.params.id, +d.r),
   editList: editListSheet,
@@ -1234,13 +1245,16 @@ on({
   deleteGame: () => {
     const g = gameById(route.params.id); if (!g) return;
     const k = db.games.indexOf(g), wasCurrent = db.current === g.id, done = g.status === 'done';
+    const from = route.params.from, champ = from === 'champ' && route.params.champ;
+    // l'écran d'arrivée la montre encore, le temps d'un coup d'éponge à sa place ; puis la liste se resserre
+    if (champ && champById(champ)) go('champ', { id: champ }, { plain: true });
+    else if (from === 'compare') go('compare', {}, { plain: true });
+    else go(from === 'history' ? 'history' : 'home', from === 'history' ? { ...histFilters } : {}, { plain: true });
+    const place = document.querySelector(`#view [data-key="${g.id}"]`);
+    if (place) place.dataset.wipe = 300;
     db.games.splice(k, 1);
     if (wasCurrent) db.current = null;
-    save();
-    const from = route.params.from, champ = from === 'champ' && route.params.champ;
-    if (champ && champById(champ)) go('champ', { id: champ });
-    else if (from === 'compare') go('compare');
-    else go(from === 'history' ? 'history' : 'home', from === 'history' ? { ...histFilters } : {});
+    save(); render();
     toast(done ? 'Partie supprimée' : 'Partie abandonnée', { ms: 6000, action: { label: 'Annuler', fn: () => run(() => {
       if (gameById(g.id)) return;
       db.games.splice(Math.min(k, db.games.length), 0, g);
@@ -1411,6 +1425,12 @@ async function importFile(f) {
 
 /* ═══════════════ Démarrage ═══════════════ */
 installDispatcher();
+installDeck(document);
+const film = installFilm(document.getElementById('view'), () => {
+  const g = route.name === 'end' ? gameById(route.params.id) : null, mod = g && modOf(g);
+  return mod ? { frames: frames(mod, g), names: namesOf(g), word: roundWord(mod), ...rankFmt(mod, g) } : null;
+});
+on({ film: () => film.play() });
 installChartTips();
 applyTheme();
 render();
@@ -1421,12 +1441,10 @@ const splash = document.getElementById('splash');
 const justUpdated = (() => { try { const v = sessionStorage.getItem('ardoise.updated'); sessionStorage.removeItem('ardoise.updated'); return !!v; } catch (e) { return false; } })();
 if (justUpdated) { splash.remove(); setTimeout(() => toast('Ardoise est à jour'), 300); }
 else {
-  // l'ouverture ne se joue qu'au premier lancement de la session, et brièvement
+  // l'ouverture ne se joue qu'au premier lancement de la session ; sinon, l'ardoise s'efface tout de suite
   let seen = false;
   try { seen = !!sessionStorage.getItem('ardoise.seen'); sessionStorage.setItem('ardoise.seen', '1'); } catch (e) { /* rien */ }
-  const ms = seen || reducedMotion() ? 0 : 850;
-  setTimeout(() => splash.classList.add('out'), ms);
-  setTimeout(() => splash.remove(), ms + 400);
+  if (seen || !opening(splash)) { splash.classList.add('out'); setTimeout(() => splash.remove(), 400); }
 }
 
 /* ═══════════════ Mise à jour automatique (comme Zeste et ASCEN) ═══════════════

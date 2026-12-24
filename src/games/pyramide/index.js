@@ -4,8 +4,11 @@
    À la fin, test de mémoire. Les gorgées sont comptées toutes seules. */
 import * as Y from './logic.js';
 import { RULES_HTML } from './rules-fr.js';
-import { cardHtml, rankOf, rankName, aRank, sipsRows, sipsActions, sipsStatus } from '../shared/cards.js';
+import { cardHtml, claimedHtml, suspense, rankOf, rankName, aRank, sipsRows, sipsActions, sipsStatus } from '../shared/cards.js';
 import { esc, avatar, icon, plural, buzz } from '../../core/ui.js';
+import { marksHtml, drawMark } from '../../core/tally.js';
+import { scene, settle, stroke } from '../../core/motion.js';
+import { skippable } from '../../core/scenes.js';
 
 const OPTIONS = [
   { key: 'rows', label: 'Taille de la pyramide', type: 'choice', prominent: true, def: '4',
@@ -18,6 +21,7 @@ const OPTIONS = [
 ];
 
 let pend = null;     // annonce en cours de saisie : { from, to }
+let answered = 0;    // l'heure de la dernière réponse
 let fresh = false;   // carte tout juste retournée
 
 const rowsOf = game => +game.options.rows || 4;
@@ -30,8 +34,8 @@ function pyramid(game, r) {
   const st = game.st, sizes = Y.rowSizes(rowsOf(game));
   let k = 0;
   const rows = sizes.map(size => { const row = st.pyr.slice(k, k + size).map((c, j) => ({ c, idx: k + j })); k += size; return row; });
-  return `<div class="pyr" aria-hidden="true">${rows.reverse().map(row => `<div class="pyr-row">${row.map(({ c, idx }) =>
-    idx < r ? cardHtml(c, { cls: 'xs done' }) : idx === r ? cardHtml(c, { cls: 'xs hl' }) : cardHtml(null, { back: true, cls: 'xs' })).join('')}</div>`).join('')}</div>`;
+  return `<div class="pyr" data-self aria-hidden="true">${rows.reverse().map(row => `<div class="pyr-row">${row.map(({ c, idx }) =>
+    idx < r ? cardHtml(c, { cls: 'xs done' }) : idx === r ? cardHtml(c, { cls: `xs hl ${fresh ? 'deal' : ''}` }) : cardHtml(null, { back: true, cls: 'xs' })).join('')}</div>`).join('')}</div>`;
 }
 
 function claimLine(c, R, names) {
@@ -63,20 +67,21 @@ function playScreen(api, game, names) {
   if (R.give) {
     detail = R.claims.length
       ? `<ul class="card list claims">${R.claims.map(c => `<li class="claim ${c.res}">${claimLine(c, R, names)}</li>`).join('')}</ul>`
-      : `<p class="hint center">Qui a ${aRank(rank)} ? Annonce-le et donne ${sipsWord(R.row)}.<br>Tu peux bluffer… mais gare au « Menteur ! ».</p>`;
+      : `<p class="hint center" data-swap="${rank}">Qui a ${aRank(rank)} ? Annonce-le et donne ${sipsWord(R.row)}.<br>Tu peux bluffer… mais gare au « Menteur ! ».</p>`;
   } else {
     detail = R.auto.length
       ? `<ul class="card list claims">${R.auto.map(a => `<li class="claim"><b>${esc(names[a.i])}</b> ${a.k > 1 ? `a ${a.k} cartes de ce rang` : `a ${aRank(rank)}`} : boit ${sipsWord(a.k * R.row)}</li>`).join('')}</ul>`
-      : `<p class="hint center">Personne n’a ${aRank(rank)}.</p>`;
+      : `<p class="hint center" data-swap="${rank}">Personne n’a ${aRank(rank)}.</p>`;
   }
   const lastCard = r === n - 1;
   const next = lastCard ? (game.options.memory ? 'Test de mémoire' : 'Fin de la pyramide') : 'Carte suivante';
   const html = `${pyramid(game, r)}
-    <section class="py-cur">${cardHtml(R.card, { cls: `big ${fresh ? 'deal' : ''}` })}
-      <div class="py-what"><span class="dk-k">Étage ${R.row}</span><b>${what}</b></div></section>
+    <section class="py-cur"><span class="py-c" data-self data-key="${r}">${cardHtml(R.card, { cls: `big ${fresh ? 'deal' : ''}` })}</span>
+      <div class="py-what"><span class="dk-k">Étage ${R.row}</span><b data-swap="${R.row}">${what}</b></div></section>
     ${detail}`;
   fresh = false;
   return {
+    live: true,   // la pyramide reste en place : une carte s'y retourne, une annonce s'y ajoute
     title: `Carte ${r + 1} sur ${n}`, sub: 'Pyramide',
     body: html,
     bar: `${R.give ? `<button class="btn btn-secondary" data-act="py.claim">J’ai ${aRank(rank)} !</button>` : ''}
@@ -104,19 +109,60 @@ function memoryScreen(game, names) {
 }
 
 /* ─── Annonce : qui annonce → à qui → bois ou « Menteur ! » ─── */
-function claimSheet(api, game) {
+/** Ce que la vérification fait voir : la carte annoncée si elle y est, sinon sa valeur barrée. Rien d'autre de la main. */
+function proof(game, c) {
+  const value = rankOf(game.rounds[game.cur].card), held = game.st.hands[c.from].find(x => rankOf(x) === value);
+  return held ? cardHtml(held, { cls: 'big' }) : claimedHtml(value, 'big');
+}
+function claimSheet(api, game, c = null) {   // c : la réponse, une fois donnée
   const names = api.names(game), R = game.rounds[game.cur], rank = aRank(rankOf(R.card));
   const pick = (act, skip) => `<div class="pick">${names.map((nm, i) => i === skip ? '' :
     `<button class="pick-b" data-act="${act}" data-i="${i}">${avatar(nm)}<span>${esc(nm)}</span></button>`).join('')}</div>`;
-  if (!pend) return api.sheet({ title: `Qui a ${rank} ?`, sub: `Il donne ${sipsWord(R.row)}`, body: pick('py.from', -1) });
-  if (pend.to === undefined) return api.sheet({ title: `${esc(names[pend.from])} donne ${sipsWord(R.row)} à…`, body: pick('py.to', pend.from) });
+  if (!c && !pend) return api.sheet({ title: `Qui a ${rank} ?`, sub: `Il donne ${sipsWord(R.row)}`, body: pick('py.from', -1) });
+  if (!c && pend.to === undefined) return api.sheet({ title: `${esc(names[pend.from])} donne ${sipsWord(R.row)} à…`, body: pick('py.to', pend.from) });
+  const { from, to } = c || pend, checked = !!c && c.challenged;
+  const who = i => { const n = c && c.drinker === i ? c.sips : 0; return `<div class="who">${avatar(names[i])}<span class="who-n">${esc(names[i])}</span>${marksHtml({ done: n, total: n })}</div>`; };
   api.sheet({
-    title: `${esc(names[pend.to])}, tu bois ?`,
-    sub: `${esc(names[pend.from])} dit avoir ${rank}`,
-    body: `<p class="rule-p">Si tu cries « Menteur ! », l’app vérifie la main de ${esc(names[pend.from])} : le perdant boit <b>${sipsWord(2 * R.row)}</b>.</p>`,
-    foot: `<div class="btn-row"><button class="btn btn-secondary" data-act="py.resolve" data-c="0">Je bois ${R.row}</button>
-      <button class="btn btn-primary" data-act="py.resolve" data-c="1">Menteur !</button></div>`
+    title: `${esc(names[to])}, tu bois ?`,
+    sub: `${esc(names[from])} dit avoir ${rank}`,
+    body: `<div class="liar">${who(from)}<div class="lc" data-self>${checked ? proof(game, c) : cardHtml(null, { back: true, cls: 'big' })}</div>${who(to)}</div>
+      <p class="liar-t" role="status" data-swap="${c ? 1 : 0}"><span>${c ? claimLine(c, R, names)
+        : `Si tu cries « Menteur ! », l’app vérifie la main de ${esc(names[from])} : le perdant boit <b>${sipsWord(2 * R.row)}</b>.`}</span></p>`,
+    foot: checked ? '<button class="btn btn-primary" data-act="sheetClose">Continuer</button>'
+      : `<div class="btn-row"><button class="btn btn-secondary" data-act="py.resolve" data-c="0">Je bois ${R.row}</button>
+      <button class="btn btn-primary" data-act="py.resolve" data-c="1">Menteur !</button></div>`,
+    onClose: c ? () => api.render() : null
   });
+}
+
+/* La réponse est déjà enregistrée : on la montre. « Je bois » : les gorgées s'inscrivent et la feuille se referme.
+   « Menteur ! » : la carte hésite, se retourne, et les gorgées s'inscrivent chez celui qui perd.
+   On peut fermer la feuille à tout instant : l'écran, dessous, dit la même chose. */
+function answer(api, game, c) {
+  const show = () => claimSheet(api, game, c), close = () => { api.closeSheet(); api.render(); };
+  const at = s => document.querySelector(`#sheet ${s}`), dim = (t, s) => t.play(at(s), [{ opacity: 1 }, { opacity: .25 }], { duration: 165, fill: 'forwards' });
+  const loser = () => at(`.who:nth-child(${c.drinker === c.from ? 1 : 3})`), sips = (t, ms) => { for (let k = 0; k < c.sips; k++) drawMark(t, loser(), k, ms + 80 * k); };
+  if (!c.challenged) {
+    buzz(12);
+    if (!scene(t => { show(); dim(t, '.sh-foot'); sips(t, 160); t.at(900 + 80 * c.sips, close); })) close();
+    return;
+  }
+  const reveal = () => { show(); buzz([30, 60, 30]); };
+  const played = scene(t => {
+    const veils = [dim(t, '.liar-t'), dim(t, '.sh-foot')];
+    skippable(t, at('.sh-body'));
+    suspense(t, {
+      holder: at('.lc'), face: proof(game, c), around: document.querySelectorAll('#sheet .who'),
+      known: () => {
+        reveal();
+        veils.forEach(a => a.cancel());
+        if (at('.pc-no')) stroke(t, at('.pc-no path'), { ms: 240, delay: 90, ease: 'cubic-bezier(.5,0,.1,1)' });
+        t.play(loser().querySelector('.av'), [0, -5, 5, -3, 2, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 380, delay: 260 });
+        sips(t, 380);
+      }
+    });
+  });
+  if (!played) reveal();
 }
 
 export default {
@@ -156,9 +202,9 @@ export default {
   },
   progress(game) {
     const n = pyrCount(game), st = game.st;
-    if (st.phase === 'peek') return { total: n, ratio: 0, label: 'Distribution' };
-    if (st.phase === 'memory') return { total: n, ratio: 1, label: 'Test de mémoire' };
-    return { total: n, ratio: game.cur / n, label: `Carte ${game.cur + 1} sur ${n}` };
+    if (st.phase === 'peek') return { total: n, label: 'Distribution' };
+    if (st.phase === 'memory') return { total: n, label: 'Test de mémoire' };
+    return { total: n, label: `Carte ${game.cur + 1} sur ${n}` };
   },
   nextLabel: () => 'Reprendre',
   endStats(game, names) {
@@ -194,7 +240,7 @@ export default {
         Object.assign(game.st, { phase: 'memory', at: 0, open: false, wrong: [] });
       }
       fresh = true; buzz(12);
-      api.save(); api.render(true);
+      api.save(); api.render(game.st.phase !== 'play');
     }
     return {
       ...sipsActions(api),
@@ -215,11 +261,11 @@ export default {
       'py.from': d => { pend = { from: +d.i }; claimSheet(api, g()); },
       'py.to': d => { pend.to = +d.i; claimSheet(api, g()); },
       'py.resolve': d => {
-        const game = g(), R = game.rounds[game.cur];
-        const c = Y.claim(R, game.st.hands, pend.from, pend.to, d.c === '1');
-        pend = null;
-        buzz(c.res === 'drink' ? 12 : [30, 60, 30]);
-        api.closeSheet(); api.save(); api.render();
+        if (!pend) { if (performance.now() - answered > 400) settle(); return; }   // déjà répondu : on passe à la fin (un double toucher, non)
+        const game = g(), c = Y.claim(game.rounds[game.cur], game.st.hands, pend.from, pend.to, d.c === '1');
+        pend = null; answered = performance.now();
+        api.save();
+        answer(api, game, c);
       },
       'py.memShow': () => { const st = g().st; st.open = true; st.wrong = []; api.save(); api.render(); },
       'py.wrong': d => { const st = g().st, k = +d.k; st.wrong = st.wrong.includes(k) ? st.wrong.filter(x => x !== k) : [...st.wrong, k]; buzz(8); api.save(); api.render(); },

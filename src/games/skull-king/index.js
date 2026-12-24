@@ -46,10 +46,10 @@ function entryRow(game, R, i, name, step, total) {
   let sub, ctl;
   if (step === 'bid') {
     sub = `Total ${total}${isD ? ' · donne' : ''}`;
-    ctl = stepper({ value: e.bid, act: 'sk.bid', data: { i }, label: `Mise de ${name}`, max: R.cards });
+    ctl = stepper({ value: e.bid, act: 'sk.bid', data: { i }, label: `Mise de ${name}`, max: R.cards, fly: `b${i}` });
   } else {
     const s = SK.scoreEntry(e, R.cards, o);
-    sub = `Misé ${e.bid} · <b class="${s.pts >= 0 ? 'pos' : 'neg'}">${sign(s.pts)}</b>`;
+    sub = `Misé <span data-fly="b${i}">${e.bid}</span> · <b class="${s.pts >= 0 ? 'pos' : 'neg'}" data-roll>${sign(s.pts)}</b>`;
     ctl = stepper({ value: e.tricks, act: 'sk.tricks', data: { i }, label: `Plis de ${name}`, max: R.cards });
   }
   let extra = '';
@@ -60,7 +60,7 @@ function entryRow(game, R, i, name, step, total) {
     extra += `<div class="row-extra"><button class="chip ${b ? 'on' : ''}" data-act="sk.bonusOpen" data-i="${i}">${b ? `Bonus +${b}` : 'Ajouter un bonus'}</button></div>`;
   }
   return `<li class="prow">
-    <div class="prow-main">${avatar(name)}<div class="prow-txt"><span class="prow-n">${esc(name)}</span><span class="prow-s">${sub}</span></div>${ctl}</div>${extra}</li>`;
+    <div class="prow-main">${avatar(name)}<div class="prow-txt"><span class="prow-n">${esc(name)}</span><span class="prow-s" data-swap="${step}">${sub}</span></div>${ctl}</div>${extra}</li>`;
 }
 
 function destroyedRow(game, R, act, data = {}) {
@@ -91,7 +91,7 @@ function roundScreen(api, game) {
   let bar;
   if (step === 'bid') {
     const sum = R.e.reduce((a, e) => a + e.bid, 0);
-    body += `<p class="hint center">Total misé : <b>${sum}</b> pour ${plural(R.cards, 'pli', 'plis')}${SK.hasGhost(game.options, game.playerIds.length) ? ' · Barbe Grise joue la 3ᵉ main' : ''}</p>`;
+    body += `<p class="hint center">Total misé : <b data-roll>${sum}</b> pour ${plural(R.cards, 'pli', 'plis')}${SK.hasGhost(game.options, game.playerIds.length) ? ' · Barbe Grise joue la 3ᵉ main' : ''}</p>`;
     bar = `<button class="btn btn-primary" data-act="sk.step" data-v="tricks">Passer aux plis ${icon('next', 20)}</button>`;
   } else {
     const st = trickStatus(game, R);
@@ -118,7 +118,7 @@ function openBonusSheet(api, game, i) {
   api.sheet({
     title: `Bonus · ${esc(api.names(game)[i])}`,
     body: bonusSheetBody(game, e, 'sk.bonus', { i }),
-    foot: `<button class="btn btn-primary" data-act="sheetClose">OK · ${SK.bonusOf(e, game.options) ? '+' + SK.bonusOf(e, game.options) : 'aucun bonus'}</button>`,
+    foot: `<button class="btn btn-primary" data-act="sheetClose">OK · ${SK.bonusOf(e, game.options) ? `<span data-roll>+${SK.bonusOf(e, game.options)}</span>` : 'aucun bonus'}</button>`,
     onClose: () => api.render()
   });
 }
@@ -132,8 +132,8 @@ function editorBody(api, game, draft) {
     const e = R.e[i], s = SK.scoreEntry(e, R.cards, o), b = SK.bonusOf(e, o);
     const open = draft.open[i];
     return `<section class="card ed">
-      <div class="prow-main">${avatar(n)}<div class="prow-txt"><span class="prow-n">${esc(n)}</span><span class="prow-s">Total ${draft.after[i]}</span></div>
-        <span class="pts ${s.pts >= 0 ? 'pos' : 'neg'}">${sign(s.pts)}</span></div>
+      <div class="prow-main">${avatar(n)}<div class="prow-txt"><span class="prow-n">${esc(n)}</span><span class="prow-s">Total <span data-roll>${draft.after[i]}</span></span></div>
+        <span class="pts ${s.pts >= 0 ? 'pos' : 'neg'}" data-roll>${sign(s.pts)}</span></div>
       <div class="ed-row"><span>Mise</span>${stepper({ value: e.bid, act: 'sk.ed', data: { i, k: 'bid' }, label: `Mise de ${n}`, max: R.cards })}</div>
       <div class="ed-row"><span>Plis</span>${stepper({ value: e.tricks, act: 'sk.ed', data: { i, k: 'tricks' }, label: `Plis de ${n}`, max: R.cards })}</div>
       ${o.wager ? `<div class="ed-row">${segmented([[0, 'Sans pari'], [10, 'Pari 10'], [20, 'Pari 20']], e.wager, 'sk.edWager', 'Pari de ' + n, { i })}</div>` : ''}
@@ -195,7 +195,7 @@ export default {
   roundHead(game, r) { const c = game.rounds[r].cards; return { label: `M${r + 1}`, sub: `${c} c.`, long: plural(c, 'carte', 'cartes') }; },
   progress(game) {
     const total = game.rounds.length;
-    return { total, ratio: Math.min(game.cur, total) / total, label: `Manche ${Math.min(game.cur + 1, total)} sur ${total}` };
+    return { total, label: `Manche ${Math.min(game.cur + 1, total)} sur ${total}` };
   },
   nextLabel(game) {
     const R = game.rounds[game.cur];
@@ -228,7 +228,7 @@ export default {
     const changed = () => { api.save(); api.render(); };
     const draftChanged = () => api.editorRefresh();
     return {
-      'sk.step': d => { g().step = d.v; api.save(); api.render(true); },
+      'sk.step': d => { g().step = d.v; api.save(); api.render(); },
       'sk.bid': d => { const e = R().e[d.i]; e.bid = Math.max(0, Math.min(R().cards, e.bid + +d.d)); changed(); },
       'sk.tricks': d => { const e = R().e[d.i]; e.tricks = Math.max(0, Math.min(R().cards, e.tricks + +d.d)); changed(); },
       'sk.wager': d => { R().e[d.i].wager = +d.v; changed(); },
