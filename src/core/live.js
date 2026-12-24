@@ -154,7 +154,7 @@ function ghost(el) {
   g.removeAttribute('id');
   g.dataset.fx = '';
   g.setAttribute('aria-hidden', 'true');
-  Object.assign(g.style, { position: 'absolute', margin: 0, width: `${r.width}px`, pointerEvents: 'none' });
+  Object.assign(g.style, { position: 'absolute', margin: 0, width: `${r.width}px`, pointerEvents: 'none', opacity: getComputedStyle(el).opacity });
   return g;
 }
 /** Le calque où passent les copies d'un bloc : elles le suivent s'il bouge. */
@@ -210,7 +210,7 @@ function settleInto(root, was, job, fly, hold) {
       g.querySelectorAll('[data-fly]').forEach(x => { if (fly.some(f => f.key === x.dataset.fly)) x.style.visibility = 'hidden'; });
       el.parentNode.appendChild(g);
       t.clean(() => g.remove());
-      t.play(g, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-9px)' }], { duration: MS.out, delay: delay * .6, fill: 'both' }).onfinish = () => g.remove();
+      t.play(g, [{ opacity: g.style.opacity, transform: 'none' }, { opacity: 0, transform: 'translateY(-9px)' }], { duration: MS.out, delay: delay * .6, fill: 'both' }).onfinish = () => g.remove();
       t.play(el, [{ opacity: 0, transform: 'translateY(9px)' }, { opacity: 1, transform: 'none' }], { duration: MS.in, delay: 130 + delay, easing: EASE.in });
     });
     fly.forEach(x => {
@@ -262,6 +262,23 @@ function leave(t, el, host, old, fly, hold) {
   layer.className = 'wiper';
   w.appendChild(layer);
   wipe(t, layer, +w.dataset.wipe);
+}
+
+/** Une feuille ouverte change de hauteur en glissant ; ses boutons du bas, s'ils restent, ne bougent pas. */
+let stretching = null;
+export function stretch(sheet, change) {
+  const edge = () => sheet.getBoundingClientRect().top, foot = () => sheet.querySelector(':scope > .sh-foot'), was = edge(), had = foot();
+  if (stretching) stretching.stop();
+  change();
+  sheet.getAnimations().forEach(a => a.finish());   // elle s'ouvrait encore : on repart de là où on la voit
+  const d = was - edge();
+  if (Math.abs(d) < 1) return;
+  stretching = scene(t => {
+    const slide = (el, k) => t.spring(el, S.souple, p => ({ transform: `translateY(${(k * d * (1 - p)).toFixed(2)}px)` }));
+    t.clean(() => { stretching = null; });
+    slide(sheet, 1);
+    if (had && had === foot()) slide(had, -1);
+  });
 }
 
 /** Une carte (ou la barre du bas) qui grandit ou rétrécit : son fond suit, au lieu de sauter. */

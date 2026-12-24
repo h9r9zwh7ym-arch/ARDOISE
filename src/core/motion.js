@@ -132,7 +132,7 @@ export function scene(build, { big = false } = {}) {
 export const settleBig = () => [...scenes].forEach(t => { if (t.big) t.finish(); });
 /** Termine tout ce qui bouge (écran quitté, app en arrière-plan). */
 export function settle() {
-  [...scenes].forEach(t => t.finish());
+  for (let k = 0; k < 4 && scenes.size; k++) [...scenes].forEach(t => t.finish());   // une dernière étape peut en lancer une autre
   [...rolling.values()].forEach(r => r.end());
 }
 
@@ -319,8 +319,10 @@ export function stroke(take, path, { ms = MS.mark, delay = 0, ease = EASE.mark }
 /** `back`, `face` : les deux côtés, posés au même endroit ; `ms` : le premier quart de tour, puis le second ; `lift` : de combien elle se soulève. */
 export function turn(take, back, face, { delay = 0, ms = [190, 420], lift = 0 } = {}) {
   const at = (deg, up) => ({ transformOrigin: '50% 50%', transform: `perspective(1400px) translateY(${-up}px) rotateY(${deg}deg)` });
-  take.play(back, [at(0, 0), at(90, lift)], { duration: ms[0], delay, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' });
-  take.play(face, [at(-90, lift), at(0, 0)], { duration: ms[1], delay: delay + ms[0], easing: 'cubic-bezier(.15,.75,.25,1)' });
+  return [
+    take.play(back, [at(0, 0), at(90, lift)], { duration: ms[0], delay, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' }),
+    take.play(face, [at(-90, lift), at(0, 0)], { duration: ms[1], delay: delay + ms[0], easing: 'cubic-bezier(.15,.75,.25,1)' })
+  ];
 }
 
 /* ═══ Effacer ═══ Un coup d'éponge : elle rend au fond sa couleur, et sa trace humide sèche derrière elle. */

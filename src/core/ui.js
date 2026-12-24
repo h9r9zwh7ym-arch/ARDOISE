@@ -1,6 +1,7 @@
 /* Briques d'interface partagées par le noyau et les modules de jeu.
    Les boutons portent data-act="nom" ; un seul écouteur appelle l'action enregistrée. */
-import { update } from './live.js';
+import { update, stretch } from './live.js';
+import { settle } from './motion.js';
 export { update, setTally } from './live.js';   // mise à jour ciblée d'un morceau d'écran, pour les jeux
 
 const ACTIONS = {};
@@ -178,18 +179,20 @@ export function openSheet({ title, sub = '', body, foot = '', onClose = null }) 
     <header class="sh-hd"><div class="sh-tt"><h2>${fr(title)}</h2>${sub ? `<p>${sub}</p>` : ''}</div>
     <button class="icon-btn" data-act="sheetClose" aria-label="Fermer">${icon('close')}</button></header>
     <div class="sh-body">${body}</div>${foot ? `<footer class="sh-foot">${foot}</footer>` : ''}`;
-  // la même feuille, redessinée après un choix : elle se met à jour sur place
-  if (wasOpen && sheetTitle === title) update(sh, html);
-  else {
+  const fill = () => {
+    // la même feuille, redessinée après un choix : elle se met à jour sur place
+    if (wasOpen && sheetTitle === title) { update(sh, html); return; }
     const scroll = wasOpen ? sh.querySelector('.sh-body').scrollTop : 0;
     sh.innerHTML = html;
+    sh.classList.add('on');
     sh.querySelector('.sh-body').scrollTop = scroll;
-  }
+  };
+  // une autre est encore à l'écran (ouverte, ou qui descend) : celle-ci part de sa hauteur
+  if (sh.getBoundingClientRect().top < innerHeight) stretch(sh, fill); else fill();
   sheetTitle = title;
   sheetClose = onClose;
   if (!wasOpen) {
     document.getElementById('scrim').classList.add('on');
-    sh.classList.add('on');
     sh.setAttribute('aria-hidden', 'false');
     document.body.classList.add('locked');
   }
@@ -197,6 +200,7 @@ export function openSheet({ title, sub = '', body, foot = '', onClose = null }) 
 export function closeSheet(silent) {
   const sh = document.getElementById('sheet');
   if (!sh.classList.contains('on')) return;
+  settle();   // ce qui s'y jouait se termine : elle se referme sur son dernier état
   sh.classList.remove('on'); sh.setAttribute('aria-hidden', 'true');
   document.getElementById('scrim').classList.remove('on');
   document.body.classList.remove('locked');
@@ -239,6 +243,7 @@ function installSheetDrag() {
     const dy = e.clientY - d.y0;
     d.dy = dy > 0 ? dy : dy / 6;   // vers le haut : simple résistance
     if (Math.abs(d.dy) < 3) return;
+    if (!sh.classList.contains('drag')) sh.getAnimations().forEach(a => a.finish());   // elle suit le doigt, même si elle glissait encore
     sh.classList.add('drag');
     sh.style.transform = `translateY(${d.dy}px)`;
     scrim.style.opacity = String(Math.max(0, 1 - Math.max(0, d.dy) / d.h));

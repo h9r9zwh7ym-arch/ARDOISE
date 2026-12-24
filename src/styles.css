@@ -394,9 +394,10 @@ button.row:active, a.row:active { opacity: .7; }
 .scrim { position: fixed; inset: 0; z-index: 80; background: rgba(15, 20, 25, .5); opacity: 0; pointer-events: none; transition: opacity .22s; }
 .scrim.on { opacity: 1; pointer-events: auto; }
 .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; max-width: 520px; margin: 0 auto; max-height: 90vh; display: flex; flex-direction: column;
-  background: var(--bg); border-radius: 26px 26px 0 0; box-shadow: var(--shadow-lg); transform: translateY(105%); transition: transform .3s cubic-bezier(.2, .9, .2, 1); visibility: hidden; }
-.sheet.on { transform: none; visibility: visible; }
+  background: var(--bg); border-radius: 26px 26px 0 0; box-shadow: var(--shadow-lg); transform: translateY(105%); transition: transform .3s cubic-bezier(.2, .9, .2, 1), visibility 0s .3s; visibility: hidden; pointer-events: none; }   /* refermée, elle se voit encore descendre, sans rien retenir */
+.sheet.on { transform: none; visibility: visible; pointer-events: auto; transition-delay: 0s; }
 .sheet.drag { transition: none; }
+.sheet::after { content: ''; position: absolute; top: calc(100% - 1px); left: 0; right: 0; height: 60vh; background: inherit; }   /* sous la feuille, quand elle glisse */
 .sh-grab { position: relative; width: 40px; height: 5px; border-radius: 3px; background: var(--line-2); margin: 8px auto 0; flex-shrink: 0; }
 .sh-grab::before { content: ''; position: absolute; inset: -10px -80px -6px; }
 .sh-grab, .sh-hd { touch-action: none; -webkit-user-select: none; user-select: none; }
@@ -405,7 +406,7 @@ button.row:active, a.row:active { opacity: .7; }
 .sh-tt h2 { font-family: var(--display); font-weight: 600; font-size: 24px; font-variation-settings: 'SOFT' 100; line-height: 1.2; }
 .sh-tt p { font-size: 13.5px; color: var(--muted); font-weight: 600; }
 .sh-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 2px 20px 20px; display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain; }
-.sh-foot { display: flex; flex-direction: column; gap: 10px; padding: 12px 20px calc(var(--safe-b) + 14px); border-top: 1px solid var(--line); }
+.sh-foot { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 20px calc(var(--safe-b) + 14px); background: var(--bg); border-top: 1px solid var(--line); }
 .card.ed { padding: 12px 14px; }
 .ed-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; font-size: 15.5px; font-weight: 700; color: var(--ink-2); }
 .ed-row .seg { flex: 1; }
@@ -473,7 +474,7 @@ button.row:active, a.row:active { opacity: .7; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes knock { 30% { transform: scale(1.09) rotate(-2.5deg); } }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
 }
 
 /* ═══ Saisie d'un score (Skyjo) ═══ */
@@ -641,14 +642,30 @@ button.row:active, a.row:active { opacity: .7; }
 .pyr .pc.done { opacity: .5; box-shadow: none; }
 .pyr .pc.hl { transform: translateY(-2px); }
 .py-cur { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.py-c { display: flex; }
 .py-cur .pc.big { width: 96px; } .py-cur .pc.big .pc-s { font-size: 44px; }
 .py-what { display: flex; flex-direction: column; gap: 4px; }
 .py-what b { font-family: var(--display); font-weight: 600; font-size: 26px; line-height: 1.15; font-variation-settings: 'SOFT' 100; max-width: 170px; }
-.claims .claim { padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 1.45; color: var(--ink-2);
-  animation: rise .35s ease-out both; }
+.claims .claim { padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 1.45; color: var(--ink-2); }
 .claims .claim:last-child { border-bottom: none; }
 .claims .claim b { color: var(--ink); }
 .claims .claim.bluff, .claims .claim.true { color: var(--ink); }
+/* « Menteur ! » : la carte annoncée, de dos, entre celui qui l'annonce et celui qui répond */
+.liar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 8px; padding: 26px 0 8px; }
+.who { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; font-size: 16px; font-weight: 700; }
+.who .av { width: 56px; height: 56px; font-size: 22px; }
+.who-n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who .marks { justify-content: center; gap: 4px 6px; min-height: 26px; }
+.who .marks svg { width: 34px; height: 26px; }
+.lc { position: relative; display: flex; }
+.lc::before { content: ''; position: absolute; left: 6%; right: 6%; bottom: -6px; height: 26px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .28), transparent); }
+.pc-f { position: absolute; inset: 0; display: flex; }
+.pc.pale > span { opacity: .22; }
+.pc-no { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pc-no path { fill: none; stroke: currentColor; stroke-width: 5.5; stroke-linecap: round; }
+.pc-f .pc-no { display: none; }   /* la rature s'inscrit une fois la carte posée */
+.liar-t { display: flex; align-items: center; justify-content: center; min-height: 72px; font-size: 15.5px; line-height: 1.5; color: var(--ink-2); text-align: center; }
+.liar-t b { color: var(--ink); font-weight: 800; }
 .pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
 .pick-b { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; min-height: 88px;
   border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); font-weight: 700; font-size: 15px; }
