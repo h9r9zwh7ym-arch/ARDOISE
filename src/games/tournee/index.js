@@ -9,7 +9,9 @@
 import * as T from './logic.js';
 import { CARDS, TYPES, PACKS } from './cards.js';
 import { RULES_HTML } from './rules-fr.js';
-import { icon, plural, buzz, flyOut, fr } from '../../core/ui.js';
+import { icon, plural, buzz, fr } from '../../core/ui.js';
+import { deal, throwCard, bringBack, reveal } from '../../core/deck.js';
+import { clamp, wiping } from '../../core/motion.js';
 
 /** Durée d'une tournée : nombre de cartes (une carte prend une petite minute, discussion comprise). */
 const LENGTHS = {
@@ -72,8 +74,6 @@ const COUNTED = {
   couette: ['question coquine', 'questions coquines']
 };
 
-let anim = '';   // 'in' (carte suivante) ou 'back' (précédente)
-
 /* Chrono intégré à certaines cartes (7 secondes, débat) : un seul à la fois, arrêté en changeant de carte. */
 let ticking = null;
 function stopTimer() { if (ticking) { clearTimeout(ticking); ticking = null; } }
@@ -97,47 +97,67 @@ function startTimer(el, s) {
 
 /* Carte trop longue pour l'écran (petit téléphone, longue consigne) : on resserre la carte (marges, aide masquée),
    puis on réduit le texte, au plus jusqu'à 18 px, jusqu'à ce qu'elle tienne au-dessus de la barre du bas.
-   Les consignes et options suivent (tailles en em). Au pire, la carte défile. */
-function fitCard() {
-  const card = document.querySelector('.tc'), x = card && card.querySelector('.tc-x'), bar = document.getElementById('bar');
+   Les consignes et options suivent (tailles en em). Au pire, la carte défile.
+   Sous la carte : les bords du paquet, ou le rappel « règles en cours », qui doit rester visible. */
+const BELOW = 18, RULES = 81;
+function fitCard(card, rules) {
+  const x = card.querySelector('.tc-x'), bar = document.getElementById('bar');
   if (!x || !bar) return;
-  const absTop = el => { let t = 0; for (; el; el = el.offsetParent) t += el.offsetTop; return t; };   // sans l'animation d'entrée
-  const top = absTop(card), link = document.querySelector('#view > [data-act="to.rules"]');
-  // sous la carte : le paquet (18 px), ou le rappel « règles en cours », qui doit rester visible au-dessus de la barre
-  const below = link ? absTop(link) + link.offsetHeight - (top + card.offsetHeight) + 8 : 18;
-  const room = innerHeight - bar.offsetHeight - (top - scrollY) - below;
+  let top = 0;
+  for (let e = card.closest('.deck'); e; e = e.offsetParent) top += e.offsetTop;   // sans l'animation d'entrée
+  const room = innerHeight - bar.offsetHeight - (top - scrollY) - (rules ? RULES : BELOW);
   if (card.offsetHeight > room) card.classList.add('tc-tight');
   for (let size = 26; card.offsetHeight > room && size >= 18; size--) x.style.fontSize = `${size}px`;
 }
 
-function draw(api, game) {
-  const c = T.next(game.st, { byId, names: api.names(game), level: game.options.level, allow: allow(game), refill: () => T.makeOrder(cardsFor(game), loadSeen()) });
+/** Ce que montre une partie : la carte, son numéro, et combien on en devine dessous (le paquet s'amincit à la fin). */
+function look(st, lim) {
+  const c = st.shown[st.cur], k = st.shown.slice(0, st.cur + 1).filter(x => x.t !== 'end').length;
+  const last = !!lim && k >= lim && st.cur === st.shown.length - 1;
+  return { c, k, last, edges: last || (c && c.t === 'end') ? 0 : lim ? clamp(lim - k, 1, 2) : 2, rules: st.active.length };
+}
+const drawing = (api, game) => ({ byId, names: api.names(game), level: game.options.level, allow: allow(game), refill: () => T.makeOrder(cardsFor(game), loadSeen()) });
+/* La carte d'après est tirée dès qu'on affiche celle-ci : on la voit monter quand on tire celle du dessus.
+   Elle n'entre dans la partie qu'au moment où l'on y passe. */
+let ahead = null;
+function advance(api, game) {
+  const known = ahead && ahead.from === game.st && ahead.cur === game.st.cur ? ahead : null;
+  if (known) game.st = known.st;
+  const c = known ? known.card : T.next(game.st, drawing(api, game));
   if (c && c.t !== 'end') markSeen(c.id);
   return c;
 }
 
-function roundScreen(api, game) {
-  const st = game.st, c = st.shown[st.cur], lim = limitOf(game);
-  const k = st.shown.slice(0, st.cur + 1).filter(x => x.t !== 'end').length;
-  const rules = st.active.length;
-  // le paquet s'amincit : plus de carte dessous à la dernière carte de la partie
-  const last = c && (c.t === 'end' || (lim && k >= lim && st.cur === st.shown.length - 1));
-  const html = c ? `
-    <div class="deck ${last ? 'last' : ''}"><div class="tc tc-${c.t} ${BADGE[c.p] ? 'tc-hot' : ''} ${anim}" data-act="to.next" data-swipe-l="to.next" ${st.cur > 0 ? 'data-swipe-r="to.back"' : ''}>
+const cardHtml = (c, attrs = '') => `<div class="tc tc-${c.t} ${BADGE[c.p] ? 'tc-hot' : ''}" ${attrs}>
       <span class="tc-k">${BADGE[c.p] ? `${icon('flame', 18)}${BADGE[c.p]}${c.t === c.p ? '' : ` · ${TYPES[c.t]}`}` : `${icon(ICON[c.t] || 'cards', 18)}${TYPES[c.t]}`}</span>
       <span class="tc-x">${fr(c.html)}</span>
       <span class="tc-h" aria-hidden="true">Touchez ou glissez pour continuer</span>
-    </div></div>
-    ${rules ? `<button class="link center" data-act="to.rules">${icon('alert', 16, 'style="display:inline;vertical-align:-3px"')} ${plural(rules, 'règle en cours', 'règles en cours')}</button>` : ''}`
+    </div>`;
+
+function roundScreen(api, game, fresh) {
+  stopTimer();   // la carte est redonnée telle quelle
+  const st = game.st, lim = limitOf(game), { c, k, last, edges, rules } = look(st, lim);
+  const p = c && !last ? T.peek(st, drawing(api, game)) : null, next = p && look(p.st, lim);
+  ahead = p && { ...p, from: st, cur: st.cur };
+  const html = c ? `
+    <div class="deck" data-self data-key="c${st.cur}" data-edges="${edges}">${cardHtml(c, `data-act="to.next" data-swipe-l="to.next" ${st.cur > 0 ? 'data-swipe-r="to.back"' : ''}`)}
+    ${next ? `<template data-edges="${next.edges}">${cardHtml(next.c)}</template>` : ''}</div>
+    ${rules ? `<button class="link center" data-act="to.rules">${icon('alert', 16, 'style="display:inline;vertical-align:-3px"')} <span data-roll>${rules}</span> ${rules > 1 ? 'règles en cours' : 'règle en cours'}</button>` : ''}`
     : '<div class="empty"><p>Plus de cartes disponibles avec ces réglages.</p></div>';
-  anim = '';
   return {
-    title: lim ? `Carte ${k} sur ${lim}` : `Carte ${k}`, sub: 'Tournée',
+    live: true,
+    title: `Carte <span data-roll>${k}</span>${lim ? ` sur ${lim}` : ''}`, sub: 'Tournée',
     right: `<button class="icon-btn" data-act="menu" aria-label="Options de la partie">${icon('more')}</button>`,
     body: `${lim ? `<div class="track" aria-hidden="true"><i style="width:${Math.min(1, k / lim) * 100}%"></i></div>` : ''}${html}`,
-    after: fitCard,
+    after: (live, { bare } = {}) => {
+      const deck = document.querySelector('#view > .deck');
+      if (!deck) return;
+      fitCard(deck.querySelector('.tc'), rules);
+      // après un coup d'éponge, le paquet attend que l'écran soit là pour se mélanger
+      deal(deck, { fit: el => fitCard(el, next && next.rules), fresh, wait: bare ? wiping(innerHeight).ms + 200 : 240 });
+    },
     bar: `<div class="tc-nav"><button class="btn btn-secondary" data-act="to.back" aria-label="Carte précédente" ${st.cur > 0 ? '' : 'disabled'}>${icon('back', 22)}</button>
-      <button class="btn btn-primary" data-act="to.next">${lim && k >= lim && st.cur === st.shown.length - 1 ? 'Terminer la tournée' : 'Carte suivante'} ${icon('next', 20)}</button></div>`
+      <button class="btn btn-primary" data-act="to.next">${last ? 'Terminer la tournée' : 'Carte suivante'} ${icon('next', 20)}</button></div>`
   };
 }
 
@@ -197,30 +217,29 @@ export default {
     };
   },
   roundScreen(api, game) {
-    if (game.st.cur < 0) { draw(api, game); api.save(); }   // première carte
-    return roundScreen(api, game);
+    const fresh = game.st.cur < 0;
+    if (fresh) { advance(api, game); api.save(); }   // première carte
+    return roundScreen(api, game, fresh);
   },
   editorBody: () => ({ body: '', status: { ok: true, html: '' } }),
 
   actions(api) {
     const g = () => api.game();
     return {
-      // la carte jouée part vers la gauche (copie animée) pendant que la suivante remonte du paquet
       'to.next': () => {
-        stopTimer();
-        const game = g(), st = game.st, lim = limitOf(game), card = document.querySelector('.tc');
-        if (lim && T.playedCount(st) >= lim && st.cur === st.shown.length - 1) { flyOut(card, -1); api.endGame(game); return; }
-        const c = draw(api, game);
-        if (!c) { if (card) card.style.transform = ''; api.toast('Plus de cartes avec ces réglages'); return; }
-        flyOut(card, -1);
-        anim = 'in'; buzz(c.t === 'virus' || c.t === 'end' ? [20, 40, 20] : 8);
+        if (reveal()) return;   // le paquet se mélange encore : d'abord la première carte
+        const game = g();
+        if (look(game.st, limitOf(game)).last) { throwCard(); api.endGame(game); return; }
+        const c = advance(api, game);
+        if (!c) { api.toast('Plus de cartes avec ces réglages'); return; }
+        throwCard();
+        buzz(c.t === 'virus' || c.t === 'end' ? [20, 40, 20] : 8);
         api.save(); api.render();
       },
       'to.back': () => {
-        stopTimer();
         const game = g(); if (game.st.cur <= 0) return;
-        flyOut(document.querySelector('.tc'), 1);
-        T.back(game.st); anim = 'back'; api.save(); api.render();
+        bringBack();
+        T.back(game.st); api.save(); api.render();
       },
       'to.timer': (d, el) => startTimer(el, +d.s || 7),
       // question secrète : visible tant que le doigt appuie (ui.js, data-hold) ; au clavier, Entrée l'affiche ou la cache

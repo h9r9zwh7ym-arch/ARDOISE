@@ -5,7 +5,8 @@
      data-fly="clé"      ce nombre voyage jusqu'à l'élément qui porte ensuite la même clé (la mise, du compteur au nom) ;
      data-swap="étape"   ce texte est remplacé en douceur quand l'étape change ;
      data-key="…"        retrouve un élément d'un affichage à l'autre, même s'il a changé de place ;
-     data-wipe="300"     s'il s'en va, ce bloc est d'abord essuyé à sa place (ici, au bout de 300 ms).
+     data-wipe="300"     s'il s'en va, ce bloc est d'abord essuyé à sa place (ici, au bout de 300 ms) ;
+     data-self           ce bloc s'anime lui-même (un paquet de cartes) : il arrive et s'en va sans effet.
    data-fx marque les copies de passage : jamais comparées au nouvel écran, toujours retirées à la fin.
    Les classes « fx-… » accompagnent ces copies ; elles survivent à une mise à jour. */
 import { still, scene, rollAll, write, rolled, photo, flight, stroke, wipe, wiping, S, MS, EASE } from './motion.js';
@@ -57,7 +58,7 @@ function children(parent, next, job) {
   });
   old.forEach(x => {
     if (used.has(x)) return;
-    if (job.was && job.was.places.has(x)) job.gone.push({ el: x, host: parent });
+    if (job.was && job.was.places.has(x) && !x.matches('[data-self]')) job.gone.push({ el: x, host: parent });
     x.remove();
   });
   let ref = real(parent)[0] || null;
@@ -277,7 +278,7 @@ function resize(t, box, h0, h1, delay = 0) {
 
 /** Ce qui arrive à l'écran monte doucement à sa place (ou suit le bloc du dessus, s'il bouge). */
 function appear(nodes, lag, hold) {
-  const list = nodes.filter(n => n.isConnected && !n.closest('[data-fx], svg') && !getComputedStyle(n).display.startsWith('inline')).slice(0, 24);
+  const list = nodes.filter(n => n.isConnected && !n.closest('[data-fx], [data-self], svg') && !getComputedStyle(n).display.startsWith('inline')).slice(0, 24);
   if (list.length) scene(t => list.forEach(n => {
     const d = lag ? lag(n) : 0;
     t.play(n, [{ opacity: 0 }, { opacity: 1 }], { duration: MS.in, delay: hold + 60, easing: EASE.in });

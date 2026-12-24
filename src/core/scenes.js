@@ -8,7 +8,7 @@ const live = () => document.querySelector('.app');
 const one = (root, s) => (root ? root.querySelector(s) : null), all = (root, s) => [...root.querySelectorAll(s)];
 const rect = e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
 /** Une couche de passage : muette, elle laisse passer le doigt. */
-function pane(cls) {
+export function pane(cls) {
   const e = document.createElement('div');
   e.className = cls;
   e.dataset.fx = '';
@@ -16,7 +16,8 @@ function pane(cls) {
   e.inert = true;
   return e;
 }
-const mute = e => ['id', 'data-act', 'data-input', 'data-enter'].forEach(k => e.removeAttribute(k));
+/** Une copie ne répond à rien. */
+export const mute = e => ['id', 'data-act', 'data-input', 'data-enter', 'data-hold', 'data-swipe-l', 'data-swipe-r'].forEach(k => e.removeAttribute(k));
 
 /** Photo de l'écran, posée à la même place, au même défilement ; ce qui bougeait est figé là où il en était. */
 export function shot() {
@@ -51,7 +52,7 @@ const shift = (own, a, b) => p => ({
 /** Ce qui arrive à l'écran. */
 const enter = (t, e, delay, from, duration = 360) => t.play(e, [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration, delay, easing: EASE.in });
 /** Un toucher sur `el` passe tout de suite à la fin, sans rien déclencher dessous ; `until` : jusqu'à quel moment. */
-function skippable(t, el, until) {
+export function skippable(t, el, until) {
   const skip = () => { noClick(); t.finish(); }, off = () => el.removeEventListener('pointerdown', skip);
   el.addEventListener('pointerdown', skip);
   t.clean(off);

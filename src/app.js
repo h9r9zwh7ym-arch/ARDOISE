@@ -11,6 +11,7 @@ import {
   toast, openSheet, closeSheet, shake, buzz, shortDate, warmDates, ask, run, setErrorHandler, fr
 } from './core/ui.js';
 import { still, scene, settle, settleBig } from './core/motion.js';
+import { installDeck } from './core/deck.js';
 import { update } from './core/live.js';
 import { progressParts, marksHtml, drawMark } from './core/tally.js';
 import { playBoard, jumpBoard } from './core/board.js';
@@ -149,7 +150,7 @@ function paint(opts = {}) {
   keepAwake(['game', 'round'].includes(route.name));
   // les animations d'après affichage sont un plus : une erreur dedans ne casse pas l'écran ; si l'écran a déjà changé, on les oublie
   const turn = ++painted;
-  if (s.after) requestAnimationFrame(() => { if (turn === painted) try { s.after(live); } catch (e) { console.error(e); } });
+  if (s.after) requestAnimationFrame(() => { if (turn === painted) try { s.after(live, opts); } catch (e) { console.error(e); } });
 }
 
 /* ═══════════════ Filets de sécurité ═══════════════
@@ -456,7 +457,7 @@ const SCREENS = {
     const g = gameById(p.id);
     if (!g || g.status === 'done' || !modOf(g)) return SCREENS.home();
     const s = modOf(g).roundScreen(api, g);
-    if (isDrink(modOf(g))) s.live = false;   // jeux de cartes : chaque carte est redonnée
+    if (isDrink(modOf(g)) && !s.live) s.live = false;   // jeux de cartes : chaque carte est redonnée
     s.back = isFree(modOf(g)) ? backFrom(p) : { to: 'game', id: g.id, label: isDrink(modOf(g)) ? 'Gorgées' : 'Classement' };
     return s;
   },
@@ -1421,6 +1422,7 @@ async function importFile(f) {
 
 /* ═══════════════ Démarrage ═══════════════ */
 installDispatcher();
+installDeck(document);
 installChartTips();
 applyTheme();
 render();

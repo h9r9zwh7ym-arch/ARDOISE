@@ -212,4 +212,9 @@ export function next(st, { byId, names, level = 'normal', allow = () => true, rn
   }
   return null;
 }
+/** La carte d'après, tirée d'avance sur une copie : { card, st }, où `st` est la partie une fois qu'on y est ; null s'il n'y en a plus. */
+export function peek(st, opts) {
+  const copy = JSON.parse(JSON.stringify(st)), card = next(copy, opts);
+  return card && { card, st: copy };
+}
 export function back(st) { st.cur = Math.max(0, st.cur - 1); return st.shown[st.cur]; }

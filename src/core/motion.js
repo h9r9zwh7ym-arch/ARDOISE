@@ -315,6 +315,14 @@ export function stroke(take, path, { ms = MS.mark, delay = 0, ease = EASE.mark }
   ], { duration: ms, delay, easing: ease });
 }
 
+/* ═══ Retourner ═══ Une carte pivote jusqu'à la tranche, puis son autre face finit le tour. */
+/** `back`, `face` : les deux côtés, posés au même endroit ; `ms` : le premier quart de tour, puis le second ; `lift` : de combien elle se soulève. */
+export function turn(take, back, face, { delay = 0, ms = [190, 420], lift = 0 } = {}) {
+  const at = (deg, up) => ({ transformOrigin: '50% 50%', transform: `perspective(1400px) translateY(${-up}px) rotateY(${deg}deg)` });
+  take.play(back, [at(0, 0), at(90, lift)], { duration: ms[0], delay, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' });
+  take.play(face, [at(-90, lift), at(0, 0)], { duration: ms[1], delay: delay + ms[0], easing: 'cubic-bezier(.15,.75,.25,1)' });
+}
+
 /* ═══ Effacer ═══ Un coup d'éponge : elle rend au fond sa couleur, et sa trace humide sèche derrière elle. */
 /** Combien de passages pour une telle hauteur, et au bout de combien de temps tout est effacé. */
 export const wiping = h => { const n = clamp(Math.round(h / 130), 1, 4); return { n, ms: 115 * (n - 1) + 320 }; };

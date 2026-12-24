@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CARDS, TYPES, PACKS } from '../src/games/tournee/cards.js';
-import { slotsOf, makeOrder, pickPlayers, resolve, rollSips, makeState, next, back, playedCount, MAX_ACTIVE, templ, RULE, TIMER, words, fits, startBlock } from '../src/games/tournee/logic.js';
+import { slotsOf, makeOrder, pickPlayers, resolve, rollSips, makeState, next, peek, back, playedCount, MAX_ACTIVE, templ, RULE, TIMER, words, fits, startBlock } from '../src/games/tournee/logic.js';
 
 const byId = id => CARDS.find(c => c.id === id);
 const packOf = c => c.p || 'soiree';
@@ -268,4 +268,18 @@ test('« Commencer » attend qu’au moins un des jeux choisis se joue à ce nom
   assert.equal(startBlock(['nous', 'podium'], 3), 'Aucun jeu pour 3 joueurs');
   assert.equal(startBlock(['nous', 'podium'], 2), null);
   assert.equal(startBlock(['nous', 'podium'], 4), null);
+});
+
+test('La carte d’après est tirée d’avance, sans rien changer à la partie', () => {
+  const names = ['Ana', 'Bob', 'Cléo'], st = makeState(makeOrder(SOIREE, [], rng(7)), 3), rnd = rng(3);
+  for (let k = 0; k < 40; k++) {
+    const before = JSON.stringify(st), seed = 100 + k;
+    const p = peek(st, { byId, names, rnd: rng(seed) });
+    assert.equal(JSON.stringify(st), before, 'la partie n’a pas bougé');
+    const c = next(st, { byId, names, rnd: rng(seed) });
+    assert.deepEqual(p.card, c);
+    assert.deepEqual(p.st, st, 'jouer la carte tirée d’avance revient à la tirer maintenant');
+    if (rnd() < .3) back(st);   // y compris quand on était revenu en arrière
+  }
+  assert.equal(peek(makeState([], 3), { byId, names }), null);
 });

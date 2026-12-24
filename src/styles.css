@@ -571,7 +571,9 @@ button.row:active, a.row:active { opacity: .7; }
 .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--line-2); }
 
 /* ═══ Jeux à boire : cartes à jouer virtuelles ═══ */
-:root { --pc-back: #3B4955; }
+:root { --pc-back: #3B4955;
+  /* au dos des cartes, le logo : les mêmes traits que dans icons/logo.svg */
+  --pc-logo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='38' height='30' viewBox='12.2 17 38 30' fill='none' stroke-linecap='round'%3E%3Cpath stroke='%23F3EFE6' stroke-width='4' d='M20 20.5 L19.4 43.5 M27.2 20 L26.8 44 M34.4 20.6 L34 43.6 M41.6 20.2 L41.2 43.8'/%3E%3Cpath stroke='%23E3B04B' stroke-width='4.2' d='M14.5 39.5 L48 24.5'/%3E%3C/svg%3E"); }
 :root[data-theme="dark"] { --pc-back: #34312C; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --pc-back: #34312C; } }
 .pc { position: relative; display: inline-flex; width: 74px; aspect-ratio: 5 / 7; border-radius: 9px; flex-shrink: 0;
@@ -583,7 +585,7 @@ button.row:active, a.row:active { opacity: .7; }
 .pc.big { width: 112px; border-radius: 12px; } .pc.big .pc-r { font-size: 20px; top: 8px; left: 9px; } .pc.big .pc-s { font-size: 52px; }
 .pc.sm { width: 44px; border-radius: 6px; } .pc.sm .pc-r { font-size: 10.5px; top: 3px; left: 4px; } .pc.sm .pc-s { font-size: 20px; }
 .pc.xs { width: 34px; border-radius: 5px; } .pc.xs .pc-s { display: none; } .pc.xs .pc-r { position: static; margin: auto; font-size: 12.5px; line-height: 1.1; }
-.pc.back { background: var(--pc-back) repeating-linear-gradient(45deg, transparent 0 5px, rgba(255, 255, 255, .07) 5px 10px);
+.pc.back { background: var(--pc-back) var(--pc-logo) center / 62% auto no-repeat;
   border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--line), 0 2px 6px rgba(0, 0, 0, .12); }
 .pc.slot { background: transparent; border: 1.5px dashed var(--line-2); box-shadow: none; }
 .pc.deal { animation: deal .5s cubic-bezier(.2, .8, .2, 1) both; }
@@ -653,21 +655,33 @@ button.row:active, a.row:active { opacity: .7; }
 .pick-b:active { transform: scale(.97); background: var(--surface-2); }
 .pick-b span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ═══ Tournée : cartes défis ═══ */
+/* ═══ Paquet de cartes (core/deck.js) ═══ Au repos : la carte du dessus et, dessinés ici, les bords des deux suivantes. */
 .deck { position: relative; isolation: isolate; margin-bottom: 14px; }
-.deck::before, .deck::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 26px;
+.deck::before, .deck::after, .under > i { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 26px;
   background: var(--surface); border: 1px solid var(--line); transform-origin: 50% 100%; }
 .deck::after { transform: translateY(7px) scale(.955); }
 .deck::before { transform: translateY(13px) scale(.91); z-index: -2; opacity: .75; }
-.deck.last::before, .deck.last::after { display: none; }
+.deck[data-edges="0"]::before, .deck[data-edges="0"]::after, .deck[data-edges="1"]::before, .deck.fx-deck::before, .deck.fx-deck::after { display: none; }
+/* en mouvement : la carte tenue, celles qui montent dessous, celle qui s'en va, les dos du paquet qu'on mélange */
+.under, .backs { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.backs { z-index: 0; }
+.under > i { bottom: auto; height: 100%; z-index: auto; will-change: transform; }
+.under > .tc { position: absolute; top: 0; left: 0; }
+.tc.fx-hand, .tc.fx-up, .toss > .tc { transition: none; will-change: transform; }
+.tc.fx-up:not(.tc-virus):not(.tc-end) { background: none; border-color: transparent; box-shadow: none; }
+.toss { position: fixed; z-index: 20; pointer-events: none; }
+.toss > .tc { height: 100%; min-height: 0; }
+.raise { position: absolute; inset: -1px; border: 1px solid var(--line-2); border-radius: 26px; box-shadow: var(--lift-sh); opacity: 0; pointer-events: none; }
+:is(.tc-virus, .tc-end) > .raise { inset: -2px; border-color: transparent; }
+.backs > i { position: absolute; inset: 0; border-radius: 26px; border: 5px solid var(--surface); transform-origin: 50% 100%; will-change: transform;
+  background: var(--pc-back) var(--pc-logo) center / 38% auto no-repeat; box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgba(0, 0, 0, .1); }
+
+/* ═══ Tournée : cartes défis ═══ */
 .tc { position: relative; display: flex; flex-direction: column; gap: 18px; width: 100%; min-height: min(54vh, 460px); padding: 26px 22px 20px;
   text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 26px; box-shadow: var(--shadow); }
 .tc { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: pan-y; transform-origin: 50% 100%;
-  -webkit-user-select: none; user-select: none;
-  transition: transform .34s cubic-bezier(.2, .9, .3, 1); }
-.tc.drag { transition: none; }
-.tc:active:not(:has(button:active)):not(.drag) { transform: scale(.99); }
-.tc.ghost { transition: none; box-shadow: 0 10px 30px rgba(0, 0, 0, .12); }
+  -webkit-user-select: none; user-select: none; }
+.tc:active:not(:has(button:active)) { transform: scale(.99); transition: transform .12s; }
 .tc-k { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 800; letter-spacing: 1.3px; text-transform: uppercase; color: var(--muted); }
 .tc-x { display: block; margin: auto 0; font-family: var(--display); font-weight: 500; font-size: 27px; line-height: 1.3;
   font-variation-settings: 'SOFT' 100, 'opsz' 72; color: var(--ink); }
@@ -675,17 +689,9 @@ button.row:active, a.row:active { opacity: .7; }
 .tc-h { font-size: 13px; color: var(--muted); text-align: center; }
 .tc-virus { border: 2px solid var(--accent); }
 .tc-virus .tc-k, .tc-end .tc-k { color: var(--accent-ink); }
-.tc-end { background: transparent; border: 2px dashed var(--line-2); box-shadow: none; }
-.tc.in { animation: tcIn .36s cubic-bezier(.2, .8, .2, 1) backwards; }
-.tc.back { animation: tcBack .4s cubic-bezier(.2, .8, .2, 1) backwards; }
-/* la carte suivante remonte du paquet ; la précédente revient de la gauche */
-@keyframes tcIn { from { transform: translateY(7px) scale(.955); } to { transform: none; } }
-@keyframes tcIn2 { from { opacity: .4; } to { opacity: 1; } }
-@keyframes tcBack { from { opacity: 0; transform: translateX(-70%) rotate(-8deg); } to { opacity: 1; transform: none; } }
-.tc.in > * { animation: tcIn2 .3s ease-out backwards; }
+.tc-end { background: var(--bg); border: 2px dashed var(--line-2); box-shadow: none; }   /* seule à l'écran : comme écrite sur la page */
 .tc-nav { display: grid; grid-template-columns: 64px 1fr; gap: 10px; }
 .tc-nav .btn-secondary { min-height: 56px; padding: 0; }
-@media (prefers-reduced-motion: reduce) { .tc.in, .tc.back { animation: none; } }
 .view > .link.center { align-self: center; }
 
 /* ═══ Tournée : catégories et cartes à consigne ═══ */
