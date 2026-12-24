@@ -98,5 +98,12 @@ Pour passer d'un affichage au suivant, deux façons de faire dans la base commun
   éponge), `core/film.js`, `core/deck.js` (cartes à lancer).
 - Un jeu déclare ce qui bouge avec un attribut : `data-roll` (ce nombre roule quand il change),
   `data-fly="clé"` (ce nombre voyage jusqu'à l'élément qui porte la même clé), `data-swap="étape"`
-  (ce texte est remplacé en douceur quand l'étape change).
+  (ce texte est remplacé en douceur quand l'étape change). Ajoutés en route : `data-key` (retrouver
+  une ligne qui a changé de place), `data-wipe` (essuyer un bloc qui s'en va), `data-self` (un bloc qui
+  s'anime lui-même).
 - Version 2.3.
+
+## Ajouté en route
+
+- **Le logo au dos des cartes** (demandé le 23 décembre 2026) : il remplace les chevrons sur tous les
+  dos : les mains et les cartes cachées de la Pyramide, et le paquet qui se mélange dans Tournée.

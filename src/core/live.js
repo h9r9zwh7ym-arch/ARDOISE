@@ -89,7 +89,7 @@ function wording(btn) {
 }
 const MAIN = '.bar .btn-primary, .sh-foot .btn-primary';
 /** Les blocs qui peuvent changer de place quand un voisin grandit ou s'en va. */
-const BLOCKS = ':scope > *, .section > *, .section-h > *, .list > li, .list > li > .row-extra, .prow-main > .step, .prow-main > .score-in';
+const BLOCKS = ':scope > *, .section > *, .section-h > *, .list > li, .list > .opt-row, .list > li > .row-extra, .prow-main > .step, .prow-main > .score-in';
 const places = root => {
   const top = root.id === 'sheet' ? root.querySelector('.sh-body') : root, y0 = top === root ? 0 : top.getBoundingClientRect().top;
   const m = new Map([...top.querySelectorAll(BLOCKS)].filter(e => !e.hasAttribute('data-fx')).map(e => { const r = e.getBoundingClientRect(); return [e, { x: r.left, y: r.top - y0, w: r.width, h: r.height }]; }));

@@ -18,7 +18,7 @@ import { progressParts, marksHtml, drawMark } from './core/tally.js';
 import { playBoard, jumpBoard } from './core/board.js';
 import { shot, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
 
-const VERSION = '2.2.1';
+const VERSION = '2.3';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
@@ -398,14 +398,14 @@ const SCREENS = {
           <ul class="card list">${drink.map(li).join('')}</ul>` : ''}` };
     }
     const mod = getGame(setup.gameId), n = setup.playerIds.length, range = rangeOf(mod, setup.options);
-    const sel = setup.playerIds.map((id, k) => `<li class="prow"><div class="prow-main">${avatar(nameOf(id))}
+    const sel = setup.playerIds.map((id, k) => `<li class="prow" data-key="${id}"><div class="prow-main">${avatar(nameOf(id))}
       <div class="prow-txt"><span class="prow-n">${esc(nameOf(id))}</span>${mod.seatLabel && mod.seatLabel(k, setup.options) ? `<span class="prow-s">${mod.seatLabel(k, setup.options)}</span>` : ''}</div>
       ${k > 0 && mod.seatLabel ? `<button class="icon-btn plain" data-act="setupUp" data-k="${k}" aria-label="Faire monter ${esc(nameOf(id))}"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>` : ''}
       <button class="icon-btn plain" data-act="setupRemove" data-k="${k}" aria-label="Retirer ${esc(nameOf(id))}">${icon('close', 20)}</button></div></li>`).join('');
     const sugg = recentPlayers(db).filter(p => !setup.playerIds.includes(p.id)).slice(0, 6);
     const full = n >= range.max;
     const body = `
-      <section class="section"><div class="section-h"><h2 class="label">Joueurs · ${n}</h2><span class="hint">${range.min === range.max ? `${range.max} joueurs` : `${range.min} à ${range.max}`}</span></div>
+      <section class="section"><div class="section-h"><h2 class="label">Joueurs · <span data-roll>${n}</span></h2><span class="hint">${range.min === range.max ? `${range.max} joueurs` : `${range.min} à ${range.max}`}</span></div>
         ${n ? `<ul class="card list">${sel}</ul>` : ''}
         ${full ? '' : `<div class="add-row"><input class="field" id="np" type="text" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="done"
             placeholder="Nom d’un joueur" aria-label="Nom d’un joueur" data-input="setupName" data-enter="setupAdd" value="${esc(setup.typing || '')}">
@@ -426,7 +426,7 @@ const SCREENS = {
     const block = ok && mod.startBlock ? mod.startBlock(setup.options, n) : null;
     const need = n < range.min ? (range.min === range.max ? `Il faut ${range.min} joueurs` : `Ajoutez au moins ${range.min} joueur${range.min > 1 ? 's' : ''}`) : `${range.max} joueurs au maximum`;
     return { title: esc(mod.title ? mod.title({ options: setup.options }) : mod.name), sub: 'Nouvelle partie', back: GAMES.length > 1 ? { to: 'newgamePick' } : { to: 'home' }, body,
-      bar: `<button class="btn btn-primary" data-act="startGame" ${ok && !block ? '' : 'disabled'}>${!ok ? need : block ? esc(block) : `Commencer · ${plural(n, 'joueur', 'joueurs')}`}</button>` };
+      bar: `<button class="btn btn-primary" data-act="startGame" ${ok && !block ? '' : 'disabled'}>${!ok ? need : block ? esc(block) : `Commencer · <span data-roll>${n}</span> joueur${n > 1 ? 's' : ''}`}</button>` };
   },
 
   game(p, opts) {
@@ -851,8 +851,8 @@ function formatSheet() {
 function optionsSheet() {
   const mod = getGame(setup.gameId), o = setup.options, n = setup.playerIds.length;
   const rows = mod.visibleOptions(o, n).filter(d => !d.prominent).map(d => d.type === 'choice'
-    ? `<section class="section"><h3 class="label">${d.label}</h3>${segmented(d.choices, o[d.key], 'setOpt', d.label, { k: d.key })}<p class="hint">${fr(d.desc(o))}</p></section>`
-    : `<div class="opt-row"><div class="row-txt"><span class="row-t">${d.label}</span><span class="row-s" style="white-space:normal">${fr(d.desc(o))}</span></div>${toggle(!!o[d.key], 'setOpt', { k: d.key }, d.label)}</div>`);
+    ? `<section class="section" data-key="o-${d.key}"><h3 class="label">${d.label}</h3>${segmented(d.choices, o[d.key], 'setOpt', d.label, { k: d.key })}<p class="hint">${fr(d.desc(o))}</p></section>`
+    : `<div class="opt-row" data-key="o-${d.key}"><div class="row-txt"><span class="row-t">${d.label}</span><span class="row-s" style="white-space:normal">${fr(d.desc(o))}</span></div>${toggle(!!o[d.key], 'setOpt', { k: d.key }, d.label)}</div>`);
   const first = rows.findIndex(r => r.startsWith('<div'));
   const choices = rows.filter(r => r.startsWith('<section')).join('');
   const toggles = rows.filter(r => r.startsWith('<div'));
@@ -988,10 +988,10 @@ GAMES.forEach(m => on(m.actions(api)));
 function mainOption(o) {
   const v = setup.options[o.key];
   const lbl = `<h2 class="label"><label for="opt-${o.key}">${o.label}</label></h2>`;
-  if (o.type === 'text') return `<section class="section">${lbl}
+  if (o.type === 'text') return `<section class="section" data-key="o-${o.key}">${lbl}
     <input class="field" id="opt-${o.key}" type="text" maxlength="${o.max || 20}" autocomplete="off" autocapitalize="sentences" enterkeyhint="done"
       placeholder="${esc(o.placeholder || '')}" value="${esc(v || '')}" data-input="setOptText" data-k="${o.key}" data-enter="blurField"></section>`;
-  if (o.type === 'number') return `<section class="section">${lbl}
+  if (o.type === 'number') return `<section class="section" data-key="o-${o.key}">${lbl}
     <div class="num-pick"><input class="field num" id="opt-${o.key}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done"
       value="${esc(v ?? '')}" data-input="setOptNum" data-k="${o.key}" data-enter="blurField">
       ${(o.presets || []).map(p => `<button class="chip ${+v === p ? 'on' : ''}" data-act="setOptPreset" data-k="${o.key}" data-v="${p}" aria-pressed="${+v === p}">${num(p)}</button>`).join('')}</div></section>`;
@@ -1019,10 +1019,10 @@ function mainOption(o) {
           ${on.length ? `<span class="pack-n" aria-label="${plural(on.length, 'jeu coché', 'jeux cochés')}">${on.length}</span>` : ''}<span class="pack-c">${icon('caret', 20)}</span></button>
         ${isOpen ? g.items.map(item).join('') : ''}</div>`;
     };
-    return `<section class="section"><div class="section-h"><h2 class="label">${o.label}</h2>${groups.length > 1 ? `<span class="hint">${plural(sel.length, 'jeu choisi', 'jeux choisis')}</span>` : ''}</div>
+    return `<section class="section" data-key="o-${o.key}"><div class="section-h"><h2 class="label">${o.label}</h2>${groups.length > 1 ? `<span class="hint">${plural(sel.length, 'jeu choisi', 'jeux choisis')}</span>` : ''}</div>
       <div class="packs" role="group" aria-label="${esc(o.label)}">${groups.map(block).join('')}</div>${o.desc ? `<p class="hint">${fr(o.desc(setup.options))}</p>` : ''}</section>`;
   }
-  return `<section class="section"><h2 class="label">${o.label}</h2>
+  return `<section class="section" data-key="o-${o.key}"><h2 class="label">${o.label}</h2>
     ${segmented(o.choices, v, 'setOptMain', o.label, { k: o.key })}${o.desc && o.desc(setup.options) ? `<p class="hint">${fr(o.desc(setup.options))}</p>` : ''}</section>`;
 }
 /** Jeux proposés dans « Nouvelle partie » : les plus récents d'abord, les jeux enregistrés parmi eux. */
