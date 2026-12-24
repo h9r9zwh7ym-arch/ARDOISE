@@ -182,6 +182,7 @@ est conservée intacte, par sécurité.
 | 13 | Version 2.1 : économie de batterie (écran gardé allumé tant qu'on s'en sert, libéré après 2 minutes sans toucher ; plus aucune animation qui tourne en continu ; minuteries arrêtées en arrière-plan) ; championnat annuel d'un groupe de joueurs (onglet Joueurs : classement, séries, course aux victoires, détail par jeu, partage) ; Tournée : jeux rangés dans des groupes repliables, durée Court / Moyen / Long (30, 60 ou 100 cartes), 290 cartes sur de nouveaux terrains (famille, argent, travail, la bande elle-même) ; 1795 cartes | ✅ fait (à valider) |
 | 14 | Version 2.2 : comparer deux joueurs depuis leur fiche (« Comparer avec… ») : face-à-face sur les parties jouées ensemble (qui finit devant l'autre, égalités, parties en équipe), victoires et taux de chacun côte à côte, détail par jeu, parties communes ; 2.2.1 : un message avec bouton (« Annuler », « Recharger ») ne capte plus les touchers une fois disparu (le bouton Retour, juste dessous, répondait mal) | ✅ fait |
 | 15 | Version 2.3 : l'ardoise en mouvement. Une base commune (cinq gestes, vitesses réglées à un seul endroit) et dix animations : l'ouverture qui se replie dans le logo, la carte qui s'ouvre, la mise qui se range sous le nom, les bâtons à la place de la barre, le dépassement au classement, le duel final, le coup d'éponge de la revanche, le paquet de cartes lancé du doigt, la carte retournée au Menteur de la Pyramide, le film de la partie ; le logo au dos des cartes ; « Partie en cours » lisible en thème sombre | ✅ fait (à valider) |
+| 16 | Version 2.4 : un « toc » sous le doigt sur iPhone (iOS 17.4 et plus) pour les boutons + et −, le pavé de chiffres, l'ordre d'arrivée du Président, « Valider » et les interrupteurs | ✅ fait (à valider sur iPhone) |
 
 Pour chaque jeu, on suit les mêmes étapes :
 
@@ -253,6 +254,10 @@ Pour chaque jeu, on suit les mêmes étapes :
 - **Gestes.** Les feuilles se ferment en les glissant vers le bas ; dans Tournée, on glisse la
   carte vers la gauche pour la suivante, vers la droite pour revenir en arrière. Sur l'écran de fin,
   glisser le doigt sur les bâtons remonte le temps.
+- **Le « toc » de l'iPhone.** Safari ne vibre que si le doigt touche lui-même un interrupteur natif :
+  `tic()` (`src/core/ui.js`) en cache un dans le bouton, sans rien changer à l'écran. Réservé à la
+  saisie répétée, à « Valider » et aux interrupteurs ; ni navigation, ni révélation. Si Apple retire
+  cet effet, les boutons marchent toujours, sans vibrer.
 - **Le total n'est affiché qu'à un endroit**, dans le classement. La feuille de score montre les
   points de chaque manche, et toucher une manche permet de la modifier.
 

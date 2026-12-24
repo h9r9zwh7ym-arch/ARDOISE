@@ -3,7 +3,7 @@
    - interface : saisie de la manche (mises puis plis), modification d'une manche validée. */
 import * as SK from './scoring.js';
 import { RULES_HTML } from './rules-fr.js';
-import { esc, sign, plural, avatar, stepper, segmented, icon } from '../../core/ui.js';
+import { esc, sign, plural, avatar, stepper, segmented, icon, tic } from '../../core/ui.js';
 
 const FORMATS = [
   { id: 'classique',  name: 'Classique',        desc: '10 manches, de 1 à 10 cartes',        cards: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
@@ -96,7 +96,7 @@ function roundScreen(api, game) {
   } else {
     const st = trickStatus(game, R);
     bar = `<div class="tally ${st.ok ? 'ok' : 'ko'}" id="sk-tally" role="status">${st.html}</div>
-      <button class="btn btn-primary" data-act="sk.validate">Valider la manche</button>`;
+      <button class="btn btn-primary" data-act="sk.validate">Valider la manche${tic()}</button>`;
   }
   return {
     title: `Manche ${game.cur + 1}`,

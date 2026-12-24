@@ -5,7 +5,7 @@
    Un jeu nommé est gardé dans « Nouvelle partie » avec ses réglages. */
 import * as L from './logic.js';
 import { RULES_HTML } from './rules-fr.js';
-import { esc, avatar, icon, num, numField, setTally } from '../../core/ui.js';
+import { esc, avatar, icon, num, numField, setTally, tic } from '../../core/ui.js';
 
 const OPTIONS = [
   { key: 'name', label: 'Nom du jeu', type: 'text', prominent: true, def: '', placeholder: 'Tarot, Belote, Mölkky, Uno…', max: 20 },
@@ -68,13 +68,13 @@ function statusOf(game, R) {
 }
 
 const key = (k, label, aria = '', cls = '') =>
-  `<button class="kp-k ${cls}" data-act="li.key" data-k="${k}" ${aria ? `aria-label="${aria}"` : ''}>${label}</button>`;
+  `<button class="kp-k ${cls}" data-act="li.key" data-k="${k}" ${aria ? `aria-label="${aria}"` : ''}>${label}${tic()}</button>`;
 const KEYPAD = `<div class="kp" id="kp" role="group" aria-label="Pavé numérique">
     ${key('1', '1')}${key('2', '2')}${key('3', '3')}${key('back', icon('backspace', 24), 'Effacer', 'op')}
     ${key('4', '4')}${key('5', '5')}${key('6', '6')}${key('-', '−', 'Moins', 'op')}
     ${key('7', '7')}${key('8', '8')}${key('9', '9')}${key('+', '+', 'Plus', 'op')}
     ${key('neg', '±', 'Changer le signe', 'op')}${key('0', '0')}
-    <button class="kp-k kp-next" data-act="li.next" aria-label="Joueur suivant">Suivant ${icon('down', 18)}</button>
+    <button class="kp-k kp-next" data-act="li.next" aria-label="Joueur suivant">Suivant ${icon('down', 18)}${tic()}</button>
   </div>`;
 
 function endLabel(game) {
@@ -99,7 +99,7 @@ function roundScreen(api, game) {
     right: `<button class="icon-btn" data-act="menu" aria-label="Options de la partie">${icon('more')}</button>`,
     body: `<ul class="card list kp-list">${rows}</ul><span class="sr" id="li-live" aria-live="polite"></span>`,
     bar: `<div class="kp-st ${st.ok ? '' : 'ko'}" id="li-st" role="status">${st.html}</div>${KEYPAD}
-      <button class="btn btn-primary" data-act="li.validate">Valider la manche ${icon('check', 20)}</button>`,
+      <button class="btn btn-primary" data-act="li.validate">Valider la manche ${icon('check', 20)}${tic()}</button>`,
     after: () => reveal(document.querySelector('.kp-row.on'), false)
   };
 }

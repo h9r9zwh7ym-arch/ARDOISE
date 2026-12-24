@@ -29,11 +29,14 @@ export function installDispatcher(root = document) {
   root.addEventListener('pointerdown', () => { noClickUntil = 0; }, true);   // un nouveau toucher compte toujours
   ['pointerup', 'pointercancel'].forEach(t => root.addEventListener(t, () => { if (noClickUntil === Infinity) noClick(); }, true));
   root.addEventListener('click', e => {
+    if (e.target.nodeName === 'INPUT' && e.target.closest('.tic')) { e.stopPropagation(); return; }   // l'interrupteur caché : le toucher a déjà compté
     if (performance.now() < noClickUntil) { noClickUntil = 0; e.preventDefault(); e.stopPropagation(); }   // un seul : le toucher suivant compte
   }, true);
   root.addEventListener('click', e => {
     const el = e.target.closest('[data-act]');
     if (!el || el.disabled) return;
+    // le « toc » part juste après ce clic : ne pas l'annuler, et n'agir qu'ensuite (l'action peut retirer le bouton)
+    if (e.target.closest('.tic')) { setTimeout(() => act(el.dataset.act, el, e)); return; }
     if (act(el.dataset.act, el, e)) e.preventDefault();
   });
   root.addEventListener('input', e => {
@@ -120,6 +123,12 @@ export function icon(name, size = 22, extra = '') {
 
 export const LOGO = `<svg viewBox="0 0 64 64" aria-hidden="true" class="logo"><rect width="64" height="64" rx="15" class="logo-bg"/><path class="logo-t" d="M20 20.5 L19.4 43.5 M27.2 20 L26.8 44 M34.4 20.6 L34 43.6 M41.6 20.2 L41.2 43.8"/><path class="logo-x" d="M14.5 39.5 L48 24.5"/></svg>`;
 
+/** Le « toc » de l'iPhone, à mettre en dernier dans un bouton. Safari ne vibre que si le doigt touche lui-même un
+    interrupteur natif (iOS 17.4) : on en cache un, relié à une étiquette transparente qui couvre le bouton.
+    Ailleurs : rien (Android passe par buzz). Réservé à la saisie répétée et à « Valider », pas à la navigation. */
+export const tic = () => (typeof HTMLInputElement !== 'undefined' && 'switch' in HTMLInputElement.prototype && navigator.maxTouchPoints > 0
+  ? '<label class="tic" aria-hidden="true"><input type="checkbox" switch value="" tabindex="-1"></label>' : '');
+
 function dataAttrs(data) { return Object.entries(data).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' '); }
 
 export function avatar(name, cls = '') {
@@ -130,9 +139,9 @@ export function avatar(name, cls = '') {
 export function stepper({ value, act, data = {}, label = '', min = 0, max = 99, id = '', fly = '' }) {
   const d = dataAttrs(data);
   return `<div class="step" role="group" aria-label="${esc(label)}">
-    <button class="step-b" data-act="${act}" data-d="-1" ${d} aria-label="${esc(label)} : moins" ${value <= min ? 'disabled' : ''}>${icon('minus', 22)}</button>
+    <button class="step-b" data-act="${act}" data-d="-1" ${d} aria-label="${esc(label)} : moins" ${value <= min ? 'disabled' : ''}>${icon('minus', 22)}${tic()}</button>
     <output class="step-v" ${id ? `id="${id}"` : ''} data-roll ${fly ? `data-fly="${fly}"` : ''}>${value}</output>
-    <button class="step-b" data-act="${act}" data-d="1" ${d} aria-label="${esc(label)} : plus" ${value >= max ? 'disabled' : ''}>${icon('plus', 22)}</button>
+    <button class="step-b" data-act="${act}" data-d="1" ${d} aria-label="${esc(label)} : plus" ${value >= max ? 'disabled' : ''}>${icon('plus', 22)}${tic()}</button>
   </div>`;
 }
 
@@ -147,7 +156,7 @@ export function numField({ id, value, input, enter = '', data = {}, label, place
 
 export function toggle(on, act, data = {}, label = '') {
   const d = dataAttrs(data);
-  return `<button class="tgl ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-act="${act}" ${d}></button>`;
+  return `<button class="tgl ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-act="${act}" ${d}>${tic()}</button>`;
 }
 
 export function segmented(items, current, act, label = '', data = {}) {

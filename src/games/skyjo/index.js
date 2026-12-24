@@ -4,7 +4,7 @@
    la partie dès qu'un joueur atteint 100 points. */
 import * as SJ from './scoring.js';
 import { RULES_HTML } from './rules-fr.js';
-import { esc, avatar, icon, update, setTally } from '../../core/ui.js';
+import { esc, avatar, icon, update, setTally, tic } from '../../core/ui.js';
 
 // Pas de variante : la notice officielle n'en propose aucune.
 const OPTIONS = [];
@@ -52,7 +52,7 @@ function roundScreen(api, game) {
     body: `<p class="hint">Saisissez le total de chaque grille, puis indiquez qui a retourné toutes ses cartes en premier.</p>
       <ul class="card list">${names.map((n, i) => scoreRow(R, i, n, 'sj', t[i])).join('')}</ul>`,
     bar: `<div class="tally ${st.ok ? 'ok' : 'ko'}" id="sj-tally" role="status">${st.html}</div>
-      <button class="btn btn-primary" data-act="sj.validate">Valider la manche</button>`
+      <button class="btn btn-primary" data-act="sj.validate">Valider la manche${tic()}</button>`
   };
 }
 
