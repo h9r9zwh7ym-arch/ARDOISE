@@ -218,12 +218,13 @@ function settleInto(root, was, job, fly, hold) {
       // la ligne est déjà à sa nouvelle place : le départ se compte par rapport à elle
       const shift = host ? now.get(host).y + now.y0 - old.get(host).y - old.y0 : 0;
       const f = flight(layer, { ...x.from, cy: x.from.cy + shift }, x.to, { left: box.left, top: host ? now.get(host).y + now.y0 : box.top });
+      let hide = null;
+      const land = () => { f.el.remove(); clearAir(layer); if (hide) hide.cancel(); if (flying.get(x.el) === f.el) flying.delete(x.el); };
+      t.cleans.unshift(land);
       flying.set(x.el, f.el);
-      const land = () => { f.el.remove(); clearAir(layer); hide.cancel(); if (flying.get(x.el) === f.el) flying.delete(x.el); };
-      const hide = t.play(x.el, [{ color: 'transparent' }, { color: 'transparent' }], { duration: S.souple.ms, delay: x.delay });
+      hide = t.play(x.el, [{ color: 'transparent' }, { color: 'transparent' }], { duration: S.souple.ms, delay: x.delay });
       t.spring(f.el, S.souple, p => f.frame(p, x.from.size > 20 ? 20 : 14), x.delay).onfinish = land;
       f.fade.forEach(([e, frames]) => t.play(e, frames, { duration: 200, delay: x.delay }));
-      t.cleans.unshift(land);
     });
   });
   if (take) moving.set(root, take);

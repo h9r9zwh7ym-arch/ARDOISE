@@ -22,10 +22,12 @@ export function run(fn, ...args) {
 export function act(name, el, e) { const fn = ACTIONS[name]; if (fn) run(fn, el.dataset, el, e); return !!fn; }
 
 let noClickUntil = 0;   // après un geste (carte tirée, feuille glissée), le « clic » qui suit est ignoré
-/** Le toucher en cours a déjà servi : le « clic » qui le termine ne fait rien. */
-export const noClick = () => { noClickUntil = performance.now() + 350; };
+/** Le toucher en cours a déjà servi : le « clic » qui le termine ne fait rien. `held` : le doigt est encore posé,
+    et peut le rester longtemps ; le délai ne compte qu'à partir du moment où il se lève. */
+export const noClick = (held = false) => { noClickUntil = held ? Infinity : performance.now() + 350; };
 export function installDispatcher(root = document) {
   root.addEventListener('pointerdown', () => { noClickUntil = 0; }, true);   // un nouveau toucher compte toujours
+  ['pointerup', 'pointercancel'].forEach(t => root.addEventListener(t, () => { if (noClickUntil === Infinity) noClick(); }, true));
   root.addEventListener('click', e => {
     if (performance.now() < noClickUntil) { noClickUntil = 0; e.preventDefault(); e.stopPropagation(); }   // un seul : le toucher suivant compte
   }, true);

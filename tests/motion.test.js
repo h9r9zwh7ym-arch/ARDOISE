@@ -91,3 +91,50 @@ test('Coup d’éponge : un passage pour une ligne, deux pour une carte, quatre 
   assert.ok(wiping(62).ms < wiping(200).ms && wiping(200).ms < wiping(844).ms);
   assert.ok(wiping(1400).ms < 1000);
 });
+
+test('un ménage qui échoue n’empêche pas les suivants : aucune copie ne reste à l’écran', () => {
+  const said = [], log = console.error; console.error = (...a) => said.push(a);
+  try {
+    const left = new Set(['photo', 'calque']), t = new Take();
+    t.clean(() => left.delete('photo'));
+    t.clean(() => { throw new Error('raté'); });
+    t.clean(() => left.delete('calque'));
+    t.stop();
+    assert.equal(left.size, 0);
+    // pareil quand c'est la dernière étape d'une scène qui échoue
+    const u = new Take(); let done = false, tidy = false;
+    u.ends.push(() => { throw new Error('raté'); }, () => { done = true; });
+    u.clean(() => { tidy = true; });
+    u.finish();
+    assert.deepEqual([done, tidy, u.live, said.length], [true, true, false, 2]);
+  } finally { console.error = log; }
+});
+
+test('une étape qui échoue pendant qu’on passe à la fin : la scène se range, l’app ne se fige pas', t => {
+  const said = t.mock.method(console, 'error', () => {}), take = new Take();
+  let tidy = false, last = false, reads = 0, done = false;
+  take.at(1000, () => { throw new Error('raté'); });
+  take.at(2000, () => { last = true; });
+  take.clean(() => { tidy = true; });
+  // sans garde, la boucle relirait cette étape pour toujours
+  Object.defineProperty(take.cues[1], 'done', { get() { if (++reads > 500) throw new Error('boucle sans fin'); return done; }, set(v) { done = v; } });
+  take.finish();
+  assert.deepEqual([take.live, tidy, last, said.mock.callCount()], [false, true, false, 1]);
+});
+
+test('un iPhone trop ancien pour placer les calques (avant iOS 14.5) garde l’affichage direct', async () => {
+  const keep = ['window', 'matchMedia', 'Element', 'CSS'].map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  const still = async (name, { reduced = false, animate = true, inset = true } = {}) => {
+    const El = class {};
+    if (animate) El.prototype.animate = () => {};
+    Object.entries({ window: globalThis, matchMedia: () => ({ matches: reduced }), Element: El, CSS: { supports: p => p !== 'inset' || inset } })
+      .forEach(([k, value]) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true }));
+    return (await import(`../src/core/motion.js?${name}`)).still();
+  };
+  try {
+    assert.equal(await still('recent'), false);
+    assert.equal(await still('calme', { reduced: true }), true);
+    assert.equal(await still('sans', { animate: false }), true);
+    assert.equal(await still('ios14', { inset: false }), true);
+  } finally { keep.forEach(([k, d]) => (d ? Object.defineProperty(globalThis, k, d) : delete globalThis[k])); }
+});

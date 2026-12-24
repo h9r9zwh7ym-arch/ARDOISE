@@ -53,7 +53,7 @@ const shift = (own, a, b) => p => ({
 const enter = (t, e, delay, from, duration = 360) => t.play(e, [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration, delay, easing: EASE.in });
 /** Un toucher sur `el` passe tout de suite à la fin, sans rien déclencher dessous ; `until` : jusqu'à quel moment. */
 export function skippable(t, el, until) {
-  const skip = e => { e.stopPropagation(); noClick(); t.finish(); }, off = () => el.removeEventListener('pointerdown', skip, true);
+  const skip = e => { e.stopPropagation(); noClick(true); t.finish(); }, off = () => el.removeEventListener('pointerdown', skip, true);
   el.addEventListener('pointerdown', skip, true);
   t.clean(off);
   if (until) t.at(until, off);
@@ -130,7 +130,10 @@ function unfold(t, { home, game, card, ghost, back, at }) {
   const goes = e => texts.some(x => x.b === e) || (e === prog && pairs.length > 0);
   /* 2 · L'ardoise de la carte, et ce qui voyage écrit deux fois au même endroit : à la craie sur l'ardoise, à l'encre
      dessous. La couleur change pile au bord. */
-  const layer = pane('trip'), slab = document.createElement('div');
+  const layer = pane('trip'), slab = document.createElement('div'), top = back ? ghost : live(), cls = back ? 'top' : 'fx-top', road = [];
+  let now = null;
+  const land = () => { road.forEach(a => a.cancel()); layer.remove(); ghost.remove(); top.classList.remove(cls); if (now && trip === now) trip = null; };
+  t.clean(land);   // prévu avant de rien poser : si une animation est refusée, il ne reste rien
   slab.className = 'slab';
   const pin = (e, r) => { [e, ...all(e, '*')].forEach(mute); Object.assign(e.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` }); slab.appendChild(e); return e; };
   pin(slabCard, c);
@@ -138,10 +141,9 @@ function unfold(t, { home, game, card, ghost, back, at }) {
   const flights = texts.flatMap(({ from, to }) => [flight(layer, { ...from, color: to.color }, to, { left: 0, top: 0 }), flight(slab, from, { ...to, color: from.color }, { left: 0, top: 0 })]);
   layer.appendChild(slab);
   document.body.appendChild(layer);
-  const top = back ? ghost : live(), cls = back ? 'top' : 'fx-top';
   top.classList.add(cls);
   /* 3 · Jouer. Tout ce qui se déplace dépend d'une seule valeur : 0, la carte ; 1, l'écran ouvert. */
-  const sp = back ? S.repli : S.ample, p0 = at ? at.p : back ? 1 : 0, goal = back ? 0 : 1, P = v => lerp(p0, goal, v), road = [];
+  const sp = back ? S.repli : S.ample, p0 = at ? at.p : back ? 1 : 0, goal = back ? 0 : 1, P = v => lerp(p0, goal, v);
   const move = (el, f) => { const a = t.spring(el, sp, v => f(P(v)), 0, 'both'); road.push(a); return a; };
   const hide = el => road.push(t.play(el, [{ opacity: 0 }, { opacity: 0 }], { duration: sp.ms, fill: 'both' }));
   const fade = (el, to, duration, delay = 0) => t.play(el, [{ opacity: getComputedStyle(el).opacity }, { opacity: to }], { duration, delay, fill: 'both' });
@@ -175,10 +177,8 @@ function unfold(t, { home, game, card, ghost, back, at }) {
     enter(t, bar, 130, btn ? 'none' : 'translateY(20px)');
   }
   /* 4 · Arrivé : les copies s'en vont, l'écran est déjà tout entier dessous. */
-  const land = () => { road.forEach(a => a.cancel()); layer.remove(); ghost.remove(); top.classList.remove(cls); if (trip === now) trip = null; };
-  const now = () => ({ p: P(sp.at((lead.currentTime ?? sp.ms) / sp.ms)), rest: rest.length ? +getComputedStyle(rest[0]).opacity : 1, label: label ? +getComputedStyle(label).opacity : 1 });
+  now = () => ({ p: P(sp.at((lead.currentTime ?? sp.ms) / sp.ms)), rest: rest.length ? +getComputedStyle(rest[0]).opacity : 1, label: label ? +getComputedStyle(label).opacity : 1 });
   trip = now;
-  t.clean(land);
   t.at(sp.ms + 16, land);
   // la page défile sous la scène : on arrive tout de suite
   const y = scrollY, moved = () => { if (Math.abs(scrollY - y) > 3) t.finish(); };

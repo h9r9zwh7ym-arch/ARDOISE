@@ -269,9 +269,12 @@ dans `docs/superpowers/specs/2026-12-23-ardoise-en-mouvement-design.md`.
   ne casse rien.
 - **Rien ne tourne au repos** : ni animation, ni minuterie, ni image demandée. Aucun effet en boucle.
 - **Tout ce qui passe est une copie** (`data-fx`, classes `fx-…`), muette pour les lecteurs d'écran,
-  insensible au doigt, retirée à la fin.
-- **« Réduire les animations » coupe tout** et montre directement le résultat ; un navigateur trop
-  ancien aussi.
+  insensible au doigt, retirée à la fin. Son ménage (`t.clean`) se prévoit avant de la poser : si le
+  navigateur refuse une animation en route, il ne reste rien à l'écran.
+- **Un toucher passe une scène** (`skippable`) sans rien déclencher dessous, même si le doigt reste
+  posé.
+- **« Réduire les animations » coupe tout** et montre directement le résultat ; un iPhone
+  d'avant iOS 14.5 aussi.
 - **On n'anime que** la position, l'opacité, la découpe, le tracé et la couleur d'un texte, pour
   rester fluide sur un vieil iPhone. Seule exception : la hauteur des fonds de carte, qui sont vides.
 

@@ -5,12 +5,16 @@
 
 const screen = typeof window !== 'undefined' && typeof matchMedia === 'function';
 const calm = screen ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-/** Vrai si rien ne doit bouger : « Réduire les animations », ou navigateur qui ne sait pas animer. */
-export const still = () => !screen || calm.matches || typeof Element.prototype.animate !== 'function';
+// ce qui bouge est placé avec `inset`, que Safari ne connaît que depuis iOS 14.5
+const able = screen && typeof Element.prototype.animate === 'function' && CSS.supports('inset', '0');
+/** Vrai si rien ne doit bouger : « Réduire les animations », ou navigateur trop ancien pour bien le faire. */
+export const still = () => !able || calm.matches;
 
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const lerp = (a, b, p) => a + (b - a) * p;
 const now = () => performance.now();
+/** Une étape qui échoue est signalée, et n'empêche pas les suivantes. */
+const safely = fn => { try { fn(); } catch (e) { console.error('Animation abandonnée', e); } };
 
 /* ═══ Les vitesses de l'app ═══ */
 export const MS = { roll: 280, total: 600, mark: 210, cross: 250, out: 170, in: 280, swap: 300 };
@@ -106,8 +110,9 @@ export class Take {
   /** Passe tout de suite à la fin : les étapes restantes, dans l'ordre. */
   finish() {
     if (!this.live) return;
-    for (let c; (c = this.cues.filter(x => !x.done).sort((a, b) => a.ms - b.ms)[0]);) this.cue(c);
-    this.ends.forEach(fn => fn());
+    for (let c; this.live && (c = this.cues.filter(x => !x.done).sort((a, b) => a.ms - b.ms)[0]);) this.cue(c);
+    if (!this.live) return;   // une étape a échoué : tout est déjà rangé
+    this.ends.forEach(safely);
     this.stop();
   }
   /** Coupe : plus rien ne se joue, l'écran est déjà dans son état final. */
@@ -117,7 +122,7 @@ export class Take {
     clearTimeout(this.timer);
     this.cues.forEach(c => clearTimeout(c.id));
     this.anims.forEach(a => a.cancel());
-    this.cleans.forEach(fn => fn());
+    this.cleans.forEach(safely);
   }
 }
 
@@ -295,10 +300,7 @@ function unroll({ el, to, old, up, ms, delay, step, short, ease, size, was, shif
   });
   const dx = shift === null ? 0 : shift - place.units;
   if (Math.abs(dx) > .5) anims.push([fx, [{ transform: `translateX(${dx.toFixed(2)}px)` }, { transform: 'none' }], { duration: ms, delay, easing: EASE.in, fill: 'backwards' }]);
-  el.classList.add('fx-roll');
-  el.appendChild(fx);
-  const live = anims.map(([e, f, opts]) => e.animate(f, opts));
-  const me = {
+  const live = [], me = {
     fx, cells: made,
     end() {
       clearTimeout(me.timer);
@@ -307,8 +309,11 @@ function unroll({ el, to, old, up, ms, delay, step, short, ease, size, was, shif
       if (rolling.get(el) === me) { rolling.delete(el); el.classList.remove('fx-roll'); }
     }
   };
-  me.timer = setTimeout(me.end, delay + ms + (cells.length - 1) * step + 20);
   rolling.set(el, me);
+  el.classList.add('fx-roll');
+  el.appendChild(fx);
+  try { anims.forEach(([e, f, opts]) => live.push(e.animate(f, opts))); } catch (e) { console.error('Animation abandonnée', e); me.end(); return null; }
+  me.timer = setTimeout(me.end, delay + ms + (cells.length - 1) * step + 20);
   return me;
 }
 
