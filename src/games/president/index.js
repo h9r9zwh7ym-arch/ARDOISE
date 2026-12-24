@@ -3,7 +3,7 @@
    les rôles et les points en découlent, et les échanges de cartes de la manche suivante s'affichent. */
 import * as P from './scoring.js';
 import { RULES_HTML } from './rules-fr.js';
-import { esc, avatar, icon, plural } from '../../core/ui.js';
+import { esc, avatar, icon, plural, tic } from '../../core/ui.js';
 
 const DECK_OPT = { key: 'deck', label: 'Jeu de cartes', type: 'choice', prominent: true, def: '54',
   choices: [['36', '36 cartes'], ['54', '54 cartes']], desc: o => o.deck === '36' ? 'Jeu de 36 cartes : le 6 est la carte la plus forte (7, 8 … Roi, As, 6).' : 'Jeu de 54 cartes : le 2 est la plus forte, les deux jokers au-dessus (ou retirez-les).' };
@@ -38,7 +38,7 @@ function orderList(game, R, p, names, totals) {
     return `<li><button class="row" data-act="pr.tap" data-p="${p}" data-i="${i}" aria-pressed="${k !== null}">
       ${avatar(nm, k === 0 ? 'lead' : '')}
       <span class="row-txt"><span class="row-t">${esc(nm)}</span><span class="row-s">${role || (totals ? `Total ${totals[i]}` : 'Toucher pour classer')}</span></span>
-      <span class="place ${k === null ? '' : 'on'}" aria-hidden="true">${k === null ? '' : k + 1}</span></button></li>`;
+      <span class="place ${k === null ? '' : 'on'}" aria-hidden="true">${k === null ? '' : k + 1}</span>${tic()}</button></li>`;
   }).join('')}</ul>`;
 }
 
@@ -125,7 +125,7 @@ export default {
           <p class="hint">Touchez les joueurs dans l’ordre où ils ont fini.</p>
           ${orderList(game, R, 'pr', names, api.totals(game))}${putschChip(game, R, 'pr', names)}</section>`,
       bar: `<div class="tally ${st.ok ? 'ok' : 'ko'}" id="pr-tally" role="status">${st.html}</div>
-        <button class="btn btn-primary" data-act="pr.validate">Valider la manche</button>`
+        <button class="btn btn-primary" data-act="pr.validate">Valider la manche${tic()}</button>`
     };
   },
   editorBody(api, game, draft) {

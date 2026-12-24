@@ -2,7 +2,7 @@
    À chaque manche : la mise et le résultat de chaque main (doublé, séparé, abandon, assurance). */
 import * as B from './scoring.js';
 import { RULES_HTML } from './rules-fr.js';
-import { esc, sign, avatar, segmented, icon, stepper } from '../../core/ui.js';
+import { esc, sign, avatar, segmented, icon, stepper, tic } from '../../core/ui.js';
 
 const OPTIONS = [
   { key: 'bank', label: 'Jetons au départ', type: 'choice', def: '1000',
@@ -141,7 +141,7 @@ export default {
       title: `Manche ${game.cur + 1}`, sub: `Blackjack payé ${game.options.payout || '3:2'}`, right,
       body: `${head}${dealerRow(game, R, 'bj')}<ul class="card list">${names.map((n, i) => resultRow(game, R, i, n, 'bj')).join('')}</ul>`,
       bar: `<div class="tally ${st.ok ? 'ok' : 'ko'}" id="bj-tally" role="status">${st.html}</div>
-        <button class="btn btn-primary" data-act="bj.validate">Valider la manche</button>`
+        <button class="btn btn-primary" data-act="bj.validate">Valider la manche${tic()}</button>`
     };
   },
   editorBody(api, game, draft) {
