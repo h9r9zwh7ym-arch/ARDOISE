@@ -53,8 +53,8 @@ const shift = (own, a, b) => p => ({
 const enter = (t, e, delay, from, duration = 360) => t.play(e, [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration, delay, easing: EASE.in });
 /** Un toucher sur `el` passe tout de suite à la fin, sans rien déclencher dessous ; `until` : jusqu'à quel moment. */
 export function skippable(t, el, until) {
-  const skip = () => { noClick(); t.finish(); }, off = () => el.removeEventListener('pointerdown', skip);
-  el.addEventListener('pointerdown', skip);
+  const skip = e => { e.stopPropagation(); noClick(); t.finish(); }, off = () => el.removeEventListener('pointerdown', skip, true);
+  el.addEventListener('pointerdown', skip, true);
   t.clean(off);
   if (until) t.at(until, off);
 }

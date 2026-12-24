@@ -138,17 +138,27 @@ export class Board {
     t.at(T + 560, () => { to.ring.style.opacity = 1; stroke(t, to.ring.querySelector('circle'), { ms: 460 }); });
     t.at(T + 440 + S.pose.ms, () => { to.ck.style.opacity = 1; this.fly.style.opacity = 0; });
   }
-  /** Le même mouvement en court : on passe d'un classement à un autre, même en plein mouvement. */
-  jump(rows) {
+  /** La couronne de qui est en tête saute sur place, et son anneau se retrace : c'est fini. */
+  hop(t) {
+    this.rows.forEach(x => {
+      if (!this.crown || x.rank !== 1) return;
+      const r = this.row.get(x.i);
+      stroke(t, r.ring.querySelector('circle'), { ms: 520 });
+      t.play(r.ck, [{ transform: 'none', easing: 'cubic-bezier(.2,.7,.4,1)' }, { transform: 'translateY(-14px) rotate(-10deg) scale(1.12)', offset: .32, easing: 'cubic-bezier(.6,0,.9,.6)' },
+        { transform: 'none', offset: .62, easing: 'ease-out' }, { transform: 'translateY(-3px)', offset: .78, easing: 'ease-in' }, { transform: 'none' }], { duration: 640 });
+    });
+  }
+  /** Le même mouvement en court : on passe d'un classement à un autre, même en plein mouvement. `start` : avant la première manche. */
+  jump(rows, { start = false } = {}) {
     const m = moves(this.rows, rows, { crown: this.crown, first: this.first });
     this.rows = rows;
-    this.first = false;
+    this.first = start;
     rollAll(m.rows.map(x => { const r = this.row.get(x.i); return { el: r.total, to: this.fmt.num(x.total[1]), up: x.total[1] >= x.total[0], ms: 260, zoom: this.zoom(r) }; }));
     m.rows.forEach(x => {
       const r = this.row.get(x.i), up = x.from - x.to;
-      this.delta(r, x.delta);
+      this.delta(r, start ? null : x.delta);
       write(r.rk, String(x.rank[1]));
-      this.lead(r, x.lead[1]);
+      this.lead(r, x.lead[1] && !start);
       this.over(r, up);
       r.body.to({ up: 0, dip: 0 });
       this.place(x, 170, 22, up > 0 ? { up: 24 } : null);

@@ -49,7 +49,7 @@ export const S = {
 
 /* ═══ Une prise ═══ Tout ce qu'une scène joue, qu'on peut finir ou couper d'un coup. */
 export class Take {
-  constructor() { this.anims = []; this.cues = []; this.ends = []; this.cleans = []; this.live = true; this.end = 0; this.timer = 0; }
+  constructor() { this.anims = []; this.cues = []; this.ends = []; this.cleans = []; this.live = true; this.held = false; this.end = 0; this.timer = 0; }
   /** La prise dure au moins jusque-là. */
   over(ms) { this.end = Math.max(this.end, now() + ms); }
   play(el, frames, opts) {
@@ -70,7 +70,12 @@ export class Take {
     this.cues.push(c);
     this.over(ms);
   }
-  cue(c) { if (!this.live || c.done) return; c.done = true; clearTimeout(c.id); c.fn(); }
+  cue(c) {
+    if (!this.live || c.done) return;
+    c.done = true;
+    clearTimeout(c.id);
+    try { c.fn(); } catch (e) { console.error('Animation abandonnée', e); this.stop(); }
+  }
   /** Une valeur qui avance image par image ; fn(1) est toujours appelé. */
   tick(delay, ms, fn) {
     let id = 0, t0 = 0, done = false;
@@ -89,9 +94,12 @@ export class Take {
   }
   /** Le ménage : fait une fois, que la prise aille au bout ou soit coupée. */
   clean(fn) { this.cleans.push(fn); }
+  /** La prise attend, sans minuterie, jusqu'à release(ms) : elle dure alors encore `ms`. */
+  hold() { this.held = true; clearTimeout(this.timer); }
+  release(ms) { this.held = false; this.over(ms); this.arm(); }
   /** La prise se range d'elle-même quand tout est joué. */
   arm() {
-    if (!this.live) return;
+    if (!this.live || this.held) return;
     const left = this.end - now();
     if (left <= 0) this.finish(); else this.timer = setTimeout(() => this.arm(), left + 20);
   }

@@ -12,6 +12,7 @@ import {
 } from './core/ui.js';
 import { still, scene, settle, settleBig } from './core/motion.js';
 import { installDeck } from './core/deck.js';
+import { installFilm, filmHtml, frames } from './core/film.js';
 import { update } from './core/live.js';
 import { progressParts, marksHtml, drawMark } from './core/tally.js';
 import { playBoard, jumpBoard } from './core/board.js';
@@ -235,6 +236,8 @@ window.addEventListener('scroll', () => {
 // au Skyjo, où le plus petit score gagne, les points restent neutres.
 const plainScore = (mod, game) => isDrink(mod) || winnerMode(mod, game) === 'lowest';
 const tone = (mod, game, v) => (plainScore(mod, game) ? '' : v > 0 ? 'pos' : v < 0 ? 'neg' : '');
+/** Comment le classement écrit ses nombres. */
+const rankFmt = (mod, game) => ({ num, delta: v => (isDrink(mod) ? (v ? `+${num(v)}` : '') : sign(v)), tone: v => tone(mod, game, v), crown: !isDrink(mod) });
 const roundsLabel = (mod, n, g) => (mod.roundsLabel ? mod.roundsLabel(n, g) : plural(n, 'manche', 'manches'));
 /** Le classement. `after(live)` le met en mouvement : après une manche validée (`animate`), ou après une manche
     modifiée si l'écran était déjà là (`live`). */
@@ -242,7 +245,7 @@ function rankCard(game, animate) {
   const mod = modOf(game), names = namesOf(game), rows = ranking(mod, game), n = played(game), drink = isDrink(mod);
   // colonne Total à la largeur du plus long total affiché (celui d'avant la manche compris) : la place libérée revient aux prénoms
   const tw = Math.max(2, ...rows.map(r => Math.max(num(r.total).length, animate ? num(r.total - r.delta).length : 0)));
-  const fmt = { num, delta: v => (drink ? (v ? `+${num(v)}` : '') : sign(v)), tone: v => tone(mod, game, v), crown: !drink };
+  const fmt = rankFmt(mod, game);
   const html = `<section class="section"><div class="section-h"><h2 class="label">${drink ? 'Gorgées' : 'Classement'}</h2><span class="label">Total</span></div>
     <div class="card rank" style="--tw:${tw}">${rows.map(r => `
     <div class="rank-row ${r.rank === 1 ? 'first' : ''}" data-pi="${r.i}" data-key="r${r.i}"><div class="rr">
@@ -485,7 +488,7 @@ const SCREENS = {
       return { ...head,
         body: `${win('glass', `${esc(titleOf(g))} · ${roundsLabel(mod, g.rounds.length, g)}`, who,
             `${tie ? 'ont' : 'a'} le plus bu · ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}`)}
-          ${rankCard(g, false).html}${tiles}${endCharts(g, p)}${scoreSheet(g)}`,
+          ${rankCard(g, false).html}${filmHtml(played(g), roundWord(mod))}${tiles}${endCharts(g, p)}${scoreSheet(g)}`,
         bar: `<button class="btn btn-primary" data-act="rematch">Rejouer</button>` };
     }
     const rk = rankCard(g, false), rivals = celebrate && !still() ? duelOf(rk.rows, { lowest: winnerMode(mod, g) === 'lowest' }) : null;
@@ -493,7 +496,7 @@ const SCREENS = {
         tie ? who : `${who} <span class="win-g">${teamGame(g) ? 'gagnent' : 'gagne'}</span>`,
         tie ? `Égalité à ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}${mod.tieHint ? ` — ${mod.tieHint}` : ''}` : `<span class="win-pt">${num(t[w[0]])}</span> <span class="win-pu">${unitOf(mod, t[w[0]])}</span>`,
         celebrate && !rivals)}
-      ${champLinks(g)}${rk.html}${tiles}${endCharts(g, p)}${scoreSheet(g)}`;
+      ${champLinks(g)}${rk.html}${filmHtml(played(g), roundWord(mod))}${tiles}${endCharts(g, p)}${scoreSheet(g)}`;
     // la partie vient de finir : le duel ; sinon (égalité en tête, écran rouvert), le vainqueur est déjà là
     return { ...head, body, after: rivals ? () => duel(rivals, rk.rows, { names, ...rk.fmt }) : rk.after, bar: `<button class="btn btn-primary" data-act="rematch">Revanche</button>` };
   },
@@ -1423,6 +1426,11 @@ async function importFile(f) {
 /* ═══════════════ Démarrage ═══════════════ */
 installDispatcher();
 installDeck(document);
+const film = installFilm(document.getElementById('view'), () => {
+  const g = route.name === 'end' ? gameById(route.params.id) : null, mod = g && modOf(g);
+  return mod ? { frames: frames(mod, g), names: namesOf(g), word: roundWord(mod), ...rankFmt(mod, g) } : null;
+});
+on({ film: () => film.play() });
 installChartTips();
 applyTheme();
 render();

@@ -268,6 +268,15 @@ button.row:active, a.row:active { opacity: .7; }
 .marks path { fill: none; stroke: var(--ink); stroke-width: 3.6; stroke-linecap: round; }
 .marks .x { stroke: var(--accent); stroke-width: 4; }
 .marks .todo { stroke: var(--line); stroke-width: 3.6; }
+/* La réglette du film : ceux d'après la manche montrée restent pâles */
+.film { display: flex; flex-direction: column; gap: 12px; }
+.film .hint { margin-top: -8px; text-align: center; }
+.marks.wide { flex-wrap: nowrap; justify-content: center; padding: 6px 0; border-radius: 10px; touch-action: pan-y; cursor: ew-resize; -webkit-user-select: none; user-select: none; }
+.marks.wide svg { flex: none; height: auto; }
+.marks.wide path { stroke-width: var(--sw); }
+.fx-film { position: relative; }
+.fx-film > h2 { visibility: hidden; }
+.film-k { position: absolute; left: 0; top: 0; bottom: 0; display: flex; align-items: center; gap: .35em; }
 .resume .marks { gap: 8px 12px; }
 .resume .marks svg { width: 32px; height: 25px; }
 .resume .marks path { stroke: var(--on-brand); }
