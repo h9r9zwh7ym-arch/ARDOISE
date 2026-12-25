@@ -268,17 +268,15 @@ function leave(t, el, host, old, fly, hold) {
 /** Une feuille ouverte change de hauteur en glissant ; ses boutons du bas, s'ils restent, ne bougent pas. */
 let stretching = null;
 export function stretch(sheet, change) {
-  const edge = () => sheet.getBoundingClientRect().top, foot = () => sheet.querySelector(':scope > .sh-foot'), was = edge(), had = foot();
+  const top = () => sheet.getBoundingClientRect().top, was = top(), h0 = sheet.offsetHeight, falling = Math.abs(new DOMMatrix(getComputedStyle(sheet).transform).m42) > 1;
   if (stretching) stretching.stop();
   change();
   sheet.getAnimations().forEach(a => a.finish());   // elle s'ouvrait encore : on repart de là où on la voit
-  const d = was - edge();
-  if (Math.abs(d) < 1) return;
+  const d = was - top(), h1 = sheet.offsetHeight;
+  if (Math.abs(falling ? d : h1 - h0) < 1) return;
   stretching = scene(t => {
-    const slide = (el, k) => t.spring(el, S.souple, p => ({ transform: `translateY(${(k * d * (1 - p)).toFixed(2)}px)` }));
     t.clean(() => { stretching = null; });
-    slide(sheet, 1);
-    if (had && had === foot()) slide(had, -1);
+    t.spring(sheet, S.souple, p => (falling ? { transform: `translateY(${(d * (1 - p)).toFixed(2)}px)` } : { height: `${(h0 + (h1 - h0) * p).toFixed(2)}px` }));
   });
 }
 
@@ -312,14 +310,14 @@ function slide(seg, a, b) {
   if (sliding.has(seg)) sliding.get(seg).take.stop();
   const inset = r => [r.top - o.top, o.right - r.right, o.bottom - r.bottom, r.left - o.left], A = inset(from), B = inset(to);
   const shape = p => A.map((v, i) => Math.max(0, v + (B[i] - v) * p));
-  const pill = document.createElement('i');
+  const pill = document.createElement('i'), radius = getComputedStyle(b).borderTopLeftRadius;
   pill.className = 'seg-p';
   pill.dataset.fx = '';
   const take = scene(t => {
     seg.classList.add('fx-pill');
     seg.appendChild(pill);
     t.clean(() => { pill.remove(); seg.classList.remove('fx-pill'); sliding.delete(seg); });
-    t.spring(pill, S.souple, p => ({ clipPath: `inset(${shape(p).map(v => `${v.toFixed(2)}px`).join(' ')} round 12px)` }));
+    t.spring(pill, S.souple, p => ({ clipPath: `inset(${shape(p).map(v => `${v.toFixed(2)}px`).join(' ')} round ${radius})` }));
   });
   if (!take) return;
   // où en est la pastille, si l'on change d'avis en route

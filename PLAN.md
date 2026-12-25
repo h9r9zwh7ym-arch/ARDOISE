@@ -35,6 +35,7 @@ src/
     board.js            le classement : dépassement, couronne, totaux qui roulent
     scenes.js           d'un écran à l'autre : ouverture, carte qui s'ouvre, duel final, coup d'éponge
     deck.js             le paquet de cartes : lancer, reprendre, mélanger
+    glass.js            le verre sous le doigt : boutons qui gonflent, goutte des onglets à tirer
     film.js             le film de la partie, sur l'écran de fin
     championship.js     championnat : un groupe suivi sur une année civile, tous jeux confondus (pur, testé)
     compare.js          face-à-face de deux joueurs : qui finit devant l'autre quand ils jouent ensemble (pur, testé)
@@ -183,6 +184,7 @@ est conservée intacte, par sécurité.
 | 14 | Version 2.2 : comparer deux joueurs depuis leur fiche (« Comparer avec… ») : face-à-face sur les parties jouées ensemble (qui finit devant l'autre, égalités, parties en équipe), victoires et taux de chacun côte à côte, détail par jeu, parties communes ; 2.2.1 : un message avec bouton (« Annuler », « Recharger ») ne capte plus les touchers une fois disparu (le bouton Retour, juste dessous, répondait mal) | ✅ fait |
 | 15 | Version 2.3 : l'ardoise en mouvement. Une base commune (cinq gestes, vitesses réglées à un seul endroit) et dix animations : l'ouverture qui se replie dans le logo, la carte qui s'ouvre, la mise qui se range sous le nom, les bâtons à la place de la barre, le dépassement au classement, le duel final, le coup d'éponge de la revanche, le paquet de cartes lancé du doigt, la carte retournée au Menteur de la Pyramide, le film de la partie ; le logo au dos des cartes ; « Partie en cours » lisible en thème sombre | ✅ fait (à valider) |
 | 16 | Version 2.4 : un « toc » sous le doigt sur iPhone (iOS 17.4 et plus) pour les boutons + et −, le pavé de chiffres, l'ordre d'arrivée du Président, « Valider » et les interrupteurs | ✅ fait (à valider sur iPhone) |
+| 17 | Version 2.5 : le verre. Barre d'onglets flottante, boutons ronds, feuilles et messages translucides, boutons qui réagissent sous le doigt | ✅ fait (à valider sur iPhone) |
 
 Pour chaque jeu, on suit les mêmes étapes :
 
@@ -281,7 +283,9 @@ dans `docs/superpowers/specs/2026-12-23-ardoise-en-mouvement-design.md`.
 - **« Réduire les animations » coupe tout** et montre directement le résultat ; un iPhone
   d'avant iOS 14.5 aussi.
 - **On n'anime que** la position, l'opacité, la découpe, le tracé et la couleur d'un texte, pour
-  rester fluide sur un vieil iPhone. Seule exception : la hauteur des fonds de carte, qui sont vides.
+  rester fluide sur un vieil iPhone. Deux exceptions : la hauteur des fonds de carte, qui sont vides,
+  et celle d'une feuille qui change de contenu.
+- **Un bouton touché gonfle** (`src/core/glass.js`), s'éclaire sous le doigt et revient avec un rebond.
 
 ## Mise à jour de l'app
 
@@ -316,6 +320,13 @@ classement, saisie d'une manche, fin de partie, joueurs).
   Le thème sombre est noir pur (`#000000`) avec des surfaces gris très foncé (`#141414`).
 - **Polices** : Fraunces (serif douce) pour les titres, Manrope pour le texte et les chiffres
   (tabulaires). Elles sont hébergées dans l'app (`fonts/`), pour qu'elle marche hors ligne.
+
+- **Verre** : seul ce qui flotte au-dessus du contenu est en verre (barre d'onglets, boutons ronds du
+  haut, feuilles, messages). Les cartes et les listes restent pleines, pour que les scores se lisent.
+  Le bouton principal garde sa couleur. En haut et en bas, ce qui défile se floute et s'efface, sans
+  trait. Les réglages sont les variables `--glass…` de `src/styles.css`. Sans flou possible, ou avec
+  « Réduire la transparence », les mêmes formes sont pleines.
+- **Formes** : boutons et choix en gélule, boutons à icône ronds.
 
 ## Décisions prises
 
