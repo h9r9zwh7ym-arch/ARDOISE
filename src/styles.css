@@ -335,7 +335,29 @@ button:has(> .tic) { position: relative; }
 .resume .marks .x { stroke: var(--on-brand-accent); }
 .resume .marks .todo { stroke: var(--brand-2); }
 .empty { padding: 28px 12px; text-align: center; color: var(--muted); font-size: 15px; }
-.empty .logo { width: 56px; height: 56px; margin: 0 auto 12px; opacity: .9; }
+
+/* ═══ La main de cartes de l'accueil (core/fan.js) ═══ Le bouton « Nouvelle partie ». Elle prend la place qui reste, jusqu'aux
+   onglets, et passe dessous ; l'ardoise est la même en clair et en sombre, comme le logo. */
+.fan-s { flex: 1 0 auto; min-height: 116px; margin-bottom: calc(-1 * var(--pad, 24px)); }
+.fan { position: absolute; left: 0; right: 0; overflow: hidden; pointer-events: none; }
+.one .fan { top: 0; bottom: 0; }
+.fan.fx-open { overflow: visible; } .one .fan.fx-open { overflow: hidden; }
+.fan-b { position: absolute; left: 0; display: block; width: 100%; padding: 0; text-align: left; pointer-events: auto; }
+.fan-b:focus-visible { outline-offset: -4px; border-radius: 24px; }
+.probe .fan { display: none; }
+.fc { position: absolute; top: 0; left: 0; width: 176px; height: 252px; will-change: transform; }
+.fc-f { position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: 22px; background: #2E3A44; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .11), -10px 7px 26px rgba(0, 0, 0, .32); }
+.fc-f::before { content: ''; position: absolute; top: 10px; right: 10px; bottom: 10px; left: 10px; border-radius: 14px; background: #36444F; }
+.fc svg { position: absolute; overflow: visible; }
+.fc-c { top: 23px; left: 22px; width: 42px; }
+.fc-m { top: 27px; left: 25px; width: 92px; }
+.fc-n { position: absolute; top: 116px; left: 25px; color: #F3EFE6; font: 600 25px/1.06 var(--display); font-variation-settings: 'SOFT' 100, 'opsz' 48; letter-spacing: -.2px; }
+.mid .fc-m { width: 58px; } .mid .fc-n { top: 84px; }
+.low .fc-m { display: none; } .low .fc-n { top: 24px; }
+/* place comptée : les cartes sont remontées, leur bas ne doit pas se voir sous les onglets */
+.mid > .fc:not([data-fx]) > .fc-f, .low > .fc:not([data-fx]) > .fc-f { bottom: -72px; }
+.trip > .fc { will-change: transform, opacity; }
+.veil { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; background: #36444F; pointer-events: none; }
 
 /* ═══ Classement ═══ */
 .rank { padding: 2px 16px; }

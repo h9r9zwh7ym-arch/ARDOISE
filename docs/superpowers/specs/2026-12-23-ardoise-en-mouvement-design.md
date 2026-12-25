@@ -33,7 +33,7 @@ partout. Chaque mouvement montre ce qui vient de changer, puis laisse la place a
 - Aucune bibliothèque, aucune étape de build, hors ligne.
 - iPhone SE (320 px) à iPhone 13, clair et sombre ; rien ne déborde.
 - « Réduire les animations » coupe tout. Un iPhone d'avant iOS 14.5 garde l'affichage direct.
-- Batterie : rien ne tourne quand l'écran est posé (ni animation, ni minuterie, ni image demandée).
+- Batterie : rien ne tourne quand l'écran est posé (ni animation, ni minuterie, ni image demandée). Depuis la 2.9, la main de cartes de l'accueil respire neuf secondes avant de se poser.
 - Lecteur d'écran : les copies qui voyagent sont muettes, le vrai texte est toujours en place.
 
 ## Approches envisagées

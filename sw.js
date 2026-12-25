@@ -3,12 +3,12 @@
 // est servi depuis la copie locale, puis sa dernière version est téléchargée discrètement.
 // Si un fichier a changé, la page est prévenue (« ardoise-updated ») et applique la mise à jour.
 // Hors réseau, le téléchargement échoue en silence et rien ne casse.
-const CACHE = 'ardoise-v22';
+const CACHE = 'ardoise-v23';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
   './src/styles.css', './src/app.js',
   './src/core/store.js', './src/core/scoring.js', './src/core/ui.js', './src/core/charts.js', './src/core/championship.js', './src/core/compare.js',
-  './src/core/motion.js', './src/core/live.js', './src/core/tally.js', './src/core/board.js', './src/core/scenes.js', './src/core/deck.js', './src/core/glass.js', './src/core/edge.js', './src/core/film.js',
+  './src/core/motion.js', './src/core/live.js', './src/core/tally.js', './src/core/board.js', './src/core/scenes.js', './src/core/deck.js', './src/core/glass.js', './src/core/edge.js', './src/core/fan.js', './src/core/film.js',
   './src/games/registry.js',
   './src/games/skull-king/index.js', './src/games/skull-king/scoring.js', './src/games/skull-king/rules-fr.js',
   './src/games/skyjo/index.js', './src/games/skyjo/scoring.js', './src/games/skyjo/rules-fr.js',

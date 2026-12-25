@@ -48,7 +48,9 @@ export const S = {
   souple: spring(300, 27),   // un objet qui se pose
   ample: spring(190, 25.5),  // un écran, une carte entière
   repli: spring(297, 32),    // le même, qui se referme : un peu plus vite
-  pose: spring(430, 17)      // la couronne qui retombe (elle rebondit une fois)
+  pose: spring(430, 17),     // la couronne qui retombe (elle rebondit une fois)
+  lance: spring(150, 23),    // la carte qu'on lance et qui se retourne (0,6 s)
+  rentre: spring(230, 28.5)  // la même, qui rentre dans la main
 };
 
 /* ═══ Une prise ═══ Tout ce qu'une scène joue, qu'on peut finir ou couper d'un coup. */

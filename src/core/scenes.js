@@ -59,15 +59,16 @@ export function skippable(t, el, until) {
 }
 
 /* ═══ L'ouverture ═══ Les bâtons se tracent avant que l'app soit chargée (index.html, styles.css). Ici, l'ardoise se
-   replie dans le logo de l'accueil, déjà prêt dessous. Faux si elle ne se joue pas. */
+   replie dans le logo de l'accueil, déjà prêt dessous, puis `then` : la main de cartes arrive (core/fan.js).
+   Faux si elle ne se joue pas. */
 const DRAWN = 700;   // les bâtons sont barrés, le nom est lu
-export function opening(splash) {
+export function opening(splash, then) {
   const logo = one(live(), '.topbar .logo'), title = one(live(), '.tb-title'), name = one(splash, '.splash-n');
   return !!(logo && title) && !!scene(t => {
     const first = name.getAnimations ? name.getAnimations()[0] : null, since = first && first.startTime !== null ? document.timeline.currentTime - first.startTime : 0;
     t.clean(() => splash.remove());
     skippable(t, splash);
-    t.at(DRAWN - clamp(since, 0, DRAWN), () => fold(t, splash, { logo, title, name }));
+    t.at(DRAWN - clamp(since, 0, DRAWN), () => { fold(t, splash, { logo, title, name }); then(); });
   }, { big: true });
 }
 function fold(t, splash, { logo, title, name }) {
@@ -90,7 +91,7 @@ function fold(t, splash, { logo, title, name }) {
   // l'accueil attend que le titre soit passé
   enter(t, one(live(), '.tabs'), 0, 'none', 260);
   all(live(), '.topbar .icon-btn').forEach(e => enter(t, e, 230, 'scale(.7)', 320));
-  all(live(), '.view > *').forEach((e, i) => enter(t, e, 230 + 40 * Math.min(i, 8), 'translateY(30px)', 360));
+  all(live(), '.view > :not(.fan)').forEach((e, i) => enter(t, e, 230 + 40 * Math.min(i, 8), 'translateY(30px)', 360));
 }
 
 /* ═══ La carte qui s'ouvre ═══ La partie s'ouvre depuis sa carte d'accueil, dont l'ardoise glisse en bas pour
