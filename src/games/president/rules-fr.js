@@ -36,6 +36,7 @@ export const RULES_HTML = `
 <div class="rule-p"><b>Interdit de finir par un 2</b> (le 6 à 36 cartes) <b>:</b> celui qui pose sa dernière carte sur un 2 devient Trou du cul.</div>
 <div class="rule-p"><b>Bombes :</b> un carré bat n'importe quelle combinaison, même un 2.</div>
 <div class="rule-p"><b>Passage de tour :</b> poser la même valeur que le joueur précédent fait sauter le suivant.</div>
+<div class="rule-p"><b>Répondre au Trou du cul :</b> celui qui lui répond devient Trou du cul, et l'ancien prend sa place dans la dernière manche : rôles et points sont échangés. Cela se note sous le classement.</div>
 <div class="rule-p"><b>Putsch :</b> avant l'échange, le Trou du cul peut refuser de donner ses cartes. S'il finit Président, il marque n points ; sinon il perd 1 point.</div>
 
 <div class="note">Jeu traditionnel, sans éditeur officiel : règles d'après Wikipédia et regles-de-jeux.com. Les variantes se décident avant de jouer.</div>

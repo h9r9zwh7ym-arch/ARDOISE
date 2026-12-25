@@ -20,7 +20,7 @@ import { installGlass } from './core/glass.js';
 import { installEdge } from './core/edge.js';
 import { shot, mute, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
 
-const VERSION = '2.6.1';
+const VERSION = '2.7';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
@@ -496,7 +496,7 @@ const SCREENS = {
       title: esc(titleOf(g)), sub: pr.label, back: backFrom(p),
       right: `<button class="icon-btn" data-act="menu" aria-label="Options de la partie">${icon('more')}</button>`,
       body: `${progressHtml(pr, { label: 'Progression de la partie', from })}
-        ${rk.html}${scoreSheet(g)}
+        ${rk.html}${mod.rankNote ? mod.rankNote(g, namesOf(g)) : ''}${scoreSheet(g)}
         ${manualOf(mod, g) && played(g) ? `<button class="btn btn-secondary" data-act="endGame">Terminer la partie</button>` : ''}`,
       bar: `<button class="btn btn-primary" data-act="go" data-to="round" data-id="${g.id}">${mod.nextLabel(g)} ${icon('next', 20)}</button>`,
       after: live => {
@@ -998,6 +998,29 @@ function shareText(g) {
 }
 
 /* ═══════════════ API offerte aux modules de jeu ═══════════════ */
+/** Une manche déjà jouée a changé : cela peut terminer la partie, ou la relancer (Skyjo : passer ou non la barre des 100 points).
+    `undo` : ce que fait « Annuler », proposé dans le message. */
+function roundEdited(g, msg, { tail = '', undo = null } = {}) {
+  const mod = modOf(g), over = mod.isOver(g);
+  const say = end => toast(msg + end, undo ? { ms: 6000, action: { label: 'Annuler', fn: () => run(() => { undo(); roundEdited(g, 'Échange annulé'); }) } } : {});
+  buzz(16);
+  if (g.status === 'playing' && over && mod.prepareRound) {
+    g.rounds.length = g.cur; g.status = 'done'; g.endedAt = Date.now();
+    if (db.current === g.id) db.current = null;
+    save(); say(' · la partie est terminée');
+    go('end', { id: g.id });
+    return;
+  }
+  // une partie arrêtée à la main (« Terminer la partie ») reste terminée
+  if (g.status === 'done' && !over && mod.prepareRound && !manualOf(mod, g)) {
+    g.status = 'playing'; g.endedAt = null; g.cur = g.rounds.length; mod.prepareRound(g); db.current = g.id;
+    save(); say(' · la partie reprend');
+    go('game', { id: g.id });
+    return;
+  }
+  save(); say(tail);
+  render();
+}
 const api = {
   game: () => gameById(route.params.id),
   names: playerNamesOf,
@@ -1011,6 +1034,7 @@ const api = {
   closeSheet: () => closeSheet(true),
   draft: () => draft,
   editorRefresh: renderEditor,
+  roundEdited,
   finishRound(g) {
     const mod = modOf(g);
     g.cur++; g.step = 'bid';
@@ -1243,29 +1267,10 @@ on({
   edSave: () => {
     const g = gameById(draft.gameId), v = modOf(g).validateRound(g, draft.round, draft.r);
     if (!v.ok) { toast(v.msg); shake(document.getElementById('ed-tally')); return; }
-    const r = draft.r, mod = modOf(g);
+    const r = draft.r;
     g.rounds[r] = draft.round; draft = null;
-    closeSheet(true); buzz(16);
-    // Une modification peut changer la fin de partie (Skyjo : passer ou non la barre des 100 points)
-    const over = mod.isOver(g);
-    if (g.status === 'playing' && over && mod.prepareRound) {
-      g.rounds.length = g.cur; g.status = 'done'; g.endedAt = Date.now();
-      if (db.current === g.id) db.current = null;
-      save(); toast(`Manche ${r + 1} modifiée · la partie est terminée`);
-      go('end', { id: g.id });
-      return;
-    }
-    // une partie arrêtée à la main (« Terminer la partie ») reste terminée
-    const manual = manualOf(mod, g);
-    if (g.status === 'done' && !over && mod.prepareRound && !manual) {
-      g.status = 'playing'; g.endedAt = null; g.cur = g.rounds.length; mod.prepareRound(g); db.current = g.id;
-      save(); toast(`Manche ${r + 1} modifiée · la partie reprend`);
-      go('game', { id: g.id });
-      return;
-    }
-    save();
-    toast(`Manche ${r + 1} modifiée · totaux recalculés`);
-    render();
+    closeSheet(true);
+    roundEdited(g, `Manche ${r + 1} modifiée`, { tail: ' · totaux recalculés' });
   },
   menu: menuSheet,
   hfGame: () => filterSheet('game'),

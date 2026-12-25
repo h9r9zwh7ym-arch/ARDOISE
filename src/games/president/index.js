@@ -24,11 +24,20 @@ const OPTIONS = [
     desc: o => ({ free: 'Vous arrêtez quand vous voulez avec « Terminer la partie ».', r10: 'La partie s’arrête après 10 manches.', p30: 'Le premier à 30 points gagne.' })[o.end] },
   { key: 'putsch', label: 'Putsch', type: 'toggle', def: false,
     desc: () => 'Le Trou du cul peut refuser l’échange : s’il finit Président il marque n points, sinon il perd 1 point.' },
+  { key: 'answer', label: 'Répondre au Trou du cul', type: 'toggle', def: true,
+    desc: () => 'Celui qui lui répond échange sa place avec lui. Cela se note sous le classement, après chaque manche.' },
   DECK_OPT,
   ...REMINDERS.map(([key, label, d]) => ({ key, label, type: 'toggle', def: false, desc: typeof d === 'function' ? d : () => d }))
 ];
 /** Libellé d'une option (certains dépendent du jeu de cartes). */
 const labelOf = (l, o) => (typeof l === 'function' ? l(o) : l);
+
+/** Dernière manche jouée, si l'on peut y échanger le Trou du cul. Une partie commencée avant cette règle l'a aussi. */
+function lastRound(game) {
+  const R = game.rounds[game.cur - 1];
+  return game.options.answer !== false && R && R.order.length === game.playerIds.length ? R : null;
+}
+const holeOf = R => R.order[R.order.length - 1];
 
 function orderList(game, R, p, names, totals) {
   const n = names.length, pl = P.places(R, n);
@@ -89,7 +98,12 @@ export default {
   },
   roundPoints(game, r) { return P.roundPoints(game.rounds[r], game.playerIds.length, game.options); },
   validateRound(game, R) { return P.checkRound(R, game.playerIds.length); },
-  roundHead(game, r) { return { label: `M${r + 1}`, sub: '', long: '' }; },
+  roundHead(game, r) { const x = P.answered(game.rounds[r]); return { label: `M${r + 1}`, sub: x ? '⇄' : '', long: x ? 'Trou du cul échangé' : '' }; },
+  /** Sous le classement : une ligne discrète pour échanger le Trou du cul de la manche qui vient de finir. */
+  rankNote(game, names) {
+    const R = lastRound(game);
+    return R ? `<button class="rank-ask" data-key="answer" data-act="pr.answer"><span>${esc(names[holeOf(R)])} est Trou du cul · <b>On lui a répondu\u202f?</b></span>${icon('chevron', 18)}</button>` : '';
+  },
   progress(game, totals) {
     const o = game.options;
     if (o.end === 'r10') return { total: 10, label: `Manche ${Math.min(game.cur + 1, 10)} sur 10` };
@@ -152,9 +166,34 @@ export default {
             R.order.push(last);
           }
         }
+        delete R.was;   // l'ordre est refait à la main
         redraw(d.p);
       },
-      'pr.clear': d => { roundOf(d.p).order = []; redraw(d.p); },
+      'pr.clear': d => { const R = roundOf(d.p); R.order = []; delete R.was; redraw(d.p); },
+      'pr.answer': () => {
+        const R = lastRound(g());
+        if (!R) return;
+        const names = api.names(g()), n = names.length, who = esc(names[holeOf(R)]);
+        api.sheet({
+          title: `Qui a répondu à ${who} ?`,
+          sub: `Cette personne devient Trou du cul, ${who} prend sa place.`,
+          body: `<ul class="card list">${R.order.slice(0, -1).map((i, k) => `<li><button class="row" data-act="pr.swap" data-i="${i}">${avatar(names[i])}
+            <span class="row-txt"><span class="row-t">${esc(names[i])}</span><span class="row-s">${P.ROLE_LABEL[P.roleOf(k, n)]}</span></span></button></li>`).join('')}</ul>`
+        });
+      },
+      'pr.swap': d => {
+        const game = g(), r = game.cur - 1, R = lastRound(game), next = game.rounds[game.cur], putsch = next ? next.putsch : null;
+        const old = R && { order: [...R.order], was: R.was };
+        if (!R || !P.answer(R, +d.i)) return;
+        if (next) next.putsch = null;   // l'ancien Trou du cul ne peut plus l'annoncer
+        api.closeSheet();
+        api.roundEdited(game, `${api.names(game)[+d.i]} devient Trou du cul`, { undo: () => {
+          R.order = old.order;
+          if (old.was) R.was = old.was; else delete R.was;
+          const nx = game.rounds[r + 1];
+          if (nx && !nx.putsch) nx.putsch = putsch;
+        } });
+      },
       'pr.putsch': d => { const R = roundOf(d.p); R.putsch = R.putsch === +d.i ? null : +d.i; redraw(d.p); },
       'pr.validate': () => {
         const R = g().rounds[g().cur], v = P.checkRound(R, g().playerIds.length);
