@@ -63,6 +63,7 @@ les principes de jeu, qui appartiennent à tout le monde (« Je n'ai jamais », 
 | | Action ou vérité | 87 | Le joueur cité choisit ; refuser les deux = boire double |
 | | 7 secondes | 68 | Trois réponses avant la fin du chrono (sur la carte) |
 | | L'intrus | 77 | Mots secrets (doigt maintenu sur son prénom), un joueur a un mot voisin sans le savoir ; indices puis vote. Dès 3 joueurs |
+| | Coquin | 178 | Séduction, sexe et confidences |
 | Pour débattre | Débat | 94 | Pour ou contre ; la minorité a 30 s (chrono) pour convaincre quelqu'un, sinon elle boit |
 | | Tu préfères | 86 | Deux options, 1 ou 2 doigts ; la minorité boit et se justifie |
 | | Red flag | 86 | Rédhibitoire ou pas ? Pouce en bas ou en haut ; la minorité boit et se défend |
@@ -72,7 +73,6 @@ les principes de jeu, qui appartiennent à tout le monde (« Je n'ai jamais », 
 | | Paranoïa | 72 | Question lue en secret (doigt maintenu sur la carte), réponse à voix haute par un prénom. Dès 3 joueurs |
 | | Balance | 69 | Un joueur révèle quelque chose sur un autre, qui peut boire double pour l'arrêter |
 | | Podium | 67 | Un joueur classe trois amis sur un critère ; la 1re place boit double. Dès 4 joueurs |
-| Hot | Coquin | 178 | Séduction, sexe et confidences |
 | Couple | Nous deux | 80 | Question intime au joueur cité, puis son ou sa partenaire répond à la même. À deux |
 | | Qui de nous deux ? | 69 | Chacun pointe l'un des deux ; désaccord = les deux boivent et plaident. À deux |
 | | Sous la couette | 78 | Questions, défis et dilemmes coquins pour deux. À deux |

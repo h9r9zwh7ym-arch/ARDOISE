@@ -189,6 +189,7 @@ est conservée intacte, par sécurité.
 | 18 | Version 2.6 : verre plus transparent, retour en glissant depuis le bord gauche, accueil sur une seule page | ✅ fait (à valider sur iPhone) |
 | 19 | Version 2.6.1 : les boutons gonflent sans à-coup (un seul ressort continu, calculé d'avance au lâcher) | ✅ fait (à valider sur iPhone) |
 | 20 | Version 2.7 : Président, « On lui a répondu ? » sous le classement échange le Trou du cul de la dernière manche (option, annulable) | ✅ fait (à valider) |
+| 21 | Version 2.8 : seul le contenu défile, les barres ne bougent plus ; ni zoom ni sélection de texte ; Tournée : « Coquin » dans « Classiques » | ✅ fait (à valider sur iPhone) |
 
 Pour chaque jeu, on suit les mêmes étapes :
 

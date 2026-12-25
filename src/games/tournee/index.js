@@ -9,7 +9,7 @@
 import * as T from './logic.js';
 import { CARDS, TYPES, PACKS } from './cards.js';
 import { RULES_HTML } from './rules-fr.js';
-import { icon, plural, buzz, fr } from '../../core/ui.js';
+import { icon, plural, buzz, fr, page } from '../../core/ui.js';
 import { deal, throwCard, bringBack, reveal } from '../../core/deck.js';
 import { clamp, wiping } from '../../core/motion.js';
 
@@ -105,7 +105,7 @@ function fitCard(card, rules) {
   if (!x || !bar) return;
   let top = 0;
   for (let e = card.closest('.deck'); e; e = e.offsetParent) top += e.offsetTop;   // sans l'animation d'entrée
-  const room = innerHeight - bar.offsetHeight - (top - scrollY) - (rules ? RULES : BELOW);
+  const room = innerHeight - bar.offsetHeight - (top - page().scrollTop) - (rules ? RULES : BELOW);
   if (card.offsetHeight > room) card.classList.add('tc-tight');
   for (let size = 26; card.offsetHeight > room && size >= 18; size--) x.style.fontSize = `${size}px`;
 }

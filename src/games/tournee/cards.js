@@ -30,6 +30,7 @@ export const PACKS = [
   { id: 'av', group: 'Classiques', name: 'Action ou vérité', desc: 'Répondre, relever le défi, ou boire', icon: 'star' },
   { id: 'chrono', group: 'Classiques', name: '7 secondes', desc: 'Trois réponses avant la fin du chrono', icon: 'timer' },
   { id: 'intrus', group: 'Classiques', name: 'L’intrus', desc: 'Un mot secret, un imposteur, un vote · dès 3 joueurs', icon: 'mask' },
+  { id: 'hot', group: 'Classiques', name: 'Coquin', desc: 'Séduction, sexe et confidences', icon: 'flame', hot: true },
   { id: 'debat', group: 'Pour débattre', name: 'Débat', desc: 'Pour ou contre ? La minorité doit convaincre', icon: 'scale' },
   { id: 'prefer', group: 'Pour débattre', name: 'Tu préfères', desc: 'Des dilemmes impossibles, à justifier', icon: 'split' },
   { id: 'flag', group: 'Pour débattre', name: 'Red flag', desc: 'Rédhibitoire ou pas ? La minorité se défend', icon: 'flag' },
@@ -39,7 +40,6 @@ export const PACKS = [
   { id: 'para', group: 'Drama', name: 'Paranoïa', desc: 'Question secrète, réponse à voix haute · dès 3 joueurs', icon: 'eye' },
   { id: 'balance', group: 'Drama', name: 'Balance', desc: 'Les dossiers sortent, sauf si on paie', icon: 'megaphone' },
   { id: 'podium', group: 'Drama', name: 'Podium', desc: 'Un joueur classe ses amis, sans appel · dès 4 joueurs', icon: 'podium' },
-  { id: 'hot', group: 'Hot', name: 'Coquin', desc: 'Séduction, sexe et confidences', icon: 'flame', hot: true },
   { id: 'nous', group: 'Couple', name: 'Nous deux', desc: 'À deux : les questions qui comptent vraiment', icon: 'rings' },
   { id: 'deux', group: 'Couple', name: 'Qui de nous deux ?', desc: 'À deux : chacun pointe, puis on en parle', icon: 'duo' },
   { id: 'couette', group: 'Couple', name: 'Sous la couette', desc: 'À deux : envies, fantasmes et défis', icon: 'moon', hot: true }

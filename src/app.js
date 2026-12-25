@@ -8,7 +8,7 @@ import { champGames, standings, phase, defaultYear } from './core/championship.j
 import { compare as faceToFace, opponents } from './core/compare.js';
 import {
   on, installDispatcher, noClick, esc, sign, num, plural, icon, LOGO, avatar, toggle, segmented,
-  toast, openSheet, closeSheet, shake, buzz, shortDate, warmDates, ask, run, setErrorHandler, fr
+  toast, openSheet, closeSheet, shake, buzz, shortDate, warmDates, ask, run, setErrorHandler, fr, page
 } from './core/ui.js';
 import { still, scene, settle, settleBig } from './core/motion.js';
 import { installDeck } from './core/deck.js';
@@ -20,7 +20,7 @@ import { installGlass } from './core/glass.js';
 import { installEdge } from './core/edge.js';
 import { shot, mute, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
 
-const VERSION = '2.7';
+const VERSION = '2.8';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
@@ -89,7 +89,7 @@ const keeps = name => ['home', 'history', 'players', 'champ', 'compare'].include
     `plain` : sans scène, le nouvel écran arrive simplement ; `bare` : il est là, sans arriver. */
 function go(name, params = {}, { via = null, plain = false, bare = false } = {}) {
   closeSheet(true);
-  scrollMem[route.name] = window.scrollY;
+  scrollMem[route.name] = page().scrollTop;
   if (route.name === 'history') histFilters = { game: route.params.game || null, player: route.params.player || null };
   const from = DEPTH[route.name] ?? 0, to = DEPTH[name] ?? 0;
   const dir = to > from ? 'fwd' : to < from ? 'back' : 'fade';
@@ -100,7 +100,7 @@ function go(name, params = {}, { via = null, plain = false, bare = false } = {})
   route = { name, params };
   render({ enter: dir, bare: bare || !!ghost });
   const keep = dir === 'back' && keeps(name);
-  window.scrollTo(0, keep ? scrollMem[name] || 0 : 0);
+  page().scrollTop = keep ? scrollMem[name] || 0 : 0;
   if (!ghost) return;
   if (via) via(ghost);
   else if (back && !resumes(id)) { ghost.remove(); arrive(dir); } else openCard({ ghost, back, at });
@@ -134,6 +134,12 @@ function headOf(s) {
     : `${s.back ? `<button class="icon-btn" data-act="go" data-to="${s.back.to}" ${s.back.id ? `data-id="${s.back.id}"` : ''} ${s.back.keep ? 'data-keep="1"' : ''} aria-label="${s.back.label || 'Retour'}">${icon('back')}</button>` : ''}
        <div class="tb-txt">${s.sub ? `<span class="tb-sub">${s.sub}</span>` : ''}<h1 class="tb-title">${s.title}</h1></div>${s.right || ''}`;
 }
+/** Donne au contenu la place que prennent les barres posées dessus. */
+function fitBars(app = document.querySelector('.app')) {
+  const part = c => [...app.children].find(e => e.classList.contains(c) && e.offsetHeight), low = part('bar') || part('tabs'), top = part('topbar');
+  app.style.setProperty('--top', `${top ? top.offsetHeight : 0}px`);
+  app.style.setProperty('--bot', `${low ? app.clientHeight - low.offsetTop : 0}px`);
+}
 /** Cet écran à onglets tient-il sur une seule page ? Mesuré à part, sans rien montrer. */
 function fitsPage(s) {
   const probe = document.createElement('div'), tabs = document.getElementById('tabs').cloneNode(true);
@@ -142,6 +148,7 @@ function fitsPage(s) {
   tabs.hidden = false;
   probe.append(tabs);
   document.body.append(probe);
+  fitBars(probe);
   const view = probe.querySelector('.view'), ok = view.scrollHeight <= view.clientHeight;
   probe.remove();
   return ok;
@@ -171,7 +178,8 @@ function preview(name, params) {
   part('tabs').querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('on', i === (s.tab === 'players' ? 1 : 0)));
   under.firstChild.classList.toggle('one', !!s.one);
   under.querySelectorAll('*').forEach(mute);
-  under.scrollTop = y;
+  fitBars(under.firstChild);
+  part('view').scrollTop = y;
   return under;
 }
 function paint(opts = {}) {
@@ -185,12 +193,14 @@ function paint(opts = {}) {
   tb.classList.toggle('large', !!s.large);
   const head = headOf(s);
   if (live) update(tb, head); else tb.innerHTML = head;
+  fitBars();   // avant le contenu : ce qui bouge se mesure à sa vraie place
   if (live && s.live !== false) update(view, s.body); else view.innerHTML = s.body;
   if (!live) arrive(opts.bare ? '' : enter);   // bare : une scène s'occupe de l'arrivée
   update(document.getElementById('bar'), s.bar || '', { play: !opts.bare });
   const tabs = document.getElementById('tabs');
   tabs.hidden = !s.tab;
   document.querySelector('.app').classList.toggle('one', !!s.one);
+  fitBars();
   if (s.tab) {
     ['home', 'players'].forEach(t => document.getElementById('tab-' + t).classList.toggle('on', t === s.tab));
     tabs.style.setProperty('--tab', s.tab === 'players' ? 1 : 0);
@@ -275,8 +285,8 @@ document.addEventListener('pointerdown', used, { capture: true, passive: true })
 document.addEventListener('keydown', used, { capture: true });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') used(); else { syncWake(); settle(); } });
 
-window.addEventListener('scroll', () => {
-  document.getElementById('topbar').classList.toggle('scrolled', window.scrollY > 4);
+page().addEventListener('scroll', () => {
+  document.getElementById('topbar').classList.toggle('scrolled', page().scrollTop > 4);
 }, { passive: true });
 
 /* ═══════════════ Morceaux d'interface communs ═══════════════ */
@@ -479,7 +489,7 @@ const SCREENS = {
     const block = ok && mod.startBlock ? mod.startBlock(setup.options, n) : null;
     const need = n < range.min ? (range.min === range.max ? `Il faut ${range.min} joueurs` : `Ajoutez au moins ${range.min} joueur${range.min > 1 ? 's' : ''}`) : `${range.max} joueurs au maximum`;
     return { title: esc(mod.title ? mod.title({ options: setup.options }) : mod.name), sub: 'Nouvelle partie', back: GAMES.length > 1 ? { to: 'newgamePick' } : { to: 'home' }, body,
-      bar: `<button class="btn btn-primary" data-act="startGame" ${ok && !block ? '' : 'disabled'}>${!ok ? need : block ? esc(block) : `Commencer · <span data-roll>${n}</span> joueur${n > 1 ? 's' : ''}`}</button>` };
+      bar: `<button class="btn btn-primary" data-act="startGame" ${ok && !block ? '' : 'disabled'}>${!ok ? need : block ? esc(block) : `<span>Commencer · <span data-roll>${n}</span> joueur${n > 1 ? 's' : ''}</span>`}</button>` };
   },
 
   game(p, opts) {
@@ -1275,7 +1285,7 @@ on({
   menu: menuSheet,
   hfGame: () => filterSheet('game'),
   hfPlayer: () => filterSheet('player'),
-  hfSet: d => { route.params[d.kind] = d.v || null; closeSheet(true); render({ enter: 'fade' }); window.scrollTo(0, 0); },
+  hfSet: d => { route.params[d.kind] = d.v || null; closeSheet(true); render({ enter: 'fade' }); page().scrollTop = 0; },
   histOf: d => go('history', { player: d.id }),
   // face-à-face : depuis la fiche d'un joueur ; avec un seul autre joueur, pas besoin de choisir
   cmpOpen: d => {
@@ -1287,7 +1297,7 @@ on({
   cmpSet: d => {
     if (route.name !== 'compare') { go('compare', { a: d.f, b: d.v }); return; }
     Object.assign(route.params, { [d.side]: d.v, all: false });
-    closeSheet(true); render({ enter: 'fade' }); window.scrollTo(0, 0);
+    closeSheet(true); render({ enter: 'fade' }); page().scrollTop = 0;
   },
   cmpAll: () => { route.params.all = true; render(); },
   chartFocus: d => { route.params.focus = +d.i; render(); },
@@ -1486,6 +1496,8 @@ async function importFile(f) {
 /* ═══════════════ Démarrage ═══════════════ */
 installDispatcher();
 installDeck(document);
+// une barre change de hauteur toute seule (police arrivée, état d'une saisie) : le contenu suit
+if ('ResizeObserver' in window) { const ro = new ResizeObserver(() => fitBars()); ['topbar', 'bar', 'tabs'].forEach(id => ro.observe(document.getElementById(id))); }
 installEdge(document, { preview: b => preview(...leads(b.dataset)), leave: b => run(() => go(...leads(b.dataset), { plain: true, bare: true })) });
 installGlass(document, tab => { if (!tab.classList.contains('on')) tab.click(); noClick(); });
 const film = installFilm(document.getElementById('view'), () => {

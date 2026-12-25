@@ -5,7 +5,7 @@
    Un jeu nommé est gardé dans « Nouvelle partie » avec ses réglages. */
 import * as L from './logic.js';
 import { RULES_HTML } from './rules-fr.js';
-import { esc, avatar, icon, num, numField, setTally, tic } from '../../core/ui.js';
+import { esc, avatar, icon, num, numField, setTally, tic, page } from '../../core/ui.js';
 
 const OPTIONS = [
   { key: 'name', label: 'Nom du jeu', type: 'text', prominent: true, def: '', placeholder: 'Tarot, Belote, Mölkky, Uno…', max: 20 },
@@ -110,7 +110,7 @@ function reveal(el, smooth = true) {
   const r = el.getBoundingClientRect(), bar = document.getElementById('bar'), top = document.getElementById('topbar');
   const bottom = window.innerHeight - (bar ? bar.offsetHeight : 0) - 8, upper = (top ? top.offsetHeight : 0) + 8;
   const d = r.bottom > bottom ? r.bottom - bottom : r.top < upper ? r.top - upper : 0;
-  if (d) window.scrollBy({ top: d, behavior: smooth ? 'smooth' : 'auto' });
+  if (d) page().scrollBy({ top: d, behavior: smooth ? 'smooth' : 'auto' });
 }
 
 /* ═══════════ Modification d'une manche validée (clavier du téléphone) ═══════════ */

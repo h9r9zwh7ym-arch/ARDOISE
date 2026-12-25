@@ -217,7 +217,7 @@ function settleInto(root, was, job, fly, hold) {
       const host = row(x.el), layer = air(host || root), box = (host || root).getBoundingClientRect();
       // la ligne est déjà à sa nouvelle place : le départ se compte par rapport à elle
       const shift = host ? now.get(host).y + now.y0 - old.get(host).y - old.y0 : 0;
-      const f = flight(layer, { ...x.from, cy: x.from.cy + shift }, x.to, { left: box.left, top: host ? now.get(host).y + now.y0 : box.top });
+      const f = flight(layer, { ...x.from, cy: x.from.cy + shift }, x.to, { left: box.left, top: host ? now.get(host).y + now.y0 : box.top - root.scrollTop });
       let hide = null;
       const land = () => { f.el.remove(); clearAir(layer); if (hide) hide.cancel(); if (flying.get(x.el) === f.el) flying.delete(x.el); };
       t.cleans.unshift(land);

@@ -25,15 +25,15 @@ test('Paquet : identifiants uniques, types connus, chaque règle a sa fin', () =
 
 test('Jeux : chaque carte a un jeu connu, chaque jeu est bien fourni et rangé dans un groupe', () => {
   const ids = PACKS.map(p => p.id);
-  assert.deepEqual(ids, ['soiree', 'jamais', 'qui', 'av', 'chrono', 'intrus', 'debat', 'prefer', 'flag', 'dix',
-    'filtre', 'ouinon', 'para', 'balance', 'podium', 'hot', 'nous', 'deux', 'couette']);
+  assert.deepEqual(ids, ['soiree', 'jamais', 'qui', 'av', 'chrono', 'intrus', 'hot', 'debat', 'prefer', 'flag', 'dix',
+    'filtre', 'ouinon', 'para', 'balance', 'podium', 'nous', 'deux', 'couette']);
   CARDS.forEach(c => assert.ok(ids.includes(packOf(c)), c.id));
   PACKS.forEach(p => assert.ok(CARDS.filter(c => packOf(c) === p.id).length >= 40, p.id));
   assert.deepEqual(PACKS.filter(p => p.hot).map(p => p.id), ['hot', 'couette']);
   // groupes contigus (un intertitre par groupe dans la liste), Couple en dernier
   const groups = PACKS.map(p => p.group);
   assert.ok(groups.every(Boolean));
-  assert.deepEqual([...new Set(groups)], ['Classiques', 'Pour débattre', 'Drama', 'Hot', 'Couple']);
+  assert.deepEqual([...new Set(groups)], ['Classiques', 'Pour débattre', 'Drama', 'Couple']);
   assert.ok(groups.every((g, k) => k === 0 || g === groups[k - 1] || !groups.slice(0, k).includes(g)));
   assert.deepEqual(PACKS.filter(p => p.group === 'Couple').map(p => p.id), ['nous', 'deux', 'couette']);
 });
