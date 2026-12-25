@@ -371,6 +371,10 @@ button:has(> .tic) { position: relative; }
 .tbl .nm { text-align: left; position: sticky; left: 0; background: var(--surface); padding-left: 0; max-width: 110px; overflow: hidden; text-overflow: ellipsis; z-index: 1; }
 .tbl .tot { font-weight: 800; color: var(--ink); }
 .th-btn { display: inline-flex; flex-direction: column; align-items: flex-end; min-height: 44px; justify-content: center; min-width: 40px; color: var(--muted); font-weight: 800; font-size: 12.5px; }
+.rank-ask { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; margin: -8px 0; padding: 0 4px; text-align: left; font-size: 14px; color: var(--muted); }
+.rank-ask b { color: var(--ink-2); font-weight: 700; }
+.rank-ask .ic { flex-shrink: 0; }
+.rank-ask:active { opacity: .7; }
 .th-btn small { font-weight: 600; opacity: .8; }
 .th-btn:active { color: var(--ink); }
 

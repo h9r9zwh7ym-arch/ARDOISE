@@ -59,3 +59,17 @@ export function exchanges(prev, n, names) {
   if (vp && vt) out.push(`${vt} donne sa meilleure carte à ${vp}, qui lui en rend 1 de son choix`);
   return out;
 }
+
+/**
+ * Quelqu'un a répondu au Trou du cul : `who` prend la dernière place et le Trou du cul prend la sienne.
+ * `was` garde l'ordre saisi, tant que la manche en diffère. Renvoie faux si l'échange n'a pas de sens.
+ */
+export function answer(R, who) {
+  const last = R.order.length - 1, at = R.order.indexOf(who);
+  if (at < 0 || at === last) return false;
+  const was = R.was || [...R.order];
+  [R.order[at], R.order[last]] = [R.order[last], who];
+  if (R.order.every((p, k) => p === was[k])) delete R.was; else R.was = was;
+  return true;
+}
+export const answered = R => !!R.was;

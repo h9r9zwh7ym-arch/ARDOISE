@@ -18,6 +18,7 @@ ainsi que les **échanges de cartes** à faire au début de la manche suivante.
 | Échanges | À 2 et 3 joueurs : Trou du cul → sa meilleure carte au Président, qui en rend 1. Dès 4 joueurs : Trou du cul → 2 meilleures cartes au Président, qui en rend 2 ; Vice-trou du cul → 1 meilleure carte au Vice-président, qui en rend 1. Le Neutre n'échange pas | Wikipédia (2 cartes / 1 carte) ; nombre de cartes à 2 et 3 joueurs : précision du joueur |
 | Points | Président n−1, puis un de moins par place, jusqu'au Trou du cul à 0 | Wikipédia, « jeu aux points » |
 | Putsch (option) | Réussi (le putschiste finit Président) : n points. Raté : −1. Pas d'échange pendant une manche de putsch. | Wikipédia |
+| Répondre au Trou du cul (option, activée) | Celui qui lui répond échange sa place avec lui dans la dernière manche jouée : rôles, points et échanges de cartes suivent. Les réponses peuvent s'enchaîner. Un putsch se juge sur la place finale | Précision du joueur |
 | Fin de partie | Libre (bouton « Terminer la partie »), 10 manches, ou premier à 30 points | Wikipédia parle d'un « nombre de points prédéterminé » ; les seuils sont des choix de l'app |
 
 Les variantes **Révolution**, **le 2 bat tout**, **interdit de finir par un 2**, **bombes**,
