@@ -17,8 +17,8 @@
   --lift: #FFFFFF; --lift-sh: 0 14px 30px rgba(29, 37, 44, .20), 0 2px 6px rgba(29, 37, 44, .10);   /* ce qu'on soulève */
   --radius: 20px; --radius-sm: 14px;
   /* le verre : ce qui flotte (barres, feuilles, messages, boutons ronds) laisse deviner ce qui passe dessous */
-  --glass: rgba(251, 249, 245, .58); --glass-2: rgba(247, 244, 238, .88); --glass-f: blur(10px) saturate(1.8); --glass-line: rgba(29, 37, 44, .11); --glass-hi: rgba(255, 255, 255, .85);
-  --glass-sel: rgba(29, 37, 44, .09); --glass-sh: 0 8px 26px rgba(29, 37, 44, .14); --edge: rgba(245, 242, 235, .78); --shine: rgba(255, 255, 255, .8); --shine-b: rgba(255, 255, 255, .22);
+  --glass: rgba(251, 249, 245, .42); --glass-2: rgba(247, 244, 238, .8); --glass-f: blur(10px) saturate(1.8); --glass-line: rgba(29, 37, 44, .11); --glass-hi: rgba(255, 255, 255, .85);
+  --glass-sel: rgba(29, 37, 44, .09); --glass-sh: 0 8px 26px rgba(29, 37, 44, .14); --edge: rgba(245, 242, 235, .66); --shine: rgba(255, 255, 255, .8); --shine-b: rgba(255, 255, 255, .22);
   --rebound: cubic-bezier(.3, 1.6, .5, 1);
   --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
   --display: 'Fraunces', Georgia, serif; --text: 'Manrope', -apple-system, system-ui, sans-serif;
@@ -32,8 +32,8 @@
     --accent: #E3B04B; --accent-ink: #E8BE65; --on-brand-accent: #7E5612;
     --pos: #5CC08E; --pos-bg: #183327; --neg: #F07D72; --neg-bg: #3A1F1C;
     --wet: #1C1C1C; --shadow: none; --shadow-lg: 0 -8px 30px rgba(0, 0, 0, .5); --lift: #262626; --lift-sh: 0 14px 30px rgba(0, 0, 0, .7);
-    --glass: rgba(34, 34, 34, .78); --glass-2: rgba(20, 20, 20, .86); --glass-f: blur(10px) brightness(1.5) saturate(1.5); --glass-line: rgba(255, 255, 255, .16); --glass-hi: rgba(255, 255, 255, .22);
-    --glass-sel: rgba(255, 255, 255, .13); --glass-sh: 0 8px 26px rgba(0, 0, 0, .5); --edge: rgba(0, 0, 0, .74); --shine: rgba(255, 255, 255, .24); --shine-b: rgba(255, 255, 255, .9);
+    --glass: rgba(34, 34, 34, .62); --glass-2: rgba(20, 20, 20, .76); --glass-f: blur(10px) brightness(1.5) saturate(1.5); --glass-line: rgba(255, 255, 255, .16); --glass-hi: rgba(255, 255, 255, .22);
+    --glass-sel: rgba(255, 255, 255, .13); --glass-sh: 0 8px 26px rgba(0, 0, 0, .5); --edge: rgba(0, 0, 0, .62); --shine: rgba(255, 255, 255, .24); --shine-b: rgba(255, 255, 255, .9);
     color-scheme: dark;
   }
 }
@@ -44,8 +44,8 @@
   --accent: #E3B04B; --accent-ink: #E8BE65; --on-brand-accent: #7E5612;
   --pos: #5CC08E; --pos-bg: #183327; --neg: #F07D72; --neg-bg: #3A1F1C;
   --wet: #1C1C1C; --shadow: none; --shadow-lg: 0 -8px 30px rgba(0, 0, 0, .5); --lift: #262626; --lift-sh: 0 14px 30px rgba(0, 0, 0, .7);
-  --glass: rgba(34, 34, 34, .78); --glass-2: rgba(20, 20, 20, .86); --glass-f: blur(10px) brightness(1.5) saturate(1.5); --glass-line: rgba(255, 255, 255, .16); --glass-hi: rgba(255, 255, 255, .22);
-  --glass-sel: rgba(255, 255, 255, .13); --glass-sh: 0 8px 26px rgba(0, 0, 0, .5); --edge: rgba(0, 0, 0, .74); --shine: rgba(255, 255, 255, .24); --shine-b: rgba(255, 255, 255, .9);
+  --glass: rgba(34, 34, 34, .62); --glass-2: rgba(20, 20, 20, .76); --glass-f: blur(10px) brightness(1.5) saturate(1.5); --glass-line: rgba(255, 255, 255, .16); --glass-hi: rgba(255, 255, 255, .22);
+  --glass-sel: rgba(255, 255, 255, .13); --glass-sh: 0 8px 26px rgba(0, 0, 0, .5); --edge: rgba(0, 0, 0, .62); --shine: rgba(255, 255, 255, .24); --shine-b: rgba(255, 255, 255, .9);
   color-scheme: dark;
 }
 
@@ -60,7 +60,7 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html { background: var(--bg); touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 body { font-family: var(--text); font-size: 16px; line-height: 1.45; color: var(--ink); background: var(--bg);
-  -webkit-font-smoothing: antialiased; min-height: 100vh; overscroll-behavior-y: none; }
+  -webkit-font-smoothing: antialiased; overscroll-behavior-y: none; }
 body.locked { overflow: hidden; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: none; }
@@ -76,6 +76,11 @@ button { cursor: pointer; background: none; border: none; }
 /* les cartes et les écrans qui glissent ne doivent jamais élargir la page (sinon le téléphone dézoome) ;
    « clip » ne crée pas de zone de défilement : la barre du bas reste collée en bas de l'écran */
 .app { overflow-x: clip; }
+/* un écran qui tient sur une page (l'accueil) : rien à faire défiler */
+.app.one { min-height: 0; height: 100vh; height: 100dvh; overflow: hidden; touch-action: pinch-zoom; }
+.one > .view { min-height: 0; overflow: hidden; }
+.app.probe { position: fixed; top: 0; left: 0; right: 0; visibility: hidden; }
+@media (max-height: 700px) { .one > .view { gap: 12px; padding-bottom: 12px; } .one .resume { gap: 10px; padding: 14px 16px; } .one .resume-go { min-height: 44px; } }
 .topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px;
   padding: calc(var(--safe-t) + 10px) 20px 10px; }
 /* Au bord de l'écran, ce qui défile se floute et s'efface, sans trait ni bandeau */
@@ -239,6 +244,9 @@ button:has(> .tic) { position: relative; }
 .trip { z-index: 40; }
 .app.fx-top { position: relative; z-index: 2; }
 .fx-top > .topbar, .fx-top > .view, .fx-top > .bar, .shot > .app > .topbar, .shot > .app > .view, .shot > .app > .bar { background: var(--bg); }
+/* revenir depuis le bord (core/edge.js) : l'image de l'écran qu'on tire, sur celle de l'écran d'avant */
+.shot.below, .shot.pulled { z-index: 46; background: var(--bg); }   /* au-dessus des barres du vrai écran */
+.shot.pulled { z-index: 47; box-shadow: -8px 0 30px rgba(0, 0, 0, .16); }
 /* le coup d'éponge : sur tout l'écran, ou sur une ligne à supprimer */
 .shot.all { z-index: 44; }
 .sponge { position: fixed; inset: 0; z-index: 45; overflow: hidden; pointer-events: none; }
@@ -444,6 +452,7 @@ button:has(> .tic) { position: relative; }
   box-shadow: inset 0 0 0 .5px var(--glass-line), inset 0 1px 0 var(--glass-hi), 0 12px 40px rgba(0, 0, 0, .22); transform: translateY(calc(100% + 48px)); transition: transform .3s cubic-bezier(.2, .9, .2, 1), visibility 0s .3s; visibility: hidden; pointer-events: none; }   /* refermée, elle se voit encore descendre, sans rien retenir */
 .sheet.on { transform: none; visibility: visible; pointer-events: auto; transition-delay: 0s; }
 .sheet.drag { transition: none; }
+.sheet { --muted: var(--ink-2); }   /* sur le verre, les petits textes gris sont un peu plus soutenus */
 .sheet .icon-btn { border-color: transparent; background: var(--glass-sel); }
 .sheet .icon-btn.plain { background: none; }
 .sh-grab { position: relative; width: 40px; height: 5px; border-radius: 3px; background: var(--line-2); margin: 8px auto 0; flex-shrink: 0; }
