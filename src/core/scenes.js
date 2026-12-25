@@ -147,7 +147,7 @@ function unfold(t, { home, game, card, ghost, back, at }) {
   const move = (el, f) => { const a = t.spring(el, sp, v => f(P(v)), 0, 'both'); road.push(a); return a; };
   const hide = el => road.push(t.play(el, [{ opacity: 0 }, { opacity: 0 }], { duration: sp.ms, fill: 'both' }));
   const fade = (el, to, duration, delay = 0) => t.play(el, [{ opacity: getComputedStyle(el).opacity }, { opacity: to }], { duration, delay, fill: 'both' });
-  const o = home.getBoundingClientRect(), slide = cut(slab, c, d, 22, 18);
+  const o = home.getBoundingClientRect(), slide = cut(slab, c, d, 22, 28);
   const lead = move(slab, btn ? slide : p => ({ ...slide(0), opacity: clamp(1 - 2 * p) }));
   // la fenêtre découpe l'en-tête et le contenu, pas la barre du bas : le vrai bouton reçoit le doigt dès la première image
   [one(game, '.topbar'), one(game, '.view')].map(e => [e, cut(e, c, full, 22, 28)]).forEach(([e, f]) => move(e, f));

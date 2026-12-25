@@ -7,7 +7,7 @@ import { lineChart, barChart, placeChart, installChartTips } from './core/charts
 import { champGames, standings, phase, defaultYear } from './core/championship.js';
 import { compare as faceToFace, opponents } from './core/compare.js';
 import {
-  on, installDispatcher, esc, sign, num, plural, icon, LOGO, avatar, toggle, segmented,
+  on, installDispatcher, noClick, esc, sign, num, plural, icon, LOGO, avatar, toggle, segmented,
   toast, openSheet, closeSheet, shake, buzz, shortDate, warmDates, ask, run, setErrorHandler, fr
 } from './core/ui.js';
 import { still, scene, settle, settleBig } from './core/motion.js';
@@ -16,9 +16,10 @@ import { installFilm, filmHtml, frames } from './core/film.js';
 import { update } from './core/live.js';
 import { progressParts, marksHtml, drawMark } from './core/tally.js';
 import { playBoard, jumpBoard } from './core/board.js';
+import { installGlass } from './core/glass.js';
 import { shot, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
 
-const VERSION = '2.4';
+const VERSION = '2.5';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
@@ -1426,6 +1427,7 @@ async function importFile(f) {
 /* ═══════════════ Démarrage ═══════════════ */
 installDispatcher();
 installDeck(document);
+installGlass(document, tab => { if (!tab.classList.contains('on')) tab.click(); noClick(); });
 const film = installFilm(document.getElementById('view'), () => {
   const g = route.name === 'end' ? gameById(route.params.id) : null, mod = g && modOf(g);
   return mod ? { frames: frames(mod, g), names: namesOf(g), word: roundWord(mod), ...rankFmt(mod, g) } : null;
