@@ -36,6 +36,7 @@ src/
     scenes.js           d'un écran à l'autre : ouverture, carte qui s'ouvre, duel final, coup d'éponge
     deck.js             le paquet de cartes : lancer, reprendre, mélanger
     glass.js            le verre sous le doigt : boutons qui gonflent, goutte des onglets à tirer
+    edge.js             revenir en glissant depuis le bord gauche (fait ce que fait la flèche du haut)
     film.js             le film de la partie, sur l'écran de fin
     championship.js     championnat : un groupe suivi sur une année civile, tous jeux confondus (pur, testé)
     compare.js          face-à-face de deux joueurs : qui finit devant l'autre quand ils jouent ensemble (pur, testé)
@@ -185,6 +186,7 @@ est conservée intacte, par sécurité.
 | 15 | Version 2.3 : l'ardoise en mouvement. Une base commune (cinq gestes, vitesses réglées à un seul endroit) et dix animations : l'ouverture qui se replie dans le logo, la carte qui s'ouvre, la mise qui se range sous le nom, les bâtons à la place de la barre, le dépassement au classement, le duel final, le coup d'éponge de la revanche, le paquet de cartes lancé du doigt, la carte retournée au Menteur de la Pyramide, le film de la partie ; le logo au dos des cartes ; « Partie en cours » lisible en thème sombre | ✅ fait (à valider) |
 | 16 | Version 2.4 : un « toc » sous le doigt sur iPhone (iOS 17.4 et plus) pour les boutons + et −, le pavé de chiffres, l'ordre d'arrivée du Président, « Valider » et les interrupteurs | ✅ fait (à valider sur iPhone) |
 | 17 | Version 2.5 : le verre. Barre d'onglets flottante, boutons ronds, feuilles et messages translucides, boutons qui réagissent sous le doigt | ✅ fait (à valider sur iPhone) |
+| 18 | Version 2.6 : verre plus transparent, retour en glissant depuis le bord gauche, accueil sur une seule page | ✅ fait (à valider sur iPhone) |
 
 Pour chaque jeu, on suit les mêmes étapes :
 

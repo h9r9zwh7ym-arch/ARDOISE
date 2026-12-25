@@ -17,9 +17,10 @@ import { update } from './core/live.js';
 import { progressParts, marksHtml, drawMark } from './core/tally.js';
 import { playBoard, jumpBoard } from './core/board.js';
 import { installGlass } from './core/glass.js';
-import { shot, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
+import { installEdge } from './core/edge.js';
+import { shot, mute, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
 
-const VERSION = '2.5';
+const VERSION = '2.6';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
@@ -83,9 +84,10 @@ const DEPTH = { home: 0, players: 0, history: 1, champ: 1, compare: 1, newgame: 
 const scrollMem = {};
 let histFilters = {};   // filtres de l'historique, retrouvés en revenant d'une partie ouverte depuis lui
 let cmpPair = null;     // les deux joueurs du face-à-face, retrouvés de même
+const keeps = name => ['home', 'history', 'players', 'champ', 'compare'].includes(name);
 /** Change d'écran. `via` : la scène qui mène de l'un à l'autre, à qui l'on confie la photo de l'écran quitté ;
-    `plain` : sans scène, le nouvel écran arrive simplement. */
-function go(name, params = {}, { via = null, plain = false } = {}) {
+    `plain` : sans scène, le nouvel écran arrive simplement ; `bare` : il est là, sans arriver. */
+function go(name, params = {}, { via = null, plain = false, bare = false } = {}) {
   closeSheet(true);
   scrollMem[route.name] = window.scrollY;
   if (route.name === 'history') histFilters = { game: route.params.game || null, player: route.params.player || null };
@@ -96,8 +98,8 @@ function go(name, params = {}, { via = null, plain = false } = {}) {
   const card = !via && !plain && !still() && (back || (route.name === 'home' && name === 'game' && resumes(id))), at = card ? tripNow() : null;
   const ghost = card || (via && !still()) ? shot() : null;
   route = { name, params };
-  render({ enter: dir, bare: !!ghost });
-  const keep = dir === 'back' && ['home', 'history', 'players', 'champ', 'compare'].includes(name);
+  render({ enter: dir, bare: bare || !!ghost });
+  const keep = dir === 'back' && keeps(name);
   window.scrollTo(0, keep ? scrollMem[name] || 0 : 0);
   if (!ghost) return;
   if (via) via(ghost);
@@ -125,6 +127,53 @@ function arrive(dir) {
   void view.offsetWidth; view.classList.add('enter', dir);
   enterTimer = setTimeout(() => arrive(''), 800);
 }
+/** La barre du haut d'un écran. */
+function headOf(s) {
+  return s.large
+    ? `${LOGO}<div class="tb-txt"><h1 class="tb-title">${s.title}</h1></div>${s.right || ''}`
+    : `${s.back ? `<button class="icon-btn" data-act="go" data-to="${s.back.to}" ${s.back.id ? `data-id="${s.back.id}"` : ''} ${s.back.keep ? 'data-keep="1"' : ''} aria-label="${s.back.label || 'Retour'}">${icon('back')}</button>` : ''}
+       <div class="tb-txt">${s.sub ? `<span class="tb-sub">${s.sub}</span>` : ''}<h1 class="tb-title">${s.title}</h1></div>${s.right || ''}`;
+}
+/** Cet écran à onglets tient-il sur une seule page ? Mesuré à part, sans rien montrer. */
+function fitsPage(s) {
+  const probe = document.createElement('div'), tabs = document.getElementById('tabs').cloneNode(true);
+  probe.className = 'app one probe';
+  probe.innerHTML = `<header class="topbar large">${headOf(s)}</header><main class="view">${s.body}</main>`;
+  tabs.hidden = false;
+  probe.append(tabs);
+  document.body.append(probe);
+  const view = probe.querySelector('.view'), ok = view.scrollHeight <= view.clientHeight;
+  probe.remove();
+  return ok;
+}
+/** L'écran a changé de taille (téléphone tourné, police arrivée) : l'accueil montre-t-il encore ce qu'il faut ? */
+function refit() {
+  if (route.name !== 'home') return;
+  const s = SCREENS.home(), shows = document.querySelectorAll('#view .list > li').length;
+  if (s.one !== document.querySelector('.app').classList.contains('one') || (s.rows || 0) !== shows) render();
+}
+/** L'écran `name` tel qu'on va le retrouver, en image, sans y aller (core/edge.js). */
+function preview(name, params) {
+  const was = { route, shown, gameId: setup && setup.gameId };
+  let s = null;
+  try { route = { name, params }; s = SCREENS[name](params, {}); } catch (e) { console.error(e); }
+  ({ route, shown } = was);
+  if (setup) setup.gameId = was.gameId;
+  if (!s) return null;
+  const under = shot(), part = c => under.querySelector(`.app > .${c}`), y = keeps(name) ? scrollMem[name] || 0 : 0;
+  part('topbar').className = `topbar ${s.large ? 'large' : ''} ${y > 4 ? 'scrolled' : ''}`;
+  part('topbar').innerHTML = headOf(s);
+  part('view').className = 'view';
+  part('view').innerHTML = s.body;
+  part('bar').innerHTML = s.bar || '';
+  part('tabs').hidden = !s.tab;
+  part('tabs').style.setProperty('--tab', s.tab === 'players' ? 1 : 0);
+  part('tabs').querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('on', i === (s.tab === 'players' ? 1 : 0)));
+  under.firstChild.classList.toggle('one', !!s.one);
+  under.querySelectorAll('*').forEach(mute);
+  under.scrollTop = y;
+  return under;
+}
 function paint(opts = {}) {
   const screen = SCREENS[route.name] || SCREENS.home;
   const s = screen(route.params, opts);
@@ -134,16 +183,14 @@ function paint(opts = {}) {
   const live = !enter && !!view.firstElementChild;
   if (live) settleBig(); else settle();   // ce qui bougeait encore sur l'écran d'avant se termine
   tb.classList.toggle('large', !!s.large);
-  const head = s.large
-    ? `${LOGO}<div class="tb-txt"><h1 class="tb-title">${s.title}</h1></div>${s.right || ''}`
-    : `${s.back ? `<button class="icon-btn" data-act="go" data-to="${s.back.to}" ${s.back.id ? `data-id="${s.back.id}"` : ''} ${s.back.keep ? 'data-keep="1"' : ''} aria-label="${s.back.label || 'Retour'}">${icon('back')}</button>` : ''}
-       <div class="tb-txt">${s.sub ? `<span class="tb-sub">${s.sub}</span>` : ''}<h1 class="tb-title">${s.title}</h1></div>${s.right || ''}`;
+  const head = headOf(s);
   if (live) update(tb, head); else tb.innerHTML = head;
   if (live && s.live !== false) update(view, s.body); else view.innerHTML = s.body;
   if (!live) arrive(opts.bare ? '' : enter);   // bare : une scène s'occupe de l'arrivée
   update(document.getElementById('bar'), s.bar || '', { play: !opts.bare });
   const tabs = document.getElementById('tabs');
   tabs.hidden = !s.tab;
+  document.querySelector('.app').classList.toggle('one', !!s.one);
   if (s.tab) {
     ['home', 'players'].forEach(t => document.getElementById('tab-' + t).classList.toggle('on', t === s.tab));
     tabs.style.setProperty('--tab', s.tab === 'players' ? 1 : 0);
@@ -377,14 +424,19 @@ const SCREENS = {
     }
     body += `<button class="btn ${playing ? 'btn-secondary' : 'btn-primary'}" data-act="newGame">${icon('plus', 22)} Nouvelle partie</button>`;
     const others = liveGames().filter(g => g !== playing).sort((a, b) => b.startedAt - a.startedAt);
+    const recent = n => `<section class="section"><div class="section-h"><h2 class="label">Dernières parties</h2>
+        ${others.length > n ? '<button class="link" data-act="go" data-to="history">Tout voir</button>' : ''}</div>
+        ${n ? `<ul class="card list">${others.slice(0, n).map(gameRow).join('')}</ul>` : ''}</section>`;
+    const screen = { large: true, title: 'Ardoise', right: `<button class="icon-btn" data-act="settings" aria-label="Réglages">${icon('settings')}</button>`, body, tab: 'home' };
+    // tout tient sur une page : autant de parties récentes que la place le permet, trois au plus ; le reste est dans « Tout voir »
     if (others.length) {
-      body += `<section class="section"><div class="section-h"><h2 class="label">Dernières parties</h2>
-        ${others.length > 3 ? '<button class="link" data-act="go" data-to="history">Tout voir</button>' : ''}</div>
-        <ul class="card list">${others.slice(0, 3).map(gameRow).join('')}</ul></section>`;
-    } else if (!playing) {
+      const n = [3, 2, 1, 0].find(n => fitsPage({ ...screen, body: body + recent(n) }));
+      return { ...screen, body: body + recent(n ?? 3), one: n !== undefined, rows: Math.min(n ?? 3, others.length) };
+    }
+    if (!playing) {
       body += `<div class="empty">${LOGO}<p>Aucune partie pour l’instant.<br>Lancez la première !</p></div>`;
     }
-    return { large: true, title: 'Ardoise', right: `<button class="icon-btn" data-act="settings" aria-label="Réglages">${icon('settings')}</button>`, body, tab: 'home' };
+    return { ...screen, body, one: fitsPage({ ...screen, body }) };
   },
 
   newgame() {
@@ -1081,8 +1133,10 @@ function addSetupPlayer(id) {
   return true;
 }
 
+/** Où mène un bouton « go ». */
+const leads = d => [d.to, d.id ? { id: d.id } : d.to === 'history' && d.keep ? { ...histFilters } : {}];
 on({
-  go: d => go(d.to, d.id ? { id: d.id } : d.to === 'history' && d.keep ? { ...histFilters } : {}),
+  go: d => go(...leads(d)),
   reload: () => location.reload(),
   open: d => {
     const g = gameById(d.id); if (!g || !okGame(g)) return;
@@ -1427,6 +1481,7 @@ async function importFile(f) {
 /* ═══════════════ Démarrage ═══════════════ */
 installDispatcher();
 installDeck(document);
+installEdge(document, { preview: b => preview(...leads(b.dataset)), leave: b => run(() => go(...leads(b.dataset), { plain: true, bare: true })) });
 installGlass(document, tab => { if (!tab.classList.contains('on')) tab.click(); noClick(); });
 const film = installFilm(document.getElementById('view'), () => {
   const g = route.name === 'end' ? gameById(route.params.id) : null, mod = g && modOf(g);
@@ -1434,6 +1489,8 @@ const film = installFilm(document.getElementById('view'), () => {
 });
 on({ film: () => film.play() });
 installChartTips();
+window.addEventListener('resize', () => run(refit));
+if (document.fonts) document.fonts.ready.then(() => run(refit));
 applyTheme();
 render();
 if (store.recovered) setTimeout(() => toast('Données illisibles mises de côté : Ardoise repart d’une page blanche', 6000), 900);
