@@ -37,6 +37,7 @@ src/
     deck.js             le paquet de cartes : lancer, reprendre, mélanger
     glass.js            le verre sous le doigt : boutons qui gonflent, goutte des onglets à tirer
     edge.js             revenir en glissant depuis le bord gauche (fait ce que fait la flèche du haut)
+    fan.js              la main de cartes de l'accueil (« Nouvelle partie ») : sa place, le doigt, la carte qu'on lance
     film.js             le film de la partie, sur l'écran de fin
     championship.js     championnat : un groupe suivi sur une année civile, tous jeux confondus (pur, testé)
     compare.js          face-à-face de deux joueurs : qui finit devant l'autre quand ils jouent ensemble (pur, testé)
@@ -190,6 +191,7 @@ est conservée intacte, par sécurité.
 | 19 | Version 2.6.1 : les boutons gonflent sans à-coup (un seul ressort continu, calculé d'avance au lâcher) | ✅ fait (à valider sur iPhone) |
 | 20 | Version 2.7 : Président, « On lui a répondu ? » sous le classement échange le Trou du cul de la dernière manche (option, annulable) | ✅ fait (à valider) |
 | 21 | Version 2.8 : seul le contenu défile, les barres ne bougent plus ; ni zoom ni sélection de texte ; Tournée : « Coquin » dans « Classiques » | ✅ fait (à valider sur iPhone) |
+| 22 | Version 2.9 : accueil, une main de cinq cartes remplace le bouton « Nouvelle partie » ; la carte touchée se lance, se retourne et montre le choix du jeu | ✅ fait (à valider sur iPhone) |
 
 Pour chaque jeu, on suit les mêmes étapes :
 
@@ -279,7 +281,7 @@ dans `docs/superpowers/specs/2026-12-23-ardoise-en-mouvement-design.md`.
 - **L'écran d'abord.** Il est tout de suite complet, à jour, et répond au doigt. L'animation part de
   l'ancien état : la couper à n'importe quel moment laisse le bon écran, et une animation qui échoue
   ne casse rien.
-- **Rien ne tourne au repos** : ni animation, ni minuterie, ni image demandée. Aucun effet en boucle.
+- **Rien ne tourne au repos** : ni animation, ni minuterie, ni image demandée. Aucun effet en boucle. Seule la main de cartes de l'accueil respire, neuf secondes, puis s'arrête d'elle-même.
 - **Tout ce qui passe est une copie** (`data-fx`, classes `fx-…`), muette pour les lecteurs d'écran,
   insensible au doigt, retirée à la fin. Son ménage (`t.clean`) se prévoit avant de la poser : si le
   navigateur refuse une animation en route, il ne reste rien à l'écran.

@@ -18,9 +18,10 @@ import { progressParts, marksHtml, drawMark } from './core/tally.js';
 import { playBoard, jumpBoard } from './core/board.js';
 import { installGlass } from './core/glass.js';
 import { installEdge } from './core/edge.js';
+import { fanHtml, seatFan, dealFan, installFan, gripFan, throwCard, catchCard } from './core/fan.js';
 import { shot, mute, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
 
-const VERSION = '2.8';
+const VERSION = '2.9';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
@@ -89,6 +90,8 @@ const keeps = name => ['home', 'history', 'players', 'champ', 'compare'].include
     `plain` : sans scène, le nouvel écran arrive simplement ; `bare` : il est là, sans arriver. */
 function go(name, params = {}, { via = null, plain = false, bare = false } = {}) {
   closeSheet(true);
+  // du choix du jeu à l'accueil, l'écran redevient la carte qu'on avait lancée (core/fan.js)
+  if (!via && !plain && name === 'home' && route.name === 'newgame' && !(setup && setup.gameId)) { settleBig(); via = catchCard; }
   scrollMem[route.name] = page().scrollTop;
   if (route.name === 'history') histFilters = { game: route.params.game || null, player: route.params.player || null };
   const from = DEPTH[route.name] ?? 0, to = DEPTH[name] ?? 0;
@@ -139,6 +142,7 @@ function fitBars(app = document.querySelector('.app')) {
   const part = c => [...app.children].find(e => e.classList.contains(c) && e.offsetHeight), low = part('bar') || part('tabs'), top = part('topbar');
   app.style.setProperty('--top', `${top ? top.offsetHeight : 0}px`);
   app.style.setProperty('--bot', `${low ? app.clientHeight - low.offsetTop : 0}px`);
+  seatFan(app);
 }
 /** Cet écran à onglets tient-il sur une seule page ? Mesuré à part, sans rien montrer. */
 function fitsPage(s) {
@@ -432,20 +436,19 @@ const SCREENS = {
         <span class="resume-go">Reprendre ${icon('next', 20)}</span>
       </button>`;
     }
-    body += `<button class="btn ${playing ? 'btn-secondary' : 'btn-primary'}" data-act="newGame">${icon('plus', 22)} Nouvelle partie</button>`;
     const others = liveGames().filter(g => g !== playing).sort((a, b) => b.startedAt - a.startedAt);
     const recent = n => `<section class="section"><div class="section-h"><h2 class="label">Dernières parties</h2>
         ${others.length > n ? '<button class="link" data-act="go" data-to="history">Tout voir</button>' : ''}</div>
         ${n ? `<ul class="card list">${others.slice(0, n).map(gameRow).join('')}</ul>` : ''}</section>`;
-    const screen = { large: true, title: 'Ardoise', right: `<button class="icon-btn" data-act="settings" aria-label="Réglages">${icon('settings')}</button>`, body, tab: 'home' };
+    const screen = { large: true, title: 'Ardoise', right: `<button class="icon-btn" data-act="settings" aria-label="Réglages">${icon('settings')}</button>`, body, tab: 'home',
+      after: (live, o) => { if (!live && o.enter && !o.bare) dealFan(); } };
     // tout tient sur une page : autant de parties récentes que la place le permet, trois au plus ; le reste est dans « Tout voir »
     if (others.length) {
-      const n = [3, 2, 1, 0].find(n => fitsPage({ ...screen, body: body + recent(n) }));
-      return { ...screen, body: body + recent(n ?? 3), one: n !== undefined, rows: Math.min(n ?? 3, others.length) };
+      const n = [3, 2, 1, 0].find(n => fitsPage({ ...screen, body: body + recent(n) + fanHtml() }));
+      return { ...screen, body: body + recent(n ?? 3) + fanHtml(), one: n !== undefined, rows: Math.min(n ?? 3, others.length) };
     }
-    if (!playing) {
-      body += `<div class="empty">${LOGO}<p>Aucune partie pour l’instant.<br>Lancez la première !</p></div>`;
-    }
+    if (!playing) body += '<div class="empty"><p>Aucune partie pour l’instant.<br>Touchez une carte pour lancer la première !</p></div>';
+    body += fanHtml();
     return { ...screen, body, one: fitsPage({ ...screen, body }) };
   },
 
@@ -1179,7 +1182,7 @@ on({
     const from = ['history', 'champ', 'compare'].includes(route.name) ? route.name : undefined;
     go(g.status === 'done' ? 'end' : 'game', { id: g.id, from, champ: from === 'champ' ? route.params.id : undefined });
   },
-  newGame: () => { startSetup(); go('newgame'); },
+  newGame: () => { const from = gripFan(); startSetup(); go('newgame', {}, { via: from && (ghost => throwCard(ghost, from)) }); },
   pickGame: d => {
     setup.template = null;
     initSetupGame(d.g, db.games.slice().sort((a, b) => b.startedAt - a.startedAt)[0]);
@@ -1499,6 +1502,7 @@ installDeck(document);
 // une barre change de hauteur toute seule (police arrivée, état d'une saisie) : le contenu suit
 if ('ResizeObserver' in window) { const ro = new ResizeObserver(() => fitBars()); ['topbar', 'bar', 'tabs'].forEach(id => ro.observe(document.getElementById(id))); }
 installEdge(document, { preview: b => preview(...leads(b.dataset)), leave: b => run(() => go(...leads(b.dataset), { plain: true, bare: true })) });
+installFan(document);
 installGlass(document, tab => { if (!tab.classList.contains('on')) tab.click(); noClick(); });
 const film = installFilm(document.getElementById('view'), () => {
   const g = route.name === 'end' ? gameById(route.params.id) : null, mod = g && modOf(g);
@@ -1520,7 +1524,7 @@ else {
   // l'ouverture ne se joue qu'au premier lancement de la session ; sinon, l'ardoise s'efface tout de suite
   let seen = false;
   try { seen = !!sessionStorage.getItem('ardoise.seen'); sessionStorage.setItem('ardoise.seen', '1'); } catch (e) { /* rien */ }
-  if (seen || !opening(splash)) { splash.classList.add('out'); setTimeout(() => splash.remove(), 400); }
+  if (seen || !opening(splash, () => dealFan({ full: true, delay: 160 }))) { splash.classList.add('out'); setTimeout(() => splash.remove(), 400); dealFan({ full: true }); }
 }
 
 /* ═══════════════ Mise à jour automatique (comme Zeste et ASCEN) ═══════════════
