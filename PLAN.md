@@ -187,6 +187,7 @@ est conservée intacte, par sécurité.
 | 16 | Version 2.4 : un « toc » sous le doigt sur iPhone (iOS 17.4 et plus) pour les boutons + et −, le pavé de chiffres, l'ordre d'arrivée du Président, « Valider » et les interrupteurs | ✅ fait (à valider sur iPhone) |
 | 17 | Version 2.5 : le verre. Barre d'onglets flottante, boutons ronds, feuilles et messages translucides, boutons qui réagissent sous le doigt | ✅ fait (à valider sur iPhone) |
 | 18 | Version 2.6 : verre plus transparent, retour en glissant depuis le bord gauche, accueil sur une seule page | ✅ fait (à valider sur iPhone) |
+| 19 | Version 2.6.1 : les boutons gonflent sans à-coup (un seul ressort continu, calculé d'avance au lâcher) | ✅ fait (à valider sur iPhone) |
 
 Pour chaque jeu, on suit les mêmes étapes :
 

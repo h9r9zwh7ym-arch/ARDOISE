@@ -132,10 +132,15 @@ button { cursor: pointer; background: none; border: none; }
 /* ═══ Verre ═══ La matière commune : fond translucide, flou, liseré clair en haut, ombre douce */
 .tabs, .toast, .topbar .icon-btn:not(.plain) { background: var(--glass); -webkit-backdrop-filter: var(--glass-f); backdrop-filter: var(--glass-f);
   border: 0; box-shadow: inset 0 0 0 .5px var(--glass-line), inset 0 1px 0 var(--glass-hi), var(--glass-sh); }
+/* les boutons du haut n'ont pas leur propre flou : ce qui défile dessous est déjà flouté par le bord */
+.topbar .icon-btn:not(.plain) { -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* Sous le doigt : le bouton gonfle et s'éclaire là où on le touche (core/glass.js) */
-.fx-press { transform: var(--press, none) !important; transition: transform .16s ease-out !important;
-  background-image: radial-gradient(circle 90px at var(--px, 50%) var(--py, 50%), var(--shine), transparent) !important; }
-.btn-primary.fx-press { background-image: radial-gradient(circle 140px at var(--px, 50%) var(--py, 50%), var(--shine-b), transparent) !important; }
+:where(.fx-press) { position: relative; }
+.fx-press { will-change: transform; transition: none !important; }
+.fx-press::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .28s;
+  background: radial-gradient(circle 90px at var(--px, 50%) var(--py, 50%), var(--shine), transparent); }
+.btn-primary.fx-press::after { background: radial-gradient(circle 140px at var(--px, 50%) var(--py, 50%), var(--shine-b), transparent); }
+.fx-press.fx-lit::after { opacity: 1; transition-duration: .1s; }
 
 /* ═══ Logo (couleurs fixes, identiques en thème clair et sombre) ═══ */
 .logo-bg { fill: #2E3A44; }
@@ -144,8 +149,7 @@ button { cursor: pointer; background: none; border: none; }
 
 /* ═══ Boutons ═══ */
 .btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 56px; padding: 0 20px;
-  border-radius: 28px; font-size: 17px; font-weight: 800; transition: transform .12s, opacity .15s; text-align: center; }
-.btn:active { transform: scale(.98); }
+  border-radius: 28px; font-size: 17px; font-weight: 800; transition: opacity .15s; text-align: center; }
 .btn[disabled] { opacity: .45; pointer-events: none; }
 .btn-primary { background: var(--brand); color: var(--on-brand); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), inset 0 0 0 .5px rgba(255, 255, 255, .14), var(--glass-sh); }
 .btn-secondary { background: var(--surface); color: var(--ink); border: 1px solid var(--line); min-height: 52px; font-size: 16px; font-weight: 700; }
@@ -155,7 +159,6 @@ button { cursor: pointer; background: none; border: none; }
 .btn-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .icon-btn { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--surface);
   display: flex; align-items: center; justify-content: center; color: var(--ink); transition: transform .12s; }
-.icon-btn:active { transform: scale(.92); }
 .icon-btn.plain { border: none; background: none; }
 .link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-size: 15px; font-weight: 800; color: var(--accent-ink); }
 .chip { min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px dashed var(--line-2); font-size: 14px; font-weight: 700; color: var(--ink-2); }
@@ -198,7 +201,7 @@ button.row:active, a.row:active { opacity: .7; }
 .step { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .step-b { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg);
   display: flex; align-items: center; justify-content: center; color: var(--ink); transition: transform .1s, background .1s; }
-.step-b:active { transform: scale(.9); background: var(--surface-2); }
+.step-b:active { background: var(--surface-2); }
 .step-b[disabled] { opacity: .3; pointer-events: none; }
 .step-v { width: 38px; text-align: center; font-size: 26px; font-weight: 800; }
 /* Parts égales tant que les libellés tiennent ; un mot long (« Automatique ») garde sa largeur et les autres se
@@ -880,7 +883,7 @@ button:has(> .tic) { position: relative; }
 .kp-k { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 52px; border-radius: 20px;
   border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums;
   transition: transform .08s, background .08s; user-select: none; -webkit-user-select: none; }
-.kp-k:active { transform: scale(.94); background: var(--surface-2); }
+.kp-k:active { background: var(--surface-2); }
 .kp-k.op { background: var(--surface-2); color: var(--ink-2); }
 .kp-k.op:active { background: var(--line); }
 .kp-next { grid-column: span 2; background: var(--surface-2); font-size: 16px; font-weight: 800; }
