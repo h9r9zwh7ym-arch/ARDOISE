@@ -58,10 +58,13 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-html { background: var(--bg); touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+/* une app, pas une page : rien ne zoome, et le texte ne se sélectionne que dans les champs */
+html, body { height: 100%; overflow: hidden; touch-action: pan-x pan-y; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; }
 body { font-family: var(--text); font-size: 16px; line-height: 1.45; color: var(--ink); background: var(--bg);
-  -webkit-font-smoothing: antialiased; overscroll-behavior-y: none; }
-body.locked { overflow: hidden; }
+  -webkit-font-smoothing: antialiased; overscroll-behavior-y: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea { -webkit-user-select: text; user-select: text; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: none; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
@@ -72,16 +75,14 @@ button { cursor: pointer; background: none; border: none; }
 .num, .pts, .step-v, .rank-total { font-variant-numeric: tabular-nums; }
 
 /* ═══ Structure ═══ */
-.app { max-width: 520px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
-/* les cartes et les écrans qui glissent ne doivent jamais élargir la page (sinon le téléphone dézoome) ;
-   « clip » ne crée pas de zone de défilement : la barre du bas reste collée en bas de l'écran */
-.app { overflow-x: clip; }
+/* L'écran ne bouge pas ; seul .view défile, sous les barres posées dessus. Collées à la page (sticky), Safari les laissait
+   parfois au milieu de l'écran quand le contenu changeait de hauteur. --top et --bot : leurs hauteurs (fitBars, app.js). */
+.app { position: relative; max-width: 520px; margin: 0 auto; height: 100vh; height: 100dvh; overflow: hidden; }
 /* un écran qui tient sur une page (l'accueil) : rien à faire défiler */
-.app.one { min-height: 0; height: 100vh; height: 100dvh; overflow: hidden; touch-action: pinch-zoom; }
-.one > .view { min-height: 0; overflow: hidden; }
+.one > .view { overflow: hidden; touch-action: none; }
 .app.probe { position: fixed; top: 0; left: 0; right: 0; visibility: hidden; }
-@media (max-height: 700px) { .one > .view { gap: 12px; padding-bottom: 12px; } .one .resume { gap: 10px; padding: 14px 16px; } .one .resume-go { min-height: 44px; } }
-.topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px;
+@media (max-height: 700px) { .one > .view { --pad: 12px; gap: 12px; } .one .resume { gap: 10px; padding: 14px 16px; } .one .resume-go { min-height: 44px; } }
+.topbar { position: absolute; top: 0; left: 0; right: 0; z-index: 30; display: flex; align-items: center; gap: 12px;
   padding: calc(var(--safe-t) + 10px) 20px 10px; }
 /* Au bord de l'écran, ce qui défile se floute et s'efface, sans trait ni bandeau */
 .topbar::before, .bar::before, .bar > .skin::before { content: ''; position: absolute; left: 0; right: 0; z-index: -1; pointer-events: none; background: var(--edge);
@@ -100,7 +101,10 @@ button { cursor: pointer; background: none; border: none; }
 @keyframes tbFwd { from { opacity: 0; transform: translateX(14px); } }
 @keyframes tbBack { from { opacity: 0; transform: translateX(-14px); } }
 .topbar .logo { width: 40px; height: 40px; }
-.view { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 6px 20px 24px; }
+.view { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 16px; padding: calc(var(--top, 64px) + 6px) 20px calc(var(--bot, 0px) + var(--pad, 24px)); }
+.view > * { flex-shrink: 0; }
+.app, .app > * { transition: none !important; }   /* mesurés dès qu'ils changent, même quand « Réduire les animations » raccourcit tout */
 /* Transitions d'écran : on glisse dans le sens de la navigation, les éléments arrivent en cascade */
 .view.enter.fwd { animation: slideFwd .34s cubic-bezier(.2, .8, .2, 1); }
 .view.enter.back { animation: slideBack .34s cubic-bezier(.2, .8, .2, 1); }
@@ -114,11 +118,11 @@ button { cursor: pointer; background: none; border: none; }
 .view.enter .list > li:nth-child(n+6), .view.enter .rank-row:nth-child(n+6) { animation-delay: .2s; }
 .view.enter .list > li.gone { animation-delay: .04s; }   /* une ligne qui s'en va arrive avec les autres */
 .view.enter > .btn { animation-delay: .06s; }
-.bar { position: sticky; bottom: 0; z-index: 25; display: flex; flex-direction: column; gap: 10px;
+.bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 25; display: flex; flex-direction: column; gap: 10px;
   padding: 12px 20px calc(var(--safe-b) + 14px); }
 .bar:empty { display: none; }
-.tabs { --tabs-b: max(10px, calc(var(--safe-b) - 10px)); position: sticky; bottom: var(--tabs-b); z-index: 25; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin: 0 12px var(--tabs-b); padding: 4px; border-radius: 32px; touch-action: none; -webkit-user-select: none; user-select: none; }
+.tabs { --tabs-b: max(10px, calc(var(--safe-b) - 10px)); position: absolute; left: 12px; right: 12px; bottom: var(--tabs-b); z-index: 25; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px; border-radius: 32px; touch-action: none; -webkit-user-select: none; user-select: none; }
 .tabs[hidden] { display: none; }
 .tab { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 54px; justify-content: center; border-radius: 28px;
   font-size: 12.5px; font-weight: 700; color: var(--ink); }
@@ -218,7 +222,7 @@ button.row:active, a.row:active { opacity: .7; }
   box-shadow: 0 1px 3px rgba(0, 0, 0, .2); transition: transform .2s cubic-bezier(.3, 1.3, .5, 1); }
 /* Le « toc » de l'iPhone (ui.js) : invisible, par-dessus le bouton, sans rien changer à sa mise en page */
 button:has(> .tic) { position: relative; }
-.tic { position: absolute; inset: 0; z-index: 1; border-radius: inherit; cursor: inherit; touch-action: manipulation; }
+.tic { position: absolute; inset: 0; z-index: 1; border-radius: inherit; cursor: inherit; }
 .tic > input { position: absolute; width: 1px; height: 1px; visibility: hidden; }
 .tgl.on { background: var(--brand); }
 .tgl.on::after { transform: translateX(20px); background: var(--accent); }
@@ -274,14 +278,14 @@ button:has(> .tic) { position: relative; }
 .rd i::before { content: attr(data-d); }
 .fx-pill > .seg-i.on { background: none; }
 .seg-p { position: absolute; inset: 0; background: var(--brand); pointer-events: none; }
-.fx-air:not(.bar) { position: relative; }
+.fx-air:not(.bar):not(.view) { position: relative; }
 .air { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 .fly { position: absolute; width: 0; height: 1em; line-height: 1; white-space: nowrap; transform-origin: 0 50%; will-change: transform; }
 .fly > span { position: absolute; left: 0; top: 0; transform: translateX(-50%); }
 .gone { position: absolute; margin: 0; pointer-events: none; }
 .fx-skin { position: relative; z-index: 0; background: none; border-color: transparent; box-shadow: none; }
 .skin { position: absolute; left: -1px; right: -1px; top: -1px; z-index: -1; border: 1px solid var(--line); border-radius: inherit; background: var(--surface); box-shadow: var(--shadow); pointer-events: none; }
-.bar.fx-skin { position: sticky; z-index: 25; }
+.bar.fx-skin { position: absolute; z-index: 25; }
 .bar > .skin { left: 0; right: 0; top: auto; bottom: 0; border: 0; background: none; box-shadow: none; }
 .bar.fx-skin::before { display: none; }
 .fx-swap { position: relative; overflow: hidden; color: transparent; }

@@ -50,6 +50,10 @@ export function installDispatcher(root = document) {
     if (el && e.key === 'Enter') { const fn = ACTIONS[el.dataset.enter]; if (fn) { e.preventDefault(); run(fn, el.value, el, e); } }
   });
   installSheetDrag();
+  // Safari ignore l'interdiction de zoomer de la page : on arrête le geste lui-même
+  ['gesturestart', 'gesturechange'].forEach(t => root.addEventListener(t, e => e.preventDefault(), { passive: false }));
+  // le clavier du téléphone pousse l'écran pour montrer le champ : une fois parti, tout revient en place
+  root.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement?.matches('input, textarea')) window.scrollTo(0, 0); }, 50));
   // [data-hold] : la classe « held » reste posée tant que le doigt appuie (contenu secret à lire)
   root.addEventListener('pointerdown', e => {
     const el = e.target.closest('[data-hold]');
@@ -181,6 +185,9 @@ export function toast(msg, opts = {}) {
   t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
   clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), opts.ms || 2400);
 }
+
+/** Ce qui défile : le contenu de l'écran, sous les barres. */
+export const page = () => document.getElementById('view');
 
 /* ─── Feuille modale (une seule à la fois) ─── */
 let sheetClose = null, sheetTitle = '';

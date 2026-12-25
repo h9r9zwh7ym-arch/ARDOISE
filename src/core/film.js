@@ -6,7 +6,7 @@ import { Board } from './board.js';
 import { MAX, wideHtml, drawMark } from './tally.js';
 import { ranking } from './scoring.js';
 import { pane } from './scenes.js';
-import { icon } from './ui.js';
+import { icon, page } from './ui.js';
 
 /** Avec moins de manches, il n'y a rien à raconter ; au-delà de MAX, les bâtons ne se comptent plus. */
 export const FROM = 3;
@@ -87,7 +87,7 @@ export function installFilm(root, source) {
     if (!c) return;
     grab();
     const top = c.head.getBoundingClientRect().top - document.querySelector('.app .topbar').offsetHeight - 8;
-    if (top < 0) scrollBy({ top, behavior: 'smooth' });
+    if (top < 0) page().scrollBy({ top, behavior: 'smooth' });
     show(0);   // on rembobine
     const step = () => {
       show(c.k + 1, true);

@@ -11,7 +11,8 @@ export const RULES_HTML = `
 <b>Qui pourrait…</b> : « Qui de nous… ? » À trois, chacun pointe quelqu'un ; les plus désignés boivent.<br>
 <b>Action ou vérité</b> : le joueur cité choisit ; s'il refuse les deux, il boit double.<br>
 <b>7 secondes</b> : trois réponses avant la fin du chrono, sinon on boit.<br>
-<b>L'intrus</b> (dès 3 joueurs) : chacun maintient le doigt sur son prénom pour lire son mot en secret. Tout le monde a le même mot, sauf un joueur, qui a un mot voisin… sans le savoir. Chacun décrit son mot en un seul mot, puis on vote. L'intrus démasqué boit double ; s'il s'en sort, tous les autres boivent.</div>
+<b>L'intrus</b> (dès 3 joueurs) : chacun maintient le doigt sur son prénom pour lire son mot en secret. Tout le monde a le même mot, sauf un joueur, qui a un mot voisin… sans le savoir. Chacun décrit son mot en un seul mot, puis on vote. L'intrus démasqué boit double ; s'il s'en sort, tous les autres boivent.<br>
+<b>Coquin</b> : séduction, sexe et confidences.</div>
 <div class="rule-p"><b>Pour débattre</b><br>
 <b>Débat</b> : pour ou contre ? À trois, pouce en haut ou en bas. Le camp le moins nombreux a 30 secondes (chrono sur la carte) pour faire changer d'avis quelqu'un d'en face ; sinon il boit. À égalité, personne ne boit.<br>
 <b>Tu préfères</b> : un dilemme, deux options. À trois, chacun montre 1 ou 2 doigts ; la minorité boit et se justifie.<br>
@@ -23,8 +24,6 @@ export const RULES_HTML = `
 <b>Paranoïa</b> (dès 3 joueurs) : le joueur cité prend le téléphone et maintient le doigt sur la carte pour lire la question en secret. Il répond à voix haute par un prénom. La personne désignée peut boire pour connaître la question.<br>
 <b>Balance</b> : un joueur doit révéler quelque chose sur un autre. La cible peut boire double pour le faire taire ; s'il n'a rien à balancer, c'est lui qui boit.<br>
 <b>Podium</b> (dès 4 joueurs) : le joueur cité classe trois amis sur un critère, sans se justifier. La première place boit double, les deux autres boivent. Sur les podiums flatteurs, ils distribuent.</div>
-<div class="rule-p"><b>Hot</b><br>
-<b>Coquin</b> : séduction, sexe et confidences.</div>
 <div class="rule-p"><b>Couple</b> (à deux)<br>
 <b>Nous deux</b> : une question intime au joueur cité, puis son ou sa partenaire répond à la même. Celui ou celle qui esquive boit double.<br>
 <b>Qui de nous deux ?</b> : à trois, chacun pointe l'un des deux. Même réponse : la personne désignée boit. Pas d'accord : vous buvez tous les deux, et chacun plaide sa cause.<br>

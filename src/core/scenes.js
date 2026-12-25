@@ -1,7 +1,7 @@
 /* D'un écran à l'autre. L'écran quitté est photographié avant d'être remplacé ; le nouveau est déjà là,
    complet, et répond au doigt : la scène ne fait que montrer le chemin, et se coupe à tout instant. */
 import { scene, photo, flight, stroke, wipe, wiping, clamp, lerp, S, EASE } from './motion.js';
-import { noClick } from './ui.js';
+import { noClick, page } from './ui.js';
 import { Board } from './board.js';
 
 const live = () => document.querySelector('.app');
@@ -33,8 +33,7 @@ export function shot() {
   });
   box.appendChild(copy);
   document.body.appendChild(box);
-  box.scrollTop = scrollY;
-  from.forEach((e, i) => { if (e.scrollLeft) to[i].scrollLeft = e.scrollLeft; });
+  from.forEach((e, i) => { if (e.scrollLeft) to[i].scrollLeft = e.scrollLeft; if (e.scrollTop) to[i].scrollTop = e.scrollTop; });
   return box;
 }
 
@@ -116,8 +115,8 @@ function unfold(t, { home, game, card, ghost, back, at }) {
   // dans la photo, ce qui voyage reprend sa vraie place : c'est de là qu'on compte
   if (back) all(game, '.tb-title, .rank-total, .marks svg, .track').forEach(e => { e.style.transform = e.style.opacity = ''; });
   /* 1 · Tout mesurer. Ce qui voyage doit être le même des deux côtés, et se lire en entier. */
-  const page = live().getBoundingClientRect(), head = one(game, '.topbar').getBoundingClientRect().bottom;
-  const c = rect(card), full = { x: page.left, y: 0, w: page.width, h: innerHeight }, d = btn ? rect(btn) : c;
+  const frame = live().getBoundingClientRect(), head = one(game, '.topbar').getBoundingClientRect().bottom;
+  const c = rect(card), full = { x: frame.left, y: 0, w: frame.width, h: innerHeight }, d = btn ? rect(btn) : c;
   const whole = e => e.scrollWidth <= e.clientWidth + 1, seen = e => { const r = rect(e); return r.h > 0 && r.y > head - 8 && r.y + r.h < innerHeight; };
   const texts = [['.resume-t', '.tb-title'], ['.resume-v', '.rank-row.first .rank-total']].map(([a, b]) => [one(card, a), one(game, b)])
     .filter(([a, b]) => a && b && a.textContent.trim() === b.textContent.trim() && whole(a) && whole(b) && (b.matches('.tb-title') || seen(b)))
@@ -181,9 +180,9 @@ function unfold(t, { home, game, card, ghost, back, at }) {
   trip = now;
   t.at(sp.ms + 16, land);
   // la page défile sous la scène : on arrive tout de suite
-  const y = scrollY, moved = () => { if (Math.abs(scrollY - y) > 3) t.finish(); };
-  addEventListener('scroll', moved, { passive: true });
-  t.clean(() => removeEventListener('scroll', moved));
+  const v = page(), y = v.scrollTop, moved = () => { if (Math.abs(v.scrollTop - y) > 3) t.finish(); };
+  v.addEventListener('scroll', moved, { passive: true });
+  t.clean(() => v.removeEventListener('scroll', moved));
 }
 
 /* ═══ Le coup d'éponge ═══ On rejoue : l'écran de fin est essuyé, sa trace sèche, et la manche 1 s'écrit. */
