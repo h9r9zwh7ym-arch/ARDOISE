@@ -2,15 +2,15 @@
    Un son marque un moment de la partie, jamais un simple toucher : compteurs, choix et navigation sont muets. Ils ne
    coupent pas la musique du téléphone, et sont un plus : un son qui manque ne casse ni ne retarde rien. */
 
-export const SOUNDS = ['touche', 'trait', 'barre', 'carte', 'depart', 'melange', 'eponge', 'juste', 'rate', 'couronne', 'victoire', 'verre', 'temps'];
+export const SOUNDS = ['touche', 'trait', 'barre', 'carte', 'melange', 'eponge', 'juste', 'rate', 'couronne', 'victoire', 'verre', 'temps'];
 const REST = 20e3;   // sans aucun son pendant ce temps, la sortie audio s'éteint : elle use la batterie
 const able = typeof AudioContext === 'function' && typeof OfflineAudioContext === 'function';
 
 let wanted = () => false, ctx = null, loading = null, idle = 0;
 const bank = new Map();   // nom : { buffer, from }
 
-/** Les sons viennent d'être remis : prêts à jouer dès que la promesse est tenue. */
-export const soundReady = () => { wake(); return Promise.resolve(loading); };
+/** Les sons viennent d'être remis : on les prépare, sans rien jouer. */
+export const soundReady = () => wake();
 /** Où commence vraiment le son, en secondes : un MP3 débute par un court silence, qui s'entendrait comme un retard. */
 export function onset(data, rate) {
   let top = 0;
