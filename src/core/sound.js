@@ -1,8 +1,8 @@
-/* Les sons d'Ardoise (dossier `sons/`) : la craie, l'ardoise, les cartes, et quelques notes accordées entre elles.
+/* Les sons d'Ardoise (dossier `sons/`) : des notes de bois feutré, accordées entre elles, sur un murmure de craie ou de carte.
    Un son accompagne une saisie ou un moment de la partie, jamais la navigation. Ils ne coupent pas la musique du
    téléphone, et sont un plus : un son qui manque ne casse ni ne retarde rien. */
 
-export const SOUNDS = ['touche', 'trait', 'barre', 'carte', 'melange', 'eponge', 'juste', 'rate', 'couronne', 'victoire', 'verre', 'temps'];
+export const SOUNDS = ['touche', 'trait', 'barre', 'carte', 'depart', 'melange', 'eponge', 'juste', 'rate', 'couronne', 'victoire', 'verre', 'temps'];
 /** Ce qui se choisit ou se règle du doigt fait « touche » ; le reste (écrans, menus) est muet. */
 const PICKS = '.step-b, .tgl, .seg-i, .chip, .pack, .pick, .res, .mem, .kp-k, .kp-row, button.opt-row, [data-act="pr.tap"]';
 const REST = 20e3;   // sans aucun son pendant ce temps, la sortie audio s'éteint : elle use la batterie

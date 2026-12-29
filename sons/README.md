@@ -1,19 +1,23 @@
 # Sons
 
 Matière générée avec ElevenLabs Sound Effects v3, puis découpée, accordée (do majeur) et mise à niveau avec ffmpeg.
-MP3 mono, 108 Ko en tout. `src/core/sound.js` dit comment ils se jouent.
+MP3 mono, 165 Ko en tout. `src/core/sound.js` dit comment ils se jouent.
 
-| Fichier | Quand | Demandé à ElevenLabs |
+Doux avant tout : une note de bois porte le son, la craie ou la carte n'est qu'un murmure dessous. Les prises de craie
+et de carte seules sont faibles et pleines d'aigus : les amplifier donne un son agressif, qui paraît saturé.
+
+| Fichier | Quand | Matière |
 | --- | --- | --- |
-| `touche` | un compteur, un choix ; les scores du duel ; les 3 dernières secondes d'un chrono | un doigt sur l'ardoise |
-| `trait` | une manche notée | un trait de craie |
-| `barre` | la cinquième, qui barre le paquet | un trait vif qui finit sur un appui |
-| `carte` | une carte tirée ou retournée | une carte glissée du paquet et posée |
-| `melange` | début d'une Tournée | un paquet effeuillé d'un coup |
-| `eponge` | revanche, partie effacée | une éponge humide |
+| `touche` | un compteur, un choix ; les scores du duel ; les 3 dernières secondes d'un chrono | une note de marimba feutrée, très courte |
+| `trait` | une manche notée | marimba grave + un murmure de craie |
+| `barre` | la cinquième, qui barre le paquet | craie, puis deux notes de marimba quand la barre touche |
+| `carte` | une carte tirée ou retournée | une carte posée sur du feutre |
+| `depart` | nouvelle partie | deux notes de marimba qui montent |
+| `melange` | début d'une Tournée | un mélange lent, étouffé |
+| `eponge` | revanche, partie effacée | un souffle soyeux, sans rien de mouillé |
 | `juste` | le compte tombe juste, pari gagné | kalimba, deux notes qui montent |
 | `rate` | saisie refusée, pari raté | marimba grave et feutré |
-| `couronne` | un nouveau joueur prend la tête | une clochette de verre, en do |
+| `couronne` | un nouveau joueur prend la tête | une clochette de verre |
 | `victoire` | le vainqueur est connu | arpège de kalimba et marimba, puis un accord |
 | `verre` | fin d'un jeu à boire | deux verres qui trinquent |
 | `temps` | chrono écoulé | marimba, en deux coups |
