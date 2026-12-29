@@ -1,5 +1,5 @@
 /* Menteur — cartes restantes en fin de manche (logique pure, testée).
-   Règles : voir RULES.md dans ce dossier. */
+   Règles : voir rules-fr.js. */
 export const MAX_CARDS = 104;   // deux jeux de 52 cartes
 
 export function makeRound(n) { return { left: Array(n).fill(0) }; }

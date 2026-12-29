@@ -1,4 +1,4 @@
-/* Règles affichées dans l'app — résumé de jassverzeichnis.ch et schieber.ch (sources dans RULES.md). */
+/* Règles affichées dans l'app — résumé de jassverzeichnis.ch et schieber.ch. */
 export const RULES_HTML = `
 <div class="rule-h">Valeur des cartes</div>
 <div class="rule-p">Chaque jeu vaut <b>157 points</b> : 152 points de cartes et 5 pour le dernier pli. Faire les 9 plis, c'est un <b>Match</b> : 257 points.</div>

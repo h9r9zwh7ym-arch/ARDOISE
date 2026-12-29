@@ -1,5 +1,5 @@
 /* Blackjack — gains et pertes de jetons par joueur face au croupier (logique pure, testée).
-   Règles : voir RULES.md dans ce dossier. */
+   Règles : voir rules-fr.js. */
 
 export const RESULTS = [
   ['lose', 'Perdu'], ['push', 'Égalité'], ['win', 'Gagné'], ['bj', 'Blackjack'], ['surrender', 'Abandon']

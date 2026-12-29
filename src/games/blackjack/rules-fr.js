@@ -1,4 +1,4 @@
-/* Règles affichées dans l'app — résumé de Wikipédia « Blackjack (jeu) » (sources dans RULES.md). */
+/* Règles affichées dans l'app — résumé de Wikipédia « Blackjack (jeu) ». */
 export const RULES_HTML = `
 <div class="rule-h">Le but</div>
 <div class="rule-p">Battre le croupier : s'approcher le plus possible de <b>21</b> sans le dépasser. Les figures valent 10, l'as 1 ou 11.</div>
