@@ -1,4 +1,4 @@
-/* Règles affichées dans l'app — résumé de Wikipédia « Trou du cul (jeu) » et regles-de-jeux.com (sources dans RULES.md). */
+/* Règles affichées dans l'app — résumé de Wikipédia « Trou du cul (jeu) » et regles-de-jeux.com. */
 export const RULES_HTML = `
 <div class="rule-h">Le but</div>
 <div class="rule-p">Se débarrasser de toutes ses cartes le premier. L'ordre d'arrivée donne les rôles de la manche suivante.</div>

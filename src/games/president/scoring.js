@@ -1,5 +1,5 @@
 /* Président (Trou du cul) — rôles et points par manche (logique pure, testée).
-   Règles : voir RULES.md dans ce dossier. */
+   Règles : voir rules-fr.js. */
 
 /**
  * Rôle selon la place d'arrivée (0 = premier sorti) pour n joueurs.

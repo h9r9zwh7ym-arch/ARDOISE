@@ -1,4 +1,4 @@
-/* Règles affichées dans l'app (résumé fidèle du livret officiel — sources dans RULES.md). */
+/* Règles affichées dans l'app (résumé fidèle du livret officiel). */
 export const RULES_HTML=`
 <div class="rule-h">Le but</div>
 <div class="rule-p">Skull King est un jeu de plis dans lequel vous pariez sur le <b>nombre exact de plis</b> que vous pensez réaliser à chaque manche. Le pirate avec le score le plus élevé à la fin de la partie remporte la victoire et le titre de <b>Capitaine des Sept Mers</b>.</div>

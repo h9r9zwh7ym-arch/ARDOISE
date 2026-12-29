@@ -1,4 +1,4 @@
-/* Règles affichées dans l'app — Purple (sources dans RULES.md). */
+/* Règles affichées dans l'app — Purple. */
 export const RULES_HTML = `
 <div class="rule-h">Le but</div>
 <div class="rule-p">Deviner la couleur des cartes pour faire grossir la pile… et la laisser au suivant. Celui qui se trompe boit la pile.</div>

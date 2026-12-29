@@ -1,4 +1,4 @@
-/* Purple — logique pure (testée). Règles : voir RULES.md dans ce dossier.
+/* Purple — logique pure (testée). Règles : voir rules-fr.js.
    L'app tire les cartes : pas besoin de jeu physique. */
 import { newDeck, shuffle, isRed, rankOf } from '../shared/cards.js';
 

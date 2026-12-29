@@ -1,4 +1,4 @@
-/* Règles affichées dans l'app — Pyramide (sources dans RULES.md). */
+/* Règles affichées dans l'app — Pyramide. */
 export const RULES_HTML = `
 <div class="rule-h">Le but</div>
 <div class="rule-p">Faire boire les autres en annonçant les cartes de sa main… vraies ou fausses. Et s'en souvenir jusqu'au bout.</div>

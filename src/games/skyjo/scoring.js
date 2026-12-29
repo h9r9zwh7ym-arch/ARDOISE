@@ -1,5 +1,5 @@
 /* Skyjo — logique de score pure (sans DOM), testée dans tests/skyjo.test.js.
-   Règles : voir RULES.md dans ce dossier (notice officielle Magilano). */
+   Règles : voir rules-fr.js (notice officielle Magilano). */
 
 export const TARGET = 100;          // la partie s'arrête dès qu'un joueur atteint 100 points ou plus
 export const SCORE_MIN = -99, SCORE_MAX = 999;

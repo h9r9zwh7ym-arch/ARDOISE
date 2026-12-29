@@ -1,5 +1,5 @@
 /* Skull King — logique de score pure (sans DOM), testée dans tests/skull-king.test.js.
-   Règles : voir RULES.md dans ce dossier. */
+   Règles : voir rules-fr.js. */
 
 // Cartes du jeu de base : 4 couleurs × 14 + 5 pirates + Tigresse + Skull King + 2 sirènes + 5 fuites.
 export const BASE_DECK = 70;

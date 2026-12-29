@@ -1,4 +1,4 @@
-/* Règles affichées dans l'app — résumé de la notice officielle Magilano (sources dans RULES.md). */
+/* Règles affichées dans l'app — résumé de la notice officielle Magilano. */
 export const RULES_HTML = `
 <div class="rule-h">Le but</div>
 <div class="rule-p">Skyjo se joue en plusieurs manches. La partie s'arrête dès qu'un joueur atteint <b>100 points ou plus</b> : le joueur qui a <b>le moins de points</b> gagne. Il faut donc se débarrasser des cartes les plus fortes.</div>

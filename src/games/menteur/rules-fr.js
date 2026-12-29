@@ -1,4 +1,4 @@
-/* Règles affichées dans l'app — résumé de Wikipédia « Menteur (jeu) » et regles-de-jeux.com (sources dans RULES.md). */
+/* Règles affichées dans l'app — résumé de Wikipédia « Menteur (jeu) » et regles-de-jeux.com. */
 export const RULES_HTML = `
 <div class="rule-h">Le but</div>
 <div class="rule-p">Être le premier à se débarrasser de toutes ses cartes, en bluffant si besoin.</div>

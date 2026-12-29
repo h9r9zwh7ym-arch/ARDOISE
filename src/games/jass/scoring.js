@@ -1,5 +1,5 @@
 /* Jass — logique de score pure (Schieber, Coiffeur, Différenzler), testée dans tests/jass.test.js.
-   Règles : voir RULES.md dans ce dossier. */
+   Règles : voir rules-fr.js. */
 
 export const GAME_POINTS = 157;   // 152 points de cartes + 5 pour le dernier pli
 export const MATCH = 257;         // les 9 plis : 157 + 100
