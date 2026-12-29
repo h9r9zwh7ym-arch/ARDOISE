@@ -20,7 +20,7 @@ const OPTIONS = [
     choices: [['sk', 'Skull King'], ['rascal', 'Rascal']],
     desc: o => o.scoring === 'rascal'
       ? '10 points par carte pour tous ; écart de 1 : la moitié ; écart de 2 ou plus : rien.'
-      : 'Mise exacte : 20 points par pli ; ratée : −10 par pli d’écart.' },
+      : 'Mise exacte : 20 points par pli ; ratée : −10 par pli d’écart. Mise à zéro : +10 ou −10 par carte distribuée.' },
   { key: 'cannonball', label: 'Boulet de canon', type: 'toggle', def: false, when: o => o.scoring === 'rascal',
     desc: () => 'Chacun choisit : Chevrotine (Rascal normal) ou Boulet (15 par carte, tout ou rien).' },
   { key: 'greybeard', label: 'Barbe Grise (à 2 joueurs)', type: 'toggle', def: true, when: (o, n) => n === 2,

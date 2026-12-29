@@ -25,7 +25,7 @@ export const RULES_HTML=`
   <div class="hi"><div class="hi-r">5</div><div style="flex:1"><div class="hi-t">Vert, jaune, violet (1 à 14)</div><div class="hi-d">La plus haute de la couleur demandée l'emporte</div></div></div>
   <div class="hi"><div class="hi-r">6</div><div style="flex:1"><div class="hi-t">Fuite (×5)</div><div class="hi-d">Perd contre toutes les autres cartes</div></div></div>
 </div>
-<div class="note"><b>Tigresse (×1) :</b> lorsque vous la jouez, vous décidez si elle compte comme un Pirate ou une Fuite.<br><br><b>Cas particuliers :</b> si un pirate, Skull King et une sirène sont joués dans le même pli, la <b>sirène gagne toujours</b>, quel que soit l'ordre de jeu. Si plusieurs cartes identiques (pirates, sirènes, fuites) se retrouvent dans le même pli, la <b>première jouée</b> l'emporte.</div>
+<div class="note"><b>Tigresse (×1) :</b> lorsque vous la jouez, vous décidez si elle compte comme un Pirate ou une Fuite.<br><br><b>Cas particuliers :</b> si un pirate, Skull King et une sirène sont joués dans le même pli, la <b>sirène gagne toujours</b>, quel que soit l'ordre de jeu. Entre plusieurs pirates, ou entre plusieurs sirènes, c'est la <b>première jouée</b> qui compte. Si tout le monde joue une fuite (ou Tigresse en fuite, ou un butin), la première carte jouée remporte le pli.</div>
 
 <div class="rule-h">Débuter avec une carte spéciale</div>
 <div class="rule-p"><b>Avec une fuite</b> (ou Tigresse en fuite, ou un butin) : c'est le joueur suivant qui détermine la couleur à suivre. S'il joue aussi une de ces cartes, le choix passe au joueur suivant.</div>
@@ -39,7 +39,7 @@ export const RULES_HTML=`
   <tr><td>Mise sur zéro, réussie</td><td>10 × nb de cartes</td></tr>
   <tr><td>Mise sur zéro, ratée</td><td>−10 × nb de cartes</td></tr>
 </table>
-<div class="rule-p rule-ex">Exemple : Félix mise sur 3 et remporte 3 plis → 60 points. Pauline mise sur 2 mais remporte 4 plis → −20 points. Suzie mise zéro à la 7ᵉ manche et ne prend rien → 70 points.</div>
+<div class="rule-p rule-ex">Exemple : Félix mise sur 3 et remporte 3 plis → 60 points. Pauline mise sur 2 mais remporte 4 plis → −20 points. Suzie mise zéro à la 7ᵉ manche et ne prend rien → 70 points. Félix mise zéro à la 9ᵉ manche mais remporte 2 plis → −90 points, quel que soit le nombre de plis pris.</div>
 
 <div class="rule-h">Les scores selon Rascal</div>
 <div class="rule-p">Méthode équilibrée pour les joueurs rusés. À chaque manche, tous les joueurs ont le même potentiel : <b>10 points par carte distribuée</b>, quelle que soit la mise. Votre précision détermine ce que vous encaissez.</div>
@@ -80,9 +80,9 @@ export const RULES_HTML=`
 <div class="rule-h">Règles avancées</div>
 <div class="rule-p">Ces cartes sont optionnelles : activez-les dans les options de la partie. Un pli détruit n'est remporté par personne — saisissez-le dans « Plis détruits » pour que le total des plis reste juste.</div>
 <div class="rule-p"><b>Kraken :</b> lorsqu'il est joué, le pli est entièrement détruit. Personne ne gagne le pli et les cartes sont mises de côté. Le pli suivant est lancé par le joueur qui aurait dû gagner ce pli.</div>
-<div class="rule-p"><b>Baleine blanche :</b> les cartes spéciales sont détruites et ne peuvent pas gagner. Les cartes numérotées perdent leur couleur : la carte au <b>numéro le plus élevé</b> remporte le pli. En cas d'égalité, la première jouée l'emporte. Si seules des cartes spéciales ont été jouées, le pli est défaussé et celui qui l'aurait remporté entame le suivant.</div>
+<div class="rule-p"><b>Baleine blanche :</b> les cartes spéciales sont détruites et ne peuvent pas gagner. Les cartes numérotées perdent leur couleur : la carte au <b>numéro le plus élevé</b> remporte le pli. En cas d'égalité, la première jouée l'emporte. Si seules des cartes spéciales ont été jouées, le pli est défaussé et la personne qui a <b>joué la baleine blanche</b> débute le suivant.</div>
 <div class="rule-p"><b>Eaux agitées :</b> si le kraken et la baleine blanche sont joués dans le même pli, la <b>deuxième carte jouée</b> remporte la bataille et son action s'applique.</div>
-<div class="rule-p"><b>Cartes Butin (×2) :</b> en jouant une carte Butin, vous concluez une alliance avec le joueur qui la remportera. Si vous misez <b>tous les deux</b> correctement, vous gagnez chacun 20 points bonus.</div>
+<div class="rule-p"><b>Cartes Butin (×2) :</b> en jouant une carte Butin, vous concluez une alliance avec le joueur qui la remportera. Si vous misez <b>tous les deux</b> correctement, vous gagnez chacun 20 points bonus. Si vous débutez un pli avec un butin et que toutes les cartes suivantes sont des fuites, vous gagnez le pli, mais sans alliance ni bonus.</div>
 
 <div class="rule-h">Pouvoirs avancés des pirates</div>
 <div class="rule-p">Pour débloquer le pouvoir d'un pirate, vous devez gagner un pli avec lui. Le pouvoir doit être utilisé immédiatement.</div>

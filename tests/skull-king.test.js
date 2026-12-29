@@ -119,3 +119,25 @@ test('À 2 joueurs, Barbe Grise est optionnel', async () => {
   assert.equal(checkTricks(R, NoGhost, 2).ok, true);
   assert.equal(cardsFor(10, NoGhost, 2), 10);
 });
+
+test('Livret français : feuille de score (p. 17) et exemples de Rascal (p. 19 et 20)', () => {
+  // p. 17, manche 1 puis manche 2
+  assert.equal(pts({ bid: 0, tricks: 0 }, 1), 10);
+  assert.equal(pts({ bid: 1, tricks: 1, c14: 1 }, 1), 30);
+  assert.equal(pts({ bid: 1, tricks: 1, sk: 1 }, 2), 50);
+  assert.equal(pts({ bid: 2, tricks: 0 }, 2), -20);
+  assert.equal(pts({ bid: 0, tricks: 1 }, 2), -20);
+  // p. 19, exemple A : 3 cartes, mises 0, 1 et 2 réussies
+  for (const b of [0, 1, 2]) assert.equal(pts({ bid: b, tricks: b }, 3, RASCAL), 30);
+  // p. 20 : 6 cartes, mise sur 3
+  const C = { ...RASCAL, cannonball: true };
+  assert.deepEqual([['chev', 3], ['chev', 2], ['boul', 3], ['boul', 2]].map(([shot, tricks]) => pts({ bid: 3, tricks, shot }, 6, C)), [60, 30, 90, 0]);
+});
+
+test('Mise à zéro : 10 par carte réellement distribuée, peu importe les plis pris', () => {
+  for (let c = 1; c <= 10; c++) {
+    assert.equal(pts({ bid: 0, tricks: 0 }, c), 10 * c);
+    for (let t = 1; t <= c; t++) assert.equal(pts({ bid: 0, tricks: t }, c), -10 * c);
+  }
+  assert.equal(pts({ bid: 0, tricks: 0 }, cardsFor(10, SK, 8)), 80);   // manche 10 à 8 joueurs : 8 cartes
+});
