@@ -1,6 +1,7 @@
 /* Les bâtons : un trait de craie par manche, le cinquième barre le paquet, comme sur le logo.
    On compte d'un coup d'œil où en est la partie. */
 import { stroke, MS, EASE } from './motion.js';
+import { cue } from './sound.js';
 
 /** Au-delà, des bâtons ne se comptent plus : une barre les remplace. */
 export const MAX = 50;
@@ -62,9 +63,10 @@ export function wideHtml(n, word) {
 }
 
 /** Trace le bâton n° k (à partir de 0). Le cinquième barre les autres, et le paquet encaisse le coup. */
-export function drawMark(take, root, k, delay = 0) {
+export function drawMark(take, root, k, delay = 0, volume = 1) {
   const m = root.querySelectorAll('.mark')[k], five = k % 5 === 4;
   if (!m) return;
+  cue(take, delay, five ? 'barre' : 'trait', { volume });
   stroke(take, m, five ? { ms: MS.cross, ease: EASE.cross, delay } : { delay });
   if (five) take.play(m.ownerSVGElement, [{ transform: 'none' }, { transform: 'scale(1.09) rotate(-2.5deg)', offset: .3 }, { transform: 'none' }], { duration: 340, delay: delay + 170, easing: 'ease-out' });
 }

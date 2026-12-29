@@ -4,6 +4,7 @@
    (rang, couronne, anneau, ombre) est une copie muette, retirée à la fin. */
 import { Body, scene, rollAll, write, stroke, clamp, S, MS, EASE } from './motion.js';
 import { icon } from './ui.js';
+import { cue } from './sound.js';
 
 /**
  * Ce qui change entre deux classements (résultats de `ranking`), dans l'ordre du second.
@@ -106,6 +107,7 @@ export class Board {
       t.at(T, () => m.rows.forEach(x => this.place(x, 150, 21)));
       t.at(T + 360, () => this.row.forEach(r => r.body.to({ up: 0, dip: 0 })));
     } else if (m.rows.some(x => (x.rank[0] === 1) !== (x.rank[1] === 1))) t.at(T, () => m.rows.forEach(x => this.place(x, 150, 21)));
+    if (m.rows.some(x => x.lead[1] && !x.lead[0])) cue(t, T + (m.crown ? 540 : 320), 'couronne');
     if (m.crown) this.crownTrip(t, T, this.row.get(m.crown.from), this.row.get(m.crown.to));
     else m.rows.forEach(x => {                              // égalité en tête : une couronne de plus, ou de moins
       if (x.lead[0] === x.lead[1]) return;
@@ -140,6 +142,7 @@ export class Board {
   }
   /** La couronne de qui est en tête saute sur place, et son anneau se retrace : c'est fini. */
   hop(t) {
+    if (this.crown) cue(t, 390, 'couronne');
     this.rows.forEach(x => {
       if (!this.crown || x.rank !== 1) return;
       const r = this.row.get(x.i);

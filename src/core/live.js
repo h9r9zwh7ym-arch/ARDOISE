@@ -10,6 +10,7 @@
    data-fx marque les copies de passage : jamais comparées au nouvel écran, toujours retirées à la fin.
    Les classes « fx-… » accompagnent ces copies ; elles survivent à une mise à jour. */
 import { still, scene, rollAll, write, rolled, photo, flight, stroke, wipe, wiping, S, MS, EASE } from './motion.js';
+import { play, cue } from './sound.js';
 
 const isEl = n => n.nodeType === 1;
 const real = p => [...p.childNodes].filter(n => !(isEl(n) && n.hasAttribute('data-fx')));
@@ -262,6 +263,7 @@ function leave(t, el, host, old, fly, hold) {
   const layer = document.createElement('i');
   layer.className = 'wiper';
   w.appendChild(layer);
+  cue(t, +w.dataset.wipe, 'eponge');
   wipe(t, layer, +w.dataset.wipe);
 }
 
@@ -352,8 +354,8 @@ function swap(btn, nodes) {
   if (take) swapping.set(btn, take);
 }
 
-/** Le compte tombe juste : la coche se trace. */
-const tick = el => { const p = el.querySelector('.ic path'); if (p) scene(t => stroke(t, p, { ms: 280 })); };
+/** Le compte tombe juste : la coche se trace, et deux notes le disent. */
+const tick = el => { play('juste', { volume: .5 }); const p = el.querySelector('.ic path'); if (p) scene(t => stroke(t, p, { ms: 280 })); };
 
 /** État d'une saisie (« 5 plis remportés », « Il manque 2 plis »…), mis à jour sans redessiner l'écran. */
 export function setTally(el, { ok, html }) {

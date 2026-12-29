@@ -3,6 +3,7 @@
 import { esc, stepper } from '../../core/ui.js';
 import { turn } from '../../core/motion.js';
 import { pane } from '../../core/scenes.js';
+import { cue } from '../../core/sound.js';
 
 export const SUITS = ['S', 'H', 'D', 'C'];
 const SYM = { S: '♠', H: '♥', D: '♦', C: '♣' };
@@ -57,6 +58,7 @@ export function suspense(t, { holder, face, around, known }) {
     { transform: 'none', easing: 'cubic-bezier(.2,.8,.2,1)' },
     ...[0, -.8, 1, -1.5, 1.8, -2.4, 2.8, -3, 0].map((a, k) => ({ transform: up(a), offset: (230 + 76 * k) / total })),
     { transform: up(0), offset: .92, easing: 'cubic-bezier(.4,0,.3,1.3)' }, { transform: 'none' }], { duration: total });
+  cue(t, TURNS, 'carte');
   const faces = turn(t, holder.firstElementChild, front, { delay: TURNS, ms: [230, 290] });
   t.at(KNOWN, () => { known(); faces.forEach(a => a.cancel()); front.remove(); });
 }

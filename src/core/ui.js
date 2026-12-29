@@ -2,6 +2,7 @@
    Les boutons portent data-act="nom" ; un seul écouteur appelle l'action enregistrée. */
 import { update, stretch } from './live.js';
 import { settle } from './motion.js';
+import { play } from './sound.js';
 export { update, setTally } from './live.js';   // mise à jour ciblée d'un morceau d'écran, pour les jeux
 
 const ACTIONS = {};
@@ -279,7 +280,7 @@ function installSheetDrag() {
   sh.addEventListener('pointercancel', end);
 }
 
-export function shake(el) { if (!el) return; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+export function shake(el) { if (!el) return; play('rate', { volume: .6 }); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
 
 /* Formats de date créés une seule fois : en recréer un à chaque ligne coûtait la moitié du rendu de l'historique. */
 const FMT = {}, FMT_OPTS = { w: { weekday: 'long' }, d: { day: 'numeric', month: 'short' }, y: { day: 'numeric', month: 'short', year: 'numeric' } };

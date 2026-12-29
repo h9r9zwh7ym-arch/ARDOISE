@@ -5,6 +5,7 @@ import * as P from './logic.js';
 import { RULES_HTML } from './rules-fr.js';
 import { cardHtml, sipsRows, sipsActions, sipsStatus } from '../shared/cards.js';
 import { esc, avatar, icon, plural, buzz } from '../../core/ui.js';
+import { play } from '../../core/sound.js';
 
 const OPTIONS = [
   { key: 'pass', label: 'Passer la main', type: 'choice', def: '3',
@@ -123,6 +124,8 @@ export default {
         const g = api.game(), n = g.playerIds.length, R = g.rounds[g.cur];
         const res = P.play(g.st, R, d.v, g.options);
         fresh = true;
+        play('carte');
+        play(res.ok ? 'juste' : 'rate', { delay: 260 });
         if (res.ok) buzz(10);
         else {
           // le tour est fini : il est enregistré tout de suite, la pile repart à zéro
@@ -132,7 +135,7 @@ export default {
         }
         api.save(); api.render();
       },
-      'pu.pass': () => { const g = api.game(); P.pass(g.st, g.playerIds.length); buzz(16); api.save(); api.render(true); }
+      'pu.pass': () => { const g = api.game(); P.pass(g.st, g.playerIds.length); buzz(16); play('carte', { rate: .88 }); api.save(); api.render(true); }
     };
   }
 };

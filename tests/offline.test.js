@@ -10,7 +10,7 @@ const cached = [...read('sw.js').split('const CORE = [')[1].split('];')[0].match
 const preloaded = [...read('index.html').matchAll(/rel="modulepreload" href="([^"]+)"/g)].map(m => m[1]);
 
 test('tout ce que l’app utilise est dans la copie hors ligne', () => {
-  assert.deepEqual([...files('src/', ['.js', '.css']), ...files('fonts/', ['.woff2'])].filter(f => !cached.includes(f)), []);
+  assert.deepEqual([...files('src/', ['.js', '.css']), ...files('fonts/', ['.woff2']), ...files('sons/', ['.mp3'])].filter(f => !cached.includes(f)), []);
 });
 test('la copie hors ligne ne demande rien qui n’existe pas : un seul fichier manquant l’annulerait en entier', () => {
   assert.deepEqual(cached.filter(f => !existsSync(new URL(f || 'index.html', root))), []);

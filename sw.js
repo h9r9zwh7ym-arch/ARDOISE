@@ -3,12 +3,12 @@
 // est servi depuis la copie locale, puis sa dernière version est téléchargée discrètement.
 // Si un fichier a changé, la page est prévenue (« ardoise-updated ») et applique la mise à jour.
 // Hors réseau, le téléchargement échoue en silence et rien ne casse.
-const CACHE = 'ardoise-v23';
+const CACHE = 'ardoise-v24';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
   './src/styles.css', './src/app.js',
   './src/core/store.js', './src/core/scoring.js', './src/core/ui.js', './src/core/charts.js', './src/core/championship.js', './src/core/compare.js',
-  './src/core/motion.js', './src/core/live.js', './src/core/tally.js', './src/core/board.js', './src/core/scenes.js', './src/core/deck.js', './src/core/glass.js', './src/core/edge.js', './src/core/fan.js', './src/core/film.js',
+  './src/core/motion.js', './src/core/live.js', './src/core/tally.js', './src/core/board.js', './src/core/scenes.js', './src/core/deck.js', './src/core/glass.js', './src/core/edge.js', './src/core/fan.js', './src/core/film.js', './src/core/sound.js',
   './src/games/registry.js',
   './src/games/skull-king/index.js', './src/games/skull-king/scoring.js', './src/games/skull-king/rules-fr.js',
   './src/games/skyjo/index.js', './src/games/skyjo/scoring.js', './src/games/skyjo/rules-fr.js',
@@ -22,6 +22,7 @@ const CORE = [
   './src/games/tournee/index.js', './src/games/tournee/logic.js', './src/games/tournee/cards.js', './src/games/tournee/packs.js', './src/games/tournee/talk.js', './src/games/tournee/mini.js', './src/games/tournee/couple.js', './src/games/tournee/rules-fr.js',
   './src/games/libre/index.js', './src/games/libre/logic.js', './src/games/libre/rules-fr.js',
   './fonts/fraunces-latin.woff2', './fonts/manrope-latin.woff2',
+  './sons/touche.mp3', './sons/trait.mp3', './sons/barre.mp3', './sons/carte.mp3', './sons/melange.mp3', './sons/eponge.mp3', './sons/juste.mp3', './sons/rate.mp3', './sons/couronne.mp3', './sons/victoire.mp3', './sons/verre.mp3', './sons/temps.mp3',
   './icons/apple-touch-icon.png', './icons/icon-192.png'
 ];
 

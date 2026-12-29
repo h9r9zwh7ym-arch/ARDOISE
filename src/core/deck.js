@@ -11,6 +11,7 @@
 import { Body, scene, still, turn, clamp, lerp, MS } from './motion.js';
 import { pane, mute, skippable } from './scenes.js';
 import { act, noClick } from './ui.js';
+import { play, cue } from './sound.js';
 
 /* ═══ Ce que décide le doigt ═══ */
 const REACH = .26, FLICK = 360;   // part de la largeur à tirer, ou vitesse en px/s
@@ -186,6 +187,7 @@ export function installDeck(root) {
 
 /** La carte du dessus s'en va, avec l'élan du doigt s'il y en a un. À appeler juste avant d'afficher la suivante. */
 export function throwCard() {
+  play('carte');
   const deck = table && table.deck, card = deck && deck.isConnected && cardOf(deck), p = pack;
   if (!card || still()) return;
   const w = deck.clientWidth, r = deck.getBoundingClientRect(), held = p && p.top === card, x = held ? p.body.x.x : 0, pulled = x < -1;
@@ -212,6 +214,7 @@ export function throwCard() {
 }
 /** La carte précédente revient se poser dessus. À appeler juste avant de l'afficher. */
 export function bringBack() {
+  play('carte', { rate: .88 });
   const p = pack;
   if (!table || !table.deck.isConnected || still()) return;
   coming = { way: 1, x: p && p.top ? p.body.x.x : 0, by: performance.now() + 400 };
@@ -244,6 +247,7 @@ function shuffle(deck, wait) {
   deck.prepend(p.layer);   // la première carte passera par-dessus
   p.hiding = true;
   p.run(t => {
+    cue(t, wait + 230, 'melange');
     const backs = TILT.map((tilt, k) => {
       const b = document.createElement('i'), s = k % 2 ? -1 : 1, y = `calc(-25% + ${9 - 3 * k}px)`, from = (270 + 58 * k) / MIX;
       const rest = `translate(0%,${((low - k) * 2.2).toFixed(1)}px) rotate(0deg) scale(${(1 - (low - k) * .012).toFixed(3)})`;
