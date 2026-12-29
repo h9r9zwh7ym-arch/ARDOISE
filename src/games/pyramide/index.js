@@ -6,6 +6,7 @@ import * as Y from './logic.js';
 import { RULES_HTML } from './rules-fr.js';
 import { cardHtml, claimedHtml, suspense, rankOf, rankName, aRank, sipsRows, sipsActions, sipsStatus } from '../shared/cards.js';
 import { esc, avatar, icon, plural, buzz } from '../../core/ui.js';
+import { play } from '../../core/sound.js';
 import { marksHtml, drawMark } from '../../core/tally.js';
 import { scene, settle, stroke } from '../../core/motion.js';
 import { skippable } from '../../core/scenes.js';
@@ -141,13 +142,13 @@ function claimSheet(api, game, c = null) {   // c : la réponse, une fois donné
 function answer(api, game, c) {
   const show = () => claimSheet(api, game, c), close = () => { api.closeSheet(); api.render(); };
   const at = s => document.querySelector(`#sheet ${s}`), dim = (t, s) => t.play(at(s), [{ opacity: 1 }, { opacity: .25 }], { duration: 165, fill: 'forwards' });
-  const loser = () => at(`.who:nth-child(${c.drinker === c.from ? 1 : 3})`), sips = (t, ms) => { for (let k = 0; k < c.sips; k++) drawMark(t, loser(), k, ms + 80 * k); };
+  const loser = () => at(`.who:nth-child(${c.drinker === c.from ? 1 : 3})`), sips = (t, ms) => { for (let k = 0; k < c.sips; k++) drawMark(t, loser(), k, ms + 80 * k, .6); };
   if (!c.challenged) {
     buzz(12);
     if (!scene(t => { show(); dim(t, '.sh-foot'); sips(t, 160); t.at(900 + 80 * c.sips, close); })) close();
     return;
   }
-  const reveal = () => { show(); buzz([30, 60, 30]); };
+  const reveal = () => { show(); buzz([30, 60, 30]); play('rate'); };
   const played = scene(t => {
     const veils = [dim(t, '.liar-t'), dim(t, '.sh-foot')];
     skippable(t, at('.sh-body'));
@@ -239,18 +240,18 @@ export default {
         game.rounds.push(Y.memoryRound(game.playerIds.length));
         Object.assign(game.st, { phase: 'memory', at: 0, open: false, wrong: [] });
       }
-      fresh = true; buzz(12);
+      fresh = true; buzz(12); play('carte');
       api.save(); api.render(game.st.phase !== 'play');
     }
     return {
       ...sipsActions(api),
-      'py.peek': () => { g().st.open = true; buzz(10); api.save(); api.render(); },
+      'py.peek': () => { g().st.open = true; buzz(10); play('carte'); api.save(); api.render(); },
       'py.peekDone': () => {
         const game = g(), st = game.st;
         st.open = false;
         if (st.at < game.playerIds.length - 1) st.at++;
         else {
-          st.phase = 'play'; st.at = 0; fresh = true;
+          st.phase = 'play'; st.at = 0; fresh = true; play('carte');
           const R = game.rounds[0];
           if (!R.give) Y.applyDrinkRow(R, st.hands);
         }

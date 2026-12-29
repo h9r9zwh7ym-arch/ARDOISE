@@ -3,6 +3,7 @@
 import { scene, photo, flight, stroke, wipe, wiping, clamp, lerp, S, EASE } from './motion.js';
 import { noClick, page } from './ui.js';
 import { Board } from './board.js';
+import { play, cue } from './sound.js';
 
 const live = () => document.querySelector('.app');
 const one = (root, s) => (root ? root.querySelector(s) : null), all = (root, s) => [...root.querySelectorAll(s)];
@@ -193,6 +194,7 @@ export function sponge(ghost) {
     t.clean(() => { ghost.remove(); layer.remove(); });
     ghost.classList.add('all');
     document.body.appendChild(layer);
+    cue(t, 0, 'eponge', { rate: .8 });
     const { ms } = wiping(layer.clientHeight), dry = wipe(t, layer);
     skippable(t, live(), ms);   // tant que le nouvel écran est caché
     t.at(ms, () => { ghost.remove(); dry.forEach(e => e.remove()); });
@@ -253,10 +255,13 @@ export const duel = ({ win, lose }, rows, { names, ...fmt }) => scene(t => {
   fit(all(duo, 'b'));
   pair.forEach((x, k) => t.spring(side.get(x), S.souple, p => ({ opacity: clamp(p * 1.4), transform: `translateX(${((k ? 34 : -34) * (1 - p)).toFixed(1)}px)` }), A + 80 * k));
   const sizes = pair.map(x => Math.abs(x.total)), far = Math.max(...sizes), near = Math.min(...sizes);
+  let clicks = 0;   // les scores montent en cliquetant : de plus en plus aigu, de moins en moins vite
   t.tick(B, RUN, p => {
     const s = p < 1 ? Math.round(far * (1 - (1 - p) ** 2.1)) : far;
     side.forEach((d, x) => { d.lastChild.textContent = fmt.num(duelScore(x.total, s)); });
     if (s >= near) side.get(lose).classList.add('out');
+    const c = Math.floor(16 * s / far);
+    if (c > clicks) { clicks = c; if (p < 1) play('touche', { rate: .7 + .05 * c, volume: .4 + .03 * c }); }
   });
   /* 3 · L'un descend à sa place, l'autre prend toute l'ardoise. */
   const l = row(lose), w = row(win), trips = [[side.get(win).firstChild, q('.win-tx')], [side.get(win).lastChild, q('.win-pt')], [side.get(lose).firstChild, one(l.el, '.rank-n')], [side.get(lose).lastChild, l.total]];
@@ -270,6 +275,7 @@ export const duel = ({ win, lose }, rows, { names, ...fmt }) => scene(t => {
   stroke(t, one(w.ring, 'circle'), { ms: 460, delay: C + 700 });
   all(view, ':scope > *').filter(e => e !== card && !e.contains(list)).forEach((e, i) => enter(t, e, C + 700 + 60 * Math.min(i, 5), 'translateY(14px)'));
   t.at(C, () => {
+    play('victoire');
     const layer = pane('duel-fx'), line = e => e.getClientRects().length === 1 && e.scrollWidth <= e.clientWidth + 1;
     view.appendChild(layer);
     t.clean(() => layer.remove());

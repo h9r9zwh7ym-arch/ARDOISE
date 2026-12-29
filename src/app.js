@@ -16,12 +16,13 @@ import { installFilm, filmHtml, frames } from './core/film.js';
 import { update } from './core/live.js';
 import { progressParts, marksHtml, drawMark } from './core/tally.js';
 import { playBoard, jumpBoard } from './core/board.js';
+import { installSound, soundReady, play } from './core/sound.js';
 import { installGlass } from './core/glass.js';
 import { installEdge } from './core/edge.js';
 import { fanHtml, seatFan, dealFan, installFan, gripFan, throwCard, catchCard } from './core/fan.js';
 import { shot, mute, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
 
-const VERSION = '2.9';
+const VERSION = '3.0';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
@@ -35,6 +36,8 @@ let shown = null;      // dernier classement affiché, pour animer une manche mo
 // Verdict « partie lisible » gardé par partie entre deux enregistrements : naviguer ne recalcule pas tout l'historique.
 let okSeen = new WeakMap();
 const save = () => { okSeen = new WeakMap(); if (!store.save(db)) toast('Enregistrement impossible : stockage plein ?'); };
+/** Les sons sont là par défaut ; les Réglages les coupent. */
+const soundOn = () => db.prefs.sound !== false;
 const gameById = id => db.games.find(g => g.id === id);
 const playerById = id => db.players.find(p => p.id === id);
 const nameOf = id => (playerById(id) || { name: '?' }).name;
@@ -516,7 +519,8 @@ const SCREENS = {
         rk.after(live);
         if (!fresh) return;
         const prog = document.querySelector('#view .prog'), bar = prog && prog.querySelector('.track > i');
-        if (pr.marks) scene(t => drawMark(t, prog, pr.marks.done - 1, 160));
+        // la manche est notée : on entend son bâton, même quand il n'y en a pas à tracer
+        if (!pr.marks || !scene(t => drawMark(t, prog, pr.marks.done - 1, 160))) play('trait');
         if (bar) requestAnimationFrame(() => { bar.style.width = `${pr.track * 100}%`; });
       }
     };
@@ -547,7 +551,7 @@ const SCREENS = {
       return { ...head,
         body: `${win('glass', esc(titleOf(g)), s.title, s.sub)}
           <div class="tiles">${s.tiles.map(x => `<div class="tile"><b>${x.v}</b><span>${x.l}</span></div>`).join('')}</div>${s.body || ''}`,
-        bar: `<button class="btn btn-primary" data-act="rematch">Rejouer</button>` };
+        after: () => { if (celebrate) play('verre'); }, bar: `<button class="btn btn-primary" data-act="rematch">Rejouer</button>` };
     }
     const tiles = `<div class="tiles">${mod.endStats(g, names).map(s => `<div class="tile"><b>${s.v}</b><span>${s.l}</span></div>`).join('')}</div>`;
     if (isDrink(mod)) {
@@ -555,7 +559,7 @@ const SCREENS = {
         body: `${win('glass', `${esc(titleOf(g))} · ${roundsLabel(mod, g.rounds.length, g)}`, who,
             `${tie ? 'ont' : 'a'} le plus bu · ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}`)}
           ${rankCard(g, false).html}${filmHtml(played(g), roundWord(mod))}${tiles}${endCharts(g, p)}${scoreSheet(g)}`,
-        bar: `<button class="btn btn-primary" data-act="rematch">Rejouer</button>` };
+        after: () => { if (celebrate) play('verre'); }, bar: `<button class="btn btn-primary" data-act="rematch">Rejouer</button>` };
     }
     const rk = rankCard(g, false), rivals = celebrate && !still() ? duelOf(rk.rows, { lowest: winnerMode(mod, g) === 'lowest' }) : null;
     const body = `${win('crown', `${esc(titleOf(g))} · ${roundsLabel(mod, g.rounds.length, g)}`,
@@ -564,7 +568,7 @@ const SCREENS = {
         celebrate && !rivals)}
       ${champLinks(g)}${rk.html}${filmHtml(played(g), roundWord(mod))}${tiles}${endCharts(g, p)}${scoreSheet(g)}`;
     // la partie vient de finir : le duel ; sinon (égalité en tête, écran rouvert), le vainqueur est déjà là
-    return { ...head, body, after: rivals ? () => duel(rivals, rk.rows, { names, ...rk.fmt }) : rk.after, bar: `<button class="btn btn-primary" data-act="rematch">Revanche</button>` };
+    return { ...head, body, after: rivals ? () => duel(rivals, rk.rows, { names, ...rk.fmt }) : live => { if (celebrate) play('victoire'); rk.after(live); }, bar: `<button class="btn btn-primary" data-act="rematch">Revanche</button>` };
   },
 
   players() {
@@ -656,7 +660,8 @@ const SCREENS = {
       title: esc(c.name.replace(new RegExp(`\\s*${c.year}$`), '') || c.name), sub: `${c.year} · ${champWhen(c).toLowerCase()}`,
       back: p.from === 'end' && p.gid && gameById(p.gid) ? { to: 'end', id: p.gid, label: 'Fin de partie' } : { to: 'players', label: 'Joueurs' },
       right: `<button class="icon-btn" data-act="champMenu" aria-label="Options du championnat">${icon('more')}</button>`,
-      body: `${hero}${ranks}${tiles}${chart}${perGame}${games}${rule}`
+      body: `${hero}${ranks}${tiles}${chart}${perGame}${games}${rule}`,
+      after: () => { if (celebrate) play('victoire'); }
     };
   },
 
@@ -861,7 +866,8 @@ function settingsSheet() {
   openSheet({
     title: 'Réglages',
     body: `<section class="section"><h3 class="label">Apparence</h3>
-        ${segmented([['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']], db.prefs.theme, 'theme', 'Thème')}</section>
+        ${segmented([['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']], db.prefs.theme, 'theme', 'Thème')}
+        <div class="card pad-x"><div class="opt-row"><div class="row-txt"><span class="row-t">Sons</span><span class="row-s">Craie, cartes et victoires</span></div>${toggle(soundOn(), 'sound', {}, 'Sons')}</div></div></section>
       <section class="section"><h3 class="label">Règles des jeux</h3>
         <ul class="card list">${GAMES.filter(m => !isDrink(m)).map(ruleRow).join('')}</ul>
         <div class="divider" role="separator"><span>Jeux à boire</span></div>
@@ -925,7 +931,7 @@ function optionsSheet() {
   openSheet({
     title: 'Règles et variantes',
     sub: mod.optionsSub || 'Tout est désactivé par défaut : règles de base',
-    body: choices + (first >= 0 ? `<section class="section"><h3 class="label">Variantes</h3><div class="card list" style="padding:0 16px">${toggles.join('')}</div></section>` : ''),
+    body: choices + (first >= 0 ? `<section class="section"><h3 class="label">Variantes</h3><div class="card list pad-x">${toggles.join('')}</div></section>` : ''),
     foot: '<button class="btn btn-primary" data-act="sheetClose">OK</button>',
     onClose: () => render()
   });
@@ -1182,7 +1188,7 @@ on({
     const from = ['history', 'champ', 'compare'].includes(route.name) ? route.name : undefined;
     go(g.status === 'done' ? 'end' : 'game', { id: g.id, from, champ: from === 'champ' ? route.params.id : undefined });
   },
-  newGame: () => { const from = gripFan(); startSetup(); go('newgame', {}, { via: from && (ghost => throwCard(ghost, from)) }); },
+  newGame: () => { play('carte'); const from = gripFan(); startSetup(); go('newgame', {}, { via: from && (ghost => throwCard(ghost, from)) }); },
   pickGame: d => {
     setup.template = null;
     initSetupGame(d.g, db.games.slice().sort((a, b) => b.startedAt - a.startedAt)[0]);
@@ -1336,6 +1342,7 @@ on({
     }) } });
   },
   settings: settingsSheet,
+  sound: () => { db.prefs.sound = !soundOn(); save(); settingsSheet(); if (soundOn()) soundReady().then(() => play('juste')); },
   theme: d => { db.prefs.theme = d.v; save(); applyTheme(); settingsSheet(); },
   export: exportData,
   purgeBroken: async () => {
@@ -1363,7 +1370,7 @@ on({
       ok: 'Tout effacer', danger: true });
     if (!ok) return;
     const old = db;
-    db = { ...emptyDb(), prefs: { theme: old.prefs.theme }, legacyImported: true };
+    db = { ...emptyDb(), prefs: { theme: old.prefs.theme, sound: old.prefs.sound }, legacyImported: true };
     save(); go('home');
     toast('Données effacées', { ms: 7000, action: { label: 'Annuler', fn: () => run(() => { db = old; save(); applyTheme(); render(); toast('Données rétablies'); }) } });
   },
@@ -1497,6 +1504,7 @@ async function importFile(f) {
 }
 
 /* ═══════════════ Démarrage ═══════════════ */
+installSound(document, soundOn);
 installDispatcher();
 installDeck(document);
 // une barre change de hauteur toute seule (police arrivée, état d'une saisie) : le contenu suit

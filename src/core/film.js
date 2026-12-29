@@ -66,7 +66,7 @@ export function installFilm(root, source) {
     if (k === c.k) return;
     rollAll([{ el: c.title.lastElementChild, to: String(k || 1), up: k > c.k, short: true, ms: 240, step: 0 }]);
     c.marks.forEach((m, j) => { m.style.opacity = j < k ? '' : 0; });
-    if (draw) drawMark(c.t, c.strip, k - 1);
+    if (draw) drawMark(c.t, c.strip, k - 1, 0, .5);
     c.board.jump(c.f[k], { start: !k });
     c.says(k || 1);
     c.k = k;

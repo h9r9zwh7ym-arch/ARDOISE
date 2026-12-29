@@ -10,6 +10,7 @@ import * as T from './logic.js';
 import { CARDS, TYPES, PACKS } from './cards.js';
 import { RULES_HTML } from './rules-fr.js';
 import { icon, plural, buzz, fr, page } from '../../core/ui.js';
+import { play } from '../../core/sound.js';
 import { deal, throwCard, bringBack, reveal } from '../../core/deck.js';
 import { clamp, wiping } from '../../core/motion.js';
 
@@ -88,9 +89,10 @@ function startTimer(el, s) {
     ticking = null;
     if (!el.isConnected) return;
     const ms = end - Date.now(), left = Math.ceil(ms / 1000);
+    if (left > 0 && left <= 3) play('touche', { rate: .8 });   // les trois dernières secondes s'entendent
     if (left > 0) { n.textContent = `${left} s`; ticking = setTimeout(tick, ms - (left - 1) * 1000 + 15); return; }
     el.classList.remove('run'); el.classList.add('done');
-    l.textContent = 'Temps écoulé !'; n.textContent = '0 s'; buzz([70, 50, 70]);
+    l.textContent = 'Temps écoulé !'; n.textContent = '0 s'; buzz([70, 50, 70]); play('temps');
   };
   tick();
 }

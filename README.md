@@ -9,6 +9,7 @@ Skull King, Skyjo, Jass, Président, Menteur, Blackjack, « Autre jeu », et tro
 - Aucune dépendance, rien à compiler. `npm start` pour l'essayer, `npm test` pour vérifier.
 - `src/app.js` : les écrans. `src/core/` : ce qui est commun. `src/games/` : un dossier par jeu.
 - Nouveau jeu : copier un dossier, puis l'ajouter à `registry.js`, `sw.js` et `index.html`.
+- `sons/` : les sons, coupés dans les Réglages (voir `sons/README.md`).
 - Tout ce qui arrive sur `main` est mis en ligne.
 - Les parties restent sur le téléphone. Les totaux ne sont jamais enregistrés, toujours recalculés.
 
