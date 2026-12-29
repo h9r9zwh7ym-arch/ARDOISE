@@ -1,10 +1,8 @@
 /* Les sons d'Ardoise (dossier `sons/`) : des notes de bois feutré, accordées entre elles, sur un murmure de craie ou de carte.
-   Un son accompagne une saisie ou un moment de la partie, jamais la navigation. Ils ne coupent pas la musique du
-   téléphone, et sont un plus : un son qui manque ne casse ni ne retarde rien. */
+   Un son marque un moment de la partie, jamais un simple toucher : compteurs, choix et navigation sont muets. Ils ne
+   coupent pas la musique du téléphone, et sont un plus : un son qui manque ne casse ni ne retarde rien. */
 
 export const SOUNDS = ['touche', 'trait', 'barre', 'carte', 'depart', 'melange', 'eponge', 'juste', 'rate', 'couronne', 'victoire', 'verre', 'temps'];
-/** Ce qui se choisit ou se règle du doigt fait « touche » ; le reste (écrans, menus) est muet. */
-const PICKS = '.step-b, .tgl, .seg-i, .chip, .pack, .pick, .res, .mem, .kp-k, .kp-row, button.opt-row, [data-act="pr.tap"]';
 const REST = 20e3;   // sans aucun son pendant ce temps, la sortie audio s'éteint : elle use la batterie
 const able = typeof AudioContext === 'function' && typeof OfflineAudioContext === 'function';
 
@@ -77,16 +75,10 @@ export function cue(take, ms, name, opts) {
   take.clean(() => clearTimeout(id));
 }
 
-/** `on()` : les sons sont-ils voulus ? À installer avant les actions, qui peuvent retirer le bouton touché. */
+/** `on()` : les sons sont-ils voulus ? */
 export function installSound(root, on) {
   wanted = on;
   ['pointerup', 'click', 'keydown'].forEach(t => root.addEventListener(t, wake, { capture: true, passive: true }));
   root.addEventListener('visibilitychange', () => { if (ctx && document.visibilityState !== 'visible') { clearTimeout(idle); ctx.suspend().catch(() => {}); } });
-  root.addEventListener('click', e => {
-    const b = e.target.closest(PICKS);
-    if (!b || b.disabled) return;
-    const d = +b.dataset.d || 0;   // un compteur : + monte, − descend ; ailleurs, jamais deux fois tout à fait la même note
-    play('touche', { rate: d ? 1 + .09 * Math.sign(d) : .97 + .06 * Math.random() });
-  });
   if (on()) (window.requestIdleCallback || (f => setTimeout(f, 800)))(load);
 }
