@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { roleOf, roundPoints, checkRound, exchanges, answer, answered } from '../src/games/president/scoring.js';
+import { roleOf, roleSlots, assign, missing, roundPoints, checkRound, exchanges, answer, answered } from '../src/games/president/scoring.js';
 import president from '../src/games/president/index.js';
 
 test('Rôles selon l’arrivée : 4 joueurs, 5 joueurs, 3 joueurs', () => {
@@ -26,27 +26,71 @@ test('Saisie : tout le monde doit être classé', () => {
   assert.equal(checkRound({ order: [0, 1, 2], putsch: null }, 3).ok, true);
 });
 
-test('Échanges d’après la manche précédente', () => {
-  const ex = exchanges({ order: [2, 0, 3, 1] }, 4, ['Ana', 'Bob', 'Cid', 'Dom']);
-  assert.equal(ex.length, 2);
-  assert.match(ex[0], /^Bob donne ses 2 meilleures cartes à Cid/);
-  assert.match(ex[1], /^Dom donne sa meilleure carte à Ana/);
-  assert.deepEqual(exchanges(null, 4, []), []);
+test('Échanges d’après la manche précédente : qui donne à qui, et combien de cartes', () => {
+  assert.deepEqual(exchanges({ order: [2, 0, 3, 1] }, 4), [{ from: 1, to: 2, cards: 2 }, { from: 3, to: 0, cards: 1 }]);
+  assert.deepEqual(exchanges({ order: [4, 3, 2, 1, 0] }, 5), [{ from: 0, to: 4, cards: 2 }, { from: 1, to: 3, cards: 1 }]);
+  assert.deepEqual(exchanges({ order: [2, 0, 1] }, 3), [{ from: 1, to: 2, cards: 1 }]);   // pas de Vice : une seule carte
+  assert.deepEqual(exchanges(null, 4), []);
+  assert.deepEqual(exchanges({ order: [2, null, null, 1] }, 4), []);
 });
 
 test('À 2 joueurs : Président et Trou du cul, échange d’une seule carte', () => {
   assert.deepEqual([0, 1].map(k => roleOf(k, 2)), ['p', 'tdc']);
   assert.deepEqual(roundPoints({ order: [1, 0], putsch: null }, 2), [0, 1]);
-  const ex = exchanges({ order: [1, 0] }, 2, ['Ana', 'Bob']);
-  assert.deepEqual(ex, ['Ana donne sa meilleure carte à Bob, qui lui en rend 1 de son choix']);
+  assert.deepEqual(exchanges({ order: [1, 0] }, 2), [{ from: 0, to: 1, cards: 1 }]);
 });
 
-test('À 3 joueurs : pas de Vice, échange d’une seule carte ; dès 4 joueurs, 2 cartes puis 1', () => {
-  const ex3 = exchanges({ order: [2, 0, 1] }, 3, ['Ana', 'Bob', 'Cid']);
-  assert.deepEqual(ex3, ['Bob donne sa meilleure carte à Cid, qui lui en rend 1 de son choix']);
-  const ex5 = exchanges({ order: [4, 3, 2, 1, 0] }, 5, ['Ana', 'Bob', 'Cid', 'Dom', 'Eve']);
-  assert.deepEqual(ex5, ['Ana donne ses 2 meilleures cartes à Eve, qui lui en rend 2 de son choix',
-    'Bob donne sa meilleure carte à Dom, qui lui en rend 1 de son choix']);
+/** Une manche saisie en touchant des couples [place, joueur]. */
+const saisir = (n, picks, R = { order: [], putsch: null }) => { picks.forEach(([k, i]) => assign(R, k, i, n)); return R; };
+
+test('On ne désigne que les rôles : une ligne chacun, jamais le Neutre', () => {
+  assert.deepEqual([2, 3, 4, 5, 6].map(roleSlots), [[0, 1], [0, 2], [0, 1, 2, 3], [0, 1, 3, 4], [0, 1, 4, 5]]);
+});
+
+test('Le reste se déduit : le Neutre à 3, le dernier rôle à 2 et à 4', () => {
+  assert.deepEqual(saisir(3, [[0, 1], [2, 0]]).order, [1, 2, 0]);
+  assert.deepEqual(saisir(2, [[0, 1]]).order, [1, 0]);
+  assert.deepEqual(saisir(4, [[0, 1], [3, 0], [1, 2]]).order, [1, 2, 3, 0]);
+  assert.deepEqual(saisir(4, [[2, 3], [1, 2], [3, 0]]).order, [1, 2, 3, 0]);   // dans n'importe quel ordre
+  assert.deepEqual(saisir(5, [[0, 1], [4, 0], [1, 2], [3, 4]]).order, [1, 2, 3, 4, 0]);
+});
+
+test('Il manque un rôle : on dit lequel, et la manche ne se valide pas', () => {
+  const R = saisir(4, [[0, 1]]);
+  assert.equal(missing(R, 4), 3);
+  assert.deepEqual(checkRound(R, 4), { ok: false, msg: 'Qui est Trou du cul\u202f?' });
+  assert.equal(missing(saisir(3, [[2, 0]]), 3), 0);
+  assert.equal(missing(saisir(3, [[0, 1], [2, 0]]), 3), undefined);
+});
+
+test('Toucher un nom qui a déjà un rôle échange les deux joueurs ; retoucher le même le retire', () => {
+  assert.deepEqual(saisir(4, [[0, 1], [3, 0], [1, 2], [0, 0]]).order, [0, 2, 3, 1]);
+  assert.deepEqual(saisir(3, [[0, 1], [0, 0]]).order, [0, null, null]);          // on s'était trompé
+  assert.deepEqual(saisir(3, [[0, 1], [2, 0], [0, 2]]).order, [2, 1, 0]);        // l'ancien Président devient neutre
+  const R = saisir(3, [[0, 1], [2, 0], [0, 1]]);
+  assert.deepEqual(R.order, [null, null, 0]);
+  assert.equal(checkRound(R, 3).ok, false);
+});
+
+test('Dès 6 joueurs, les Neutres ne sont pas départagés : mêmes points', () => {
+  const R = saisir(6, [[0, 1], [5, 0], [1, 2], [4, 3]]);
+  assert.deepEqual(R.order, [1, 2, 4, 5, 3, 0]);
+  assert.deepEqual(roundPoints(R, 6), [0, 5, 4, 1, 3, 3]);
+  const S = saisir(7, [[0, 0], [6, 6], [1, 1], [5, 5]]);
+  assert.deepEqual(roundPoints(S, 7), [6, 5, 3, 3, 3, 1, 0]);
+  assert.equal(saisir(5, [[0, 1], [4, 0], [1, 2], [3, 4]]).tied, undefined);     // un seul Neutre : rien à départager
+});
+
+test('Une ancienne manche garde ses points, même corrigée', () => {
+  const R = { order: [0, 1, 2, 3, 4, 5], putsch: null };
+  assert.deepEqual(roundPoints(R, 6), [5, 4, 3, 2, 1, 0]);
+  assign(R, 0, 5, 6);
+  assert.deepEqual(R.order, [5, 1, 2, 3, 4, 0]);
+  assert.deepEqual(roundPoints(R, 6), [0, 4, 3, 2, 1, 5]);
+});
+
+test('Une manche commencée avec l’ancienne saisie se termine avec la nouvelle', () => {
+  assert.deepEqual(saisir(5, [[4, 0]], { order: [4, 1, 2], putsch: null }).order, [4, 1, null, null, 0]);
 });
 
 const partie = (options = {}, rounds = [{ order: [0, 2, 4, 3, 1], putsch: null }]) => ({ playerIds: [0, 1, 2, 3, 4], options: { ...president.defaultOptions(), ...options }, rounds: [...rounds, { order: [], putsch: null }], cur: rounds.length });
@@ -58,7 +102,7 @@ test('Répondre au Trou du cul : on échange les places, les points et les carte
   answer(R, 4);
   assert.deepEqual(R.order, [0, 2, 1, 3, 4]);
   assert.deepEqual(roundPoints(R, 5), [4, 2, 3, 1, 0]);
-  assert.match(exchanges(R, 5, NOMS)[0], /^Eve donne ses 2 meilleures cartes à Ana/);
+  assert.deepEqual(exchanges(R, 5)[0], { from: 4, to: 0, cards: 2 });
   assert.equal(answered(R), true);
 });
 
@@ -111,9 +155,41 @@ test('Le choix échange la dernière manche, « Annuler » remet tout', () => {
   log[1].undo();
   assert.equal(JSON.stringify(g.rounds), before);
 });
-test('Refaire l’ordre à la main efface la marque', () => {
+test('Changer un rôle à la main efface la marque', () => {
   const g = partie(), { act } = jouer(g);
   act['pr.swap']({ i: '4' });
-  act['pr.clear']({ p: 'ed' });
+  act['pr.role']({ p: 'ed', k: '0', i: '2' });
   assert.equal(president.roundHead(g, 0).sub, '');
+});
+
+/** L'écran d'une manche, avec une fausse app. */
+const ecran = (g, noms) => president.roundScreen({ names: () => noms }, g);
+const partieDe = (n, order = [], options = {}) => ({ playerIds: [...Array(n).keys()], options: { ...president.defaultOptions(), ...options }, rounds: [{ order: [...Array(n).keys()], putsch: null }, { order, putsch: null }], cur: 1 });
+const lignes = html => [...html.matchAll(/role="group" aria-label="([^"]+)"/g)].map(m => m[1]);
+
+test('Écran : une ligne par rôle, le bouton dit ce qui manque, puis valide', () => {
+  assert.deepEqual(lignes(ecran(partieDe(3), NOMS.slice(0, 3)).body), ['Président', 'Trou du cul']);
+  assert.deepEqual(lignes(ecran(partieDe(4), NOMS.slice(0, 4)).body), ['Président', 'Vice-président', 'Vice-trou du cul', 'Trou du cul']);
+  assert.match(ecran(partieDe(3), NOMS.slice(0, 3)).bar, /Qui est Président/);
+  const fini = ecran(partieDe(3, [1, 2, 0]), NOMS.slice(0, 3)).bar;
+  assert.match(fini, /Valider la manche/);
+  assert.match(fini, /Cid est neutre/);
+  assert.match(ecran(partieDe(6, [1, 2, 4, 5, 3, 0]), [...NOMS, 'Fan']).bar, /Eve et Fan sont neutres/);
+});
+
+test('Écran : les noms sont échappés partout', () => {
+  const s = ecran(partieDe(3, [1, 2, 0]), ['<i>', '<b>', '<u>']);
+  assert.doesNotMatch(s.body + s.bar, /<i>|<u>|<b><b>/);
+  assert.match(s.bar, /&lt;u&gt; est neutre/);
+});
+
+test('Valider : refusé tant qu’il manque un rôle', () => {
+  const g = partieDe(3), said = [];
+  const act = president.actions({ game: () => g, save() {}, render() {}, toast: m => said.push(m), shake: id => said.push(id), finishRound: () => said.push('fini') });
+  act['pr.validate']();
+  assert.deepEqual(said, ['pr-go']);
+  act['pr.role']({ p: 'pr', k: '0', i: '1' });
+  act['pr.role']({ p: 'pr', k: '2', i: '0' });
+  act['pr.validate']();
+  assert.equal(said[1], 'fini');
 });

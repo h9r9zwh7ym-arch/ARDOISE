@@ -28,7 +28,7 @@ export const RULES_HTML = `
 </table>
 
 <div class="rule-h">Points</div>
-<div class="rule-p">À chaque manche, le Président marque <b>n−1 points</b> (n = nombre de joueurs), le suivant un de moins, et ainsi de suite jusqu'au Trou du cul qui marque 0. Le plus grand total gagne.</div>
+<div class="rule-p">À chaque manche, le Président marque <b>n−1 points</b> (n = nombre de joueurs), le suivant un de moins, et ainsi de suite jusqu'au Trou du cul qui marque 0. Dès 6 joueurs, les Neutres ne sont pas départagés : ils marquent tous autant, au milieu du barème (3 points à 6 joueurs). Le plus grand total gagne.</div>
 
 <div class="rule-h">Variantes</div>
 <div class="rule-p"><b>Révolution :</b> un carré inverse l'ordre des cartes (le 3 devient la plus forte) jusqu'à la fin de la manche ; un autre carré le rétablit.</div>

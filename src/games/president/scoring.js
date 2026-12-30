@@ -15,49 +15,78 @@ export function roleOf(place, n) {
 }
 export const ROLE_LABEL = { p: 'Président', vp: 'Vice-président', n: 'Neutre', vtdc: 'Vice-trou du cul', tdc: 'Trou du cul' };
 
+/** `order[place]` = joueur. Pendant la saisie, une place sans joueur vaut null. */
 export function makeRound(n) { return { order: [], putsch: null }; }
+
+/** Les places qu'on désigne à la main, de la première à la dernière : tous les rôles, sauf les Neutres. */
+export const roleSlots = n => (n < 4 ? [0, n - 1] : [0, 1, n - 2, n - 1]);
+/** Le prochain rôle à désigner (sa place) : Président, Trou du cul, puis les Vice ; undefined quand tout y est. */
+export const missing = (R, n) => (n < 4 ? [0, n - 1] : [0, n - 1, 1, n - 2]).find(k => R.order[k] === null || R.order[k] === undefined);
+const complete = (R, n) => R.order.length === n && !R.order.includes(null);
+
+/**
+ * Donne la place `k` au joueur `i`. S'il en avait déjà une, les deux joueurs échangent ; s'il avait celle-ci, il la rend.
+ * Ce qui se déduit se remplit tout seul : le dernier rôle quand il ne reste qu'un joueur, puis les Neutres.
+ * `tied` marque une manche où plusieurs Neutres n'ont pas été départagés.
+ */
+export function assign(R, k, i, n) {
+  const slots = roleSlots(n), full = complete(R, n), o = Array.from({ length: n }, (_, p) => R.order[p] ?? null);
+  const clear = () => o.forEach((_, p) => { if (!slots.includes(p)) o[p] = null; });
+  if (!full) clear();
+  if (o[k] === i) { o[k] = null; clear(); }
+  else {
+    const at = o.indexOf(i);
+    if (at >= 0) o[at] = o[k];
+    o[k] = i;
+    const left = () => o.map((_, p) => p).filter(p => !o.includes(p)), empty = slots.filter(p => o[p] === null);
+    if (empty.length === 1 && left().length === 1) o[empty[0]] = left()[0];
+    if (slots.every(p => o[p] !== null)) {
+      const rest = left();
+      if (rest.length > 1) R.tied = true;
+      o.forEach((x, p) => { if (x === null) o[p] = rest.shift(); });
+    }
+  }
+  if (o.includes(null)) delete R.tied;
+  delete R.was;   // l'ordre est refait à la main
+  R.order = o;
+}
 
 /** Place d'arrivée de chaque joueur (null si non saisie). */
 export function places(R, n) {
   const pl = Array(n).fill(null);
-  R.order.forEach((p, k) => { pl[p] = k; });
+  R.order.forEach((p, k) => { if (p !== null) pl[p] = k; });
   return pl;
 }
 
 /**
  * Points de la manche (Wikipédia, « jeu aux points ») : le Président marque n−1, puis un de moins
  * par place, jusqu'au Trou du cul qui marque 0.
+ * Dès 6 joueurs, les Neutres non départagés (`tied`) marquent tous la moyenne de leurs places, arrondie au-dessus.
  * Putsch (option) : réussi (le putschiste finit Président) il marque n ; raté il perd 1 point.
  */
 export function roundPoints(R, n, opts = {}) {
   const pl = places(R, n);
   return pl.map((k, i) => {
     if (k === null) return 0;
-    let v = n - 1 - k;
+    let v = R.tied && roleOf(k, n) === 'n' ? Math.ceil((n - 1) / 2) : n - 1 - k;
     if (opts.putsch && R.putsch === i) v = k === 0 ? n : -1;
     return v;
   });
 }
 
 export function checkRound(R, n) {
-  if (R.order.length < n) {
-    const left = n - R.order.length;
-    return { ok: false, msg: left === 1 ? 'Il reste un joueur à classer' : `Il reste ${left} joueurs à classer` };
-  }
-  return { ok: true, msg: null };
+  if (complete(R, n)) return { ok: true, msg: null };
+  return { ok: false, msg: `Qui est ${ROLE_LABEL[roleOf(missing(R, n) ?? 0, n)]}\u202f?` };
 }
 
-/** Échanges de cartes en début de manche, d'après les rôles de la manche précédente. */
-export function exchanges(prev, n, names) {
-  if (!prev || prev.order.length < n) return [];
-  const who = role => { const k = Array.from({ length: n }, (_, p) => p).find(p => roleOf(p, n) === role); return k === undefined ? null : names[prev.order[k]]; };
-  const out = [];
-  const p = who('p'), t = who('tdc'), vp = who('vp'), vt = who('vtdc');
-  // À 2 et 3 joueurs (pas de Vice), l'échange se fait sur une seule carte ; dès 4 joueurs, sur deux.
-  if (p && t) out.push(n < 4 ? `${t} donne sa meilleure carte à ${p}, qui lui en rend 1 de son choix`
-    : `${t} donne ses 2 meilleures cartes à ${p}, qui lui en rend 2 de son choix`);
-  if (vp && vt) out.push(`${vt} donne sa meilleure carte à ${vp}, qui lui en rend 1 de son choix`);
-  return out;
+/**
+ * Échanges de cartes en début de manche, d'après la manche précédente : `from` donne ses `cards` meilleures cartes
+ * à `to`, qui lui en rend autant de son choix. À 2 et 3 joueurs (pas de Vice), une seule carte.
+ */
+export function exchanges(prev, n) {
+  if (!prev || !complete(prev, n)) return [];
+  const o = prev.order;
+  return n < 4 ? [{ from: o[n - 1], to: o[0], cards: 1 }] : [{ from: o[n - 1], to: o[0], cards: 2 }, { from: o[n - 2], to: o[1], cards: 1 }];
 }
 
 /**

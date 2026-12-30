@@ -1,9 +1,9 @@
 /* Module de jeu « Président » (Trou du cul) pour Ardoise.
-   À chaque manche, on touche les joueurs dans l'ordre où ils ont posé leur dernière carte :
-   les rôles et les points en découlent, et les échanges de cartes de la manche suivante s'affichent. */
+   À chaque manche, on touche qui a eu chaque rôle, une ligne par rôle : les Neutres et les points
+   en découlent, et les échanges de cartes de la manche suivante s'affichent. */
 import * as P from './scoring.js';
 import { RULES_HTML } from './rules-fr.js';
-import { esc, avatar, icon, plural, tic } from '../../core/ui.js';
+import { esc, avatar, icon, tic } from '../../core/ui.js';
 
 const DECK_OPT = { key: 'deck', label: 'Jeu de cartes', type: 'choice', prominent: true, def: '54',
   choices: [['36', '36 cartes'], ['54', '54 cartes']], desc: o => o.deck === '36' ? 'Jeu de 36 cartes : le 6 est la carte la plus forte (7, 8 … Roi, As, 6).' : 'Jeu de 54 cartes : le 2 est la plus forte, les deux jokers au-dessus (ou retirez-les).' };
@@ -35,34 +35,48 @@ const labelOf = (l, o) => (typeof l === 'function' ? l(o) : l);
 /** Dernière manche jouée, si l'on peut y échanger le Trou du cul. Une partie commencée avant cette règle l'a aussi. */
 function lastRound(game) {
   const R = game.rounds[game.cur - 1];
-  return game.options.answer !== false && R && R.order.length === game.playerIds.length ? R : null;
+  return game.options.answer !== false && R && P.checkRound(R, game.playerIds.length).ok ? R : null;
 }
 const holeOf = R => R.order[R.order.length - 1];
 
-function orderList(game, R, p, names, totals) {
-  const n = names.length, pl = P.places(R, n);
-  return `<ul class="card list">${names.map((nm, i) => {
-    const k = pl[i];
-    const role = k === null ? '' : `${k + 1} · ${P.ROLE_LABEL[P.roleOf(k, n)]}`;
-    return `<li><button class="row" data-act="pr.tap" data-p="${p}" data-i="${i}" aria-pressed="${k !== null}">
-      ${avatar(nm, k === 0 ? 'lead' : '')}
-      <span class="row-txt"><span class="row-t">${esc(nm)}</span><span class="row-s">${role || (totals ? `Total ${totals[i]}` : 'Toucher pour classer')}</span></span>
-      <span class="place ${k === null ? '' : 'on'}" aria-hidden="true">${k === null ? '' : k + 1}</span>${tic()}</button></li>`;
-  }).join('')}</ul>`;
+/** Colonnes et taille des noms : tous sur une rangée si le plus long tient, sinon sur deux. */
+function fit(names) {
+  const n = names.length, long = Math.max(4, ...names.map(x => x.length));
+  const size = c => (330 / c - 10) / (long * .6);
+  const c = n > 6 || (n > 3 && size(n) < 13) ? Math.ceil(n / 2) : n;
+  return `--c:${c};--f:${Math.max(13, Math.min(n > 3 ? 17 : 19, Math.floor(size(c))))}px`;
 }
-
-function statusOf(game, R) {
-  const c = P.checkRound(R, game.playerIds.length);
-  return c.ok ? { ok: true, html: `${icon('check', 18)}<span>Classement complet</span>` } : { ok: false, html: `${icon('alert', 18)}<span>${c.msg}</span>` };
+/** Une ligne par rôle : on touche le nom, la pastille y glisse (core/live.js). */
+function roleRows(R, p, names) {
+  const n = names.length, slots = P.roleSlots(n), pl = P.places(R, n);
+  return `<div class="roles ${slots.length > 2 ? 'four' : ''}" style="${fit(names)}">${slots.map(k => {
+    const role = P.roleOf(k, n), label = P.ROLE_LABEL[role];
+    return `<section class="role r-${role}" data-key="r${k}"><h2 class="role-h">${role === 'p' ? icon('crown', 20) : ''}${label}</h2>
+      <div class="seg" role="group" aria-label="${label}">${names.map((nm, i) => `<button class="seg-i ${pl[i] === k ? 'on' : slots.includes(pl[i]) ? 'taken' : ''}" data-act="pr.role" data-p="${p}" data-k="${k}" data-i="${i}" aria-pressed="${pl[i] === k}"><span>${esc(nm)}</span>${tic()}</button>`).join('')}</div></section>`;
+  }).join('')}</div>`;
+}
+/** « Cid est neutre », une fois les rôles donnés ; rien s'il n'y a pas de Neutre. */
+function neutrals(R, names) {
+  const n = names.length;
+  if (!P.checkRound(R, n).ok) return '';
+  const who = R.order.filter((_, k) => P.roleOf(k, n) === 'n').map(i => esc(names[i]));
+  return who.length > 1 ? `${who.slice(0, -1).join(', ')} et ${who[who.length - 1]} sont neutres` : who.length ? `${who[0]} est neutre` : '';
+}
+function statusOf(R, names) {
+  const c = P.checkRound(R, names.length);
+  return c.ok ? { ok: true, html: `${icon('check', 18)}<span>${neutrals(R, names) || 'Tous les rôles sont donnés'}</span>` } : { ok: false, html: `${icon('alert', 18)}<span>${c.msg}</span>` };
+}
+function swapLines(prev, names) {
+  return P.exchanges(prev, names.length).map(x => `<p class="give"><b>${esc(names[x.from])}</b>${icon('next', 17)}<span class="sr"> donne à </span><b>${esc(names[x.to])}</b><span>${x.cards > 1 ? `ses ${x.cards} meilleures cartes` : 'sa meilleure carte'}</span></p>`).join('');
 }
 
 function putschChip(game, R, p, names) {
   if (!game.options.putsch) return '';
   const prev = game.rounds[(p === 'ed' ? null : game.cur) - 1];
   const n = names.length;
-  const tdc = prev && prev.order.length === n ? prev.order[n - 1] : null;
+  const tdc = prev && P.checkRound(prev, n).ok ? prev.order[n - 1] : null;
   if (tdc === null || tdc === undefined) return '';
-  return `<div class="row-extra" style="padding-left:0"><button class="chip ${R.putsch === tdc ? 'on' : ''}" data-act="pr.putsch" data-p="${p}" data-i="${tdc}" aria-pressed="${R.putsch === tdc}">Putsch de ${esc(names[tdc])}</button></div>`;
+  return `<div class="putsch"><button class="chip ${R.putsch === tdc ? 'on' : ''}" data-act="pr.putsch" data-p="${p}" data-i="${tdc}" aria-pressed="${R.putsch === tdc}">Putsch de ${esc(names[tdc])}</button></div>`;
 }
 
 export default {
@@ -113,7 +127,7 @@ export default {
   nextLabel(game) { return `Manche ${game.cur + 1}`; },
   endStats(game, names) {
     const n = game.playerIds.length, pres = names.map(() => 0), tdc = names.map(() => 0);
-    game.rounds.forEach(R => { if (R.order.length === n) { pres[R.order[0]]++; tdc[R.order[n - 1]]++; } });
+    game.rounds.forEach(R => { if (P.checkRound(R, n).ok) { pres[R.order[0]]++; tdc[R.order[n - 1]]++; } });
     const best = pres.indexOf(Math.max(...pres)), worst = tdc.indexOf(Math.max(...tdc));
     return [
       { v: game.rounds.length, l: game.rounds.length > 1 ? 'manches' : 'manche' },
@@ -123,31 +137,22 @@ export default {
   },
 
   roundScreen(api, game) {
-    const R = game.rounds[game.cur], names = api.names(game), n = names.length;
-    const ex = R.putsch !== null && R.putsch !== undefined ? ['Putsch : pas d’échange de cartes cette manche'] : P.exchanges(game.rounds[game.cur - 1], n, names);
-    const rules = REMINDERS.filter(([k]) => game.options[k]).map(([, l]) => labelOf(l, game.options));
-    rules.unshift(game.options.deck === '36' ? '36 cartes, 6 le plus fort' : '54 cartes');
-    const st = statusOf(game, R);
+    const R = game.rounds[game.cur], names = api.names(game), n = names.length, c = P.checkRound(R, n);
+    const putsch = R.putsch !== null && R.putsch !== undefined;
+    const give = putsch ? '<p class="hint">Putsch : pas d’échange de cartes cette manche</p>'
+      : swapLines(game.rounds[game.cur - 1], names) || '<p class="hint">Première manche : pas d’échange de cartes</p>';
     return {
       title: `Manche ${game.cur + 1}`,
-      sub: game.cur === 0 ? 'Première manche : elle fixe la hiérarchie' : plural(n, 'joueur', 'joueurs'),
-      right: `<button class="icon-btn" data-act="rules" data-game="president" aria-label="Règles">${icon('book')}</button>`,
-      body: `${ex.length ? `<section class="section"><h2 class="label">Échanges de cartes</h2><div class="note">${ex.map(esc).join('<br>')}</div></section>` : ''}
-        ${rules.length ? `<p class="hint">Règles de la table : ${rules.map(esc).join(' · ')}</p>` : ''}
-        <section class="section"><div class="section-h"><h2 class="label">Ordre d’arrivée</h2>
-          ${R.order.length ? '<button class="link" data-act="pr.clear" data-p="pr">Effacer</button>' : ''}</div>
-          <p class="hint">Touchez les joueurs dans l’ordre où ils ont fini.</p>
-          ${orderList(game, R, 'pr', names, api.totals(game))}${putschChip(game, R, 'pr', names)}</section>`,
-      bar: `<div class="tally ${st.ok ? 'ok' : 'ko'}" id="pr-tally" role="status">${st.html}</div>
-        <button class="btn btn-primary" data-act="pr.validate">Valider la manche${tic()}</button>`
+      sub: `${n} joueurs · ${game.options.deck === '36' ? 36 : 54} cartes`,
+      right: `<button class="icon-btn" data-act="pr.rules" aria-label="Règles">${icon('book')}</button>`,
+      body: `<div class="gives">${give}</div>${putschChip(game, R, 'pr', names)}${roleRows(R, 'pr', names)}`,
+      bar: `${n === 3 || n > 4 ? `<p class="rest" role="status">${neutrals(R, names)}</p>` : ''}
+        <button class="btn btn-primary ${c.ok ? '' : 'todo'}" id="pr-go" data-act="pr.validate">${c.ok ? 'Valider la manche' : c.msg}${tic()}</button>`
     };
   },
   editorBody(api, game, draft) {
     const names = api.names(game);
-    return {
-      body: `<div class="section-h"><p class="hint">Touchez les joueurs dans l’ordre où ils ont fini.</p><button class="link" data-act="pr.clear" data-p="ed">Effacer</button></div>${orderList(game, draft.round, 'ed', names)}`,
-      status: statusOf(game, draft.round)
-    };
+    return { body: roleRows(draft.round, 'ed', names), status: statusOf(draft.round, names) };
   },
 
   actions(api) {
@@ -155,21 +160,12 @@ export default {
     const roundOf = p => (p === 'ed' ? api.draft().round : g().rounds[g().cur]);
     const redraw = p => { if (p === 'ed') api.editorRefresh(); else { api.save(); api.render(); } };
     return {
-      'pr.tap': d => {
-        const R = roundOf(d.p), i = +d.i, n = g().playerIds.length;
-        const at = R.order.indexOf(i);
-        if (at >= 0) R.order.splice(at, 1);           // retoucher un joueur le retire du classement
-        else {
-          R.order.push(i);
-          if (R.order.length === n - 1) {                // le dernier restant est forcément Trou du cul
-            const last = Array.from({ length: n }, (_, k) => k).find(k => !R.order.includes(k));
-            R.order.push(last);
-          }
-        }
-        delete R.was;   // l'ordre est refait à la main
-        redraw(d.p);
+      'pr.role': d => { P.assign(roundOf(d.p), +d.k, +d.i, g().playerIds.length); redraw(d.p); },
+      'pr.rules': () => {
+        const o = g().options, on = REMINDERS.filter(([k]) => o[k]);
+        const mine = on.map(([, l, t]) => `<div class="rule-p"><b>${labelOf(l, o)} :</b> ${labelOf(t, o)}</div>`).join('');
+        api.sheet({ title: 'Règles · Président', body: `<div class="rules">${mine ? `<div class="rule-h">À cette table</div>${mine}` : ''}${RULES_HTML}</div>` });
       },
-      'pr.clear': d => { const R = roundOf(d.p); R.order = []; delete R.was; redraw(d.p); },
       'pr.answer': () => {
         const R = lastRound(g());
         if (!R) return;
@@ -196,8 +192,8 @@ export default {
       },
       'pr.putsch': d => { const R = roundOf(d.p); R.putsch = R.putsch === +d.i ? null : +d.i; redraw(d.p); },
       'pr.validate': () => {
-        const R = g().rounds[g().cur], v = P.checkRound(R, g().playerIds.length);
-        if (!v.ok) { api.toast(v.msg); api.shake('pr-tally'); return; }
+        // le bouton dit déjà quel rôle manque : il suffit de le secouer
+        if (!P.checkRound(g().rounds[g().cur], g().playerIds.length).ok) { api.shake('pr-go'); return; }
         api.finishRound(g());
       }
     };
