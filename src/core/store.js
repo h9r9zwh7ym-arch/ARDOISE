@@ -1,6 +1,8 @@
 /* Persistance d'Ardoise : un seul objet JSON dans localStorage.
    Aucun total n'est stocké : tout se recalcule à partir des manches. */
 
+import { sameName } from './players.js';
+
 export const KEY = 'ardoise.v1';
 export const LEGACY_KEY = 'skullking.v3';   // ancienne app Skull King
 export const LEGACY_DARK_KEY = 'sk.dark';
@@ -19,10 +21,10 @@ export function normName(s) {
   return String(s || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 }
 
-/** Retrouve un joueur par son nom (sans tenir compte de la casse) ou le crée. */
+/** Retrouve un joueur par son nom (sans tenir compte des majuscules ni des accents) ou le crée. */
 export function playerByName(db, name, now = Date.now()) {
   const n = normName(name);
-  const found = db.players.find(p => p.name.toLowerCase() === n.toLowerCase());
+  const found = sameName(db.players, n);
   if (found) return found;
   const p = { id: uid('p'), name: n, createdAt: now };
   db.players.push(p);

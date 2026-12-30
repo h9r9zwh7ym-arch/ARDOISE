@@ -33,3 +33,9 @@ export function onKeyboard(id, press) {
     if (press(e.key)) e.preventDefault();
   });
 }
+
+/** Le bas de l'écran : le bouton dit ce qui manque (`st.miss`) ; un bandeau rouge seulement s'il y a une erreur, vert quand tout y est. */
+export function footer(st, { id, act, label, data = '', check = 'Vérifiez les points' }) {
+  return `${st.miss ? '' : `<div class="tally ${st.ok ? 'ok' : 'ko'}" role="status">${st.html}</div>`}
+    <button class="btn btn-primary ${st.ok ? '' : 'todo'}" id="${id}" data-act="${act}" ${data}>${st.ok ? label : st.miss || check}${tic()}</button>`;
+}

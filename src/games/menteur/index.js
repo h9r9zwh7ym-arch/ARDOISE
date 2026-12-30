@@ -3,7 +3,8 @@
    la manche, celui qui en a le plus l'a perdue. Le plus petit total gagne la partie. */
 import * as M from './scoring.js';
 import { RULES_HTML } from './rules-fr.js';
-import { esc, avatar, icon, stepper, tic } from '../../core/ui.js';
+import { esc, avatar, icon, stepper } from '../../core/ui.js';
+import { footer } from '../shared/entry.js';
 
 const DECK_OPT = { key: 'deck', label: 'Jeu de cartes', type: 'choice', prominent: true, def: '54',
   choices: [['36', '36 cartes'], ['54', '54 cartes']], desc: o => o.deck === '36' ? 'Jeu de 36 cartes : à beaucoup de joueurs, mélangez deux jeux.' : 'Jeu de 54 cartes : retirez les jokers, ou gardez-les comme cartes libres.' };
@@ -27,7 +28,7 @@ function rows(game, R, p, names, totals) {
 }
 function statusOf(R) {
   const c = M.checkRound(R);
-  return c.ok ? { ok: true, html: `${icon('check', 18)}<span>Manche complète</span>` } : { ok: false, html: `${icon('alert', 18)}<span>${c.msg}</span>` };
+  return c.ok ? { ok: true, html: `${icon('check', 18)}<span>Manche complète</span>` } : { ok: false, miss: c.miss, html: `${icon('alert', 18)}<span>${c.msg}</span>` };
 }
 
 export default {
@@ -75,8 +76,7 @@ export default {
       title: `Manche ${game.cur + 1}`, sub: 'Cartes restées en main',
       right: `<button class="icon-btn" data-act="rules" data-game="menteur" aria-label="Règles">${icon('book')}</button>`,
       body: `<p class="hint">Le gagnant reste à 0 : comptez les cartes restées en main des autres.</p>${rows(game, R, 'me', names, api.totals(game))}`,
-      bar: `<div class="tally ${st.ok ? 'ok' : 'ko'}" id="me-tally" role="status">${st.html}</div>
-        <button class="btn btn-primary" data-act="me.validate">Valider la manche${tic()}</button>`
+      bar: footer(st, { id: 'me-go', act: 'me.validate', label: 'Valider la manche', check: 'Vérifiez les cartes' })
     };
   },
   editorBody(api, game, draft) {
@@ -90,8 +90,7 @@ export default {
     return {
       'me.step': d => { const R = roundOf(d.p), i = +d.i; R.left[i] = Math.max(0, Math.min(M.MAX_CARDS, (R.left[i] || 0) + +d.d)); redraw(d.p); },
       'me.validate': () => {
-        const R = g().rounds[g().cur], v = M.checkRound(R);
-        if (!v.ok) { api.toast(v.msg); api.shake('me-tally'); return; }
+        if (!M.checkRound(g().rounds[g().cur]).ok) { api.shake('me-go'); return; }
         api.finishRound(g());
       }
     };

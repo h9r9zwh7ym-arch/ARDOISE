@@ -186,6 +186,7 @@ export default {
   tagline: 'Plis et paris de pirates · 2 à 8 joueurs',
   players: { min: 2, max: 8 },
   winner: 'highest',
+  seatRow: names => (names.length > 1 ? ['Ordre de la table', `${names[0]} donne en premier`] : null),
   seatLabel: k => (k === 0 ? 'Donne en premier' : ''),
   tieHint: 'rejouez une manche !',
   formats: FORMATS,

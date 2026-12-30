@@ -1,14 +1,15 @@
 /* Ardoise — coquille de l'application : navigation, écrans communs, modification des manches.
    Chaque jeu (src/games/<jeu>/) fournit sa logique de points et son écran de saisie. */
 import { createStore, playerByName, normName, uid, emptyDb, parseBackup } from './core/store.js';
-import { played, totals, ranking, winners, playerStats, recentPlayers, winnerMode } from './core/scoring.js';
+import { flatName, sameName, findPlayers, byName, metInGame, mergePlayers } from './core/players.js';
+import { played, totals, ranking, winners, playerStats, recentPlayers, lastPlayed, winnerMode } from './core/scoring.js';
 import { GAMES, getGame } from './games/registry.js';
 import { lineChart, barChart, placeChart, installChartTips } from './core/charts.js';
 import { champGames, standings, phase, defaultYear } from './core/championship.js';
 import { compare as faceToFace, opponents } from './core/compare.js';
 import {
   on, installDispatcher, noClick, esc, sign, num, plural, icon, LOGO, avatar, toggle, segmented,
-  toast, openSheet, closeSheet, shake, buzz, shortDate, warmDates, ask, run, setErrorHandler, fr, page
+  toast, openSheet, closeSheet, shake, buzz, shortDate, warmDates, ask, run, setErrorHandler, fr, page, tic
 } from './core/ui.js';
 import { still, scene, settle, settleBig } from './core/motion.js';
 import { installDeck } from './core/deck.js';
@@ -22,7 +23,7 @@ import { installEdge } from './core/edge.js';
 import { fanHtml, seatFan, dealFan, installFan, gripFan, throwCard, catchCard } from './core/fan.js';
 import { shot, mute, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
 
-const VERSION = '3.6';
+const VERSION = '3.7';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
@@ -419,6 +420,52 @@ function champLinks(g) {
 }
 const celebrated = new Set();   // championnats terminés déjà fêtés pendant cette session
 
+/* ═══════════════ Joueurs : les choisir, les retrouver ═══════════════ */
+/** Les tuiles de « Nouvelle partie » : ceux de la dernière fois, ceux qu'on a ajoutés, et la porte vers tous les autres. */
+function whoGrid() {
+  const names = setup.tiles.map(nameOf), more = db.players.some(p => !setup.tiles.includes(p.id));
+  return `<div class="crew ${names.some(n => n.length > 10) ? 'wide' : ''}" role="group" aria-label="Joueurs de la partie">${setup.tiles.map((id, k) => {
+    const on = setup.playerIds.includes(id);
+    return `<button class="crew-b ${on ? 'on' : ''}" data-key="${id}" data-act="setupPick" data-id="${id}" aria-pressed="${on}">${avatar(names[k])}<span>${esc(names[k])}</span>${tic()}</button>`;
+  }).join('')}<button class="crew-b all" data-key="all" data-act="setupAll"><span class="av">${icon(more ? 'players' : 'plus', 22)}</span><span>${more ? 'Tous' : 'Ajouter'}</span></button></div>`;
+}
+/** Le champ qui cherche un joueur, et propose de le créer s'il n'existe pas. */
+const finder = (q, input, enter) => `<div class="finder"><input class="field" id="find" type="text" maxlength="16" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" enterkeyhint="done"
+  placeholder="Chercher ou ajouter un nom" aria-label="Chercher ou ajouter un nom" value="${esc(q)}" data-input="${input}" data-enter="${enter}"></div>`;
+const newRow = (q, act) => (normName(q) && !sameName(db.players, q) ? `<ul class="card list" data-key="new"><li><button class="row" data-act="${act}"><span class="av">${icon('plus', 20)}</span>
+  <div class="row-txt"><span class="row-t">Ajouter « ${esc(normName(q))} »</span><span class="row-s">Nouveau joueur</span></div></button></li></ul>` : '');
+/** Ce que désigne la recherche quand on valide au clavier : le nom exact, ou le seul trouvé. */
+const meant = q => { const hits = findPlayers(db.players, q); return sameName(db.players, q) || (hits.length === 1 ? hits[0] : null); };
+
+let findQ = '';
+function whoSheet() {
+  const last = lastPlayed(db), found = findPlayers(db.players, findQ).slice().sort(byName), n = setup.playerIds.length;
+  const ul = away => {
+    const ps = found.filter(p => !!p.away === away);
+    return ps.length ? `<ul class="card list">${ps.map(p => {
+      const on = setup.playerIds.includes(p.id);
+      return `<li data-key="${p.id}"><button class="row" role="checkbox" aria-checked="${on}" data-act="whoPick" data-id="${p.id}">${avatar(p.name)}
+        <div class="row-txt"><span class="row-t">${esc(p.name)}</span><span class="row-s">${shortDate(last[p.id]) || 'Pas encore joué'}</span></div><span class="tick-o ${on ? 'on' : ''}">${icon('check', 16)}</span>${tic()}</button></li>`;
+    }).join('')}</ul>` : '';
+  };
+  const away = ul(true);
+  openSheet({ title: 'Tous les joueurs',
+    body: `${finder(findQ, 'whoFind', 'whoEnter')}${ul(false)}${newRow(findQ, 'whoCreate')}${away ? `<section class="section" data-key="away"><h3 class="label">Rangés</h3>${away}</section>` : ''}`,
+    foot: `<button class="btn btn-primary" data-act="sheetClose"><span>OK${n ? ` · <span data-roll>${n}</span> joueur${n > 1 ? 's' : ''}` : ''}</span></button>`,
+    onClose: () => { findQ = ''; render(); } });
+}
+/** L'ordre autour de la table, pour les jeux où il compte (qui donne, qui joue avec qui). */
+function seatSheet() {
+  const mod = getGame(setup.gameId);
+  openSheet({ title: mod.seatRow(setup.playerIds.map(nameOf), setup.options)[0],
+    body: `<ul class="card list">${setup.playerIds.map((id, k) => `<li class="prow" data-key="${id}"><div class="prow-main">${avatar(nameOf(id))}
+      <div class="prow-txt"><span class="prow-n">${esc(nameOf(id))}</span>${mod.seatLabel(k, setup.options) ? `<span class="prow-s">${mod.seatLabel(k, setup.options)}</span>` : ''}</div>
+      ${k ? `<button class="icon-btn" data-act="setupUp" data-k="${k}" aria-label="Faire monter ${esc(nameOf(id))}">${icon('up', 20)}</button>` : ''}</div></li>`).join('')}</ul>`,
+    foot: '<button class="btn btn-primary" data-act="sheetClose">OK</button>', onClose: () => render() });
+}
+/** Fin de partie : on recommence avec les mêmes, ou on change la table. */
+const againBar = label => `<div class="btn-row"><button class="btn btn-secondary" data-act="otherPlayers">Autres joueurs</button><button class="btn btn-primary" data-act="rematch">${label}</button></div>`;
+
 /* ═══════════════ Écrans ═══════════════ */
 const SCREENS = {
   home() {
@@ -467,28 +514,16 @@ const SCREENS = {
           <ul class="card list">${drink.map(li).join('')}</ul>` : ''}` };
     }
     const mod = getGame(setup.gameId), n = setup.playerIds.length, range = rangeOf(mod, setup.options);
-    const sel = setup.playerIds.map((id, k) => `<li class="prow" data-key="${id}"><div class="prow-main">${avatar(nameOf(id))}
-      <div class="prow-txt"><span class="prow-n">${esc(nameOf(id))}</span>${mod.seatLabel && mod.seatLabel(k, setup.options) ? `<span class="prow-s">${mod.seatLabel(k, setup.options)}</span>` : ''}</div>
-      ${k > 0 && mod.seatLabel ? `<button class="icon-btn plain" data-act="setupUp" data-k="${k}" aria-label="Faire monter ${esc(nameOf(id))}"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>` : ''}
-      <button class="icon-btn plain" data-act="setupRemove" data-k="${k}" aria-label="Retirer ${esc(nameOf(id))}">${icon('close', 20)}</button></div></li>`).join('');
-    const sugg = recentPlayers(db).filter(p => !setup.playerIds.includes(p.id)).slice(0, 6);
-    const full = n >= range.max;
+    const seat = mod.seatRow && mod.seatRow(setup.playerIds.map(nameOf), setup.options);
+    const line = (act, t, sub) => `<li data-key="${act}"><button class="row" data-act="${act}"><div class="row-txt"><span class="row-t">${t}</span><span class="row-s">${sub}</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
+    const rows = [seat && line('setupSeats', seat[0], esc(seat[1])),
+      mod.formats.length > 1 && line('setupFormat', mod.formats.find(f => f.id === setup.format).name, mod.formatSummary(setup, Math.max(n, range.min))),
+      mod.visibleOptions(setup.options, n).some(o => !o.prominent) && line('setupOptions', 'Règles et variantes', mod.optionsSummary(setup.options, n))].filter(Boolean).join('');
     const body = `
       <section class="section"><div class="section-h"><h2 class="label">Joueurs · <span data-roll>${n}</span></h2><span class="hint">${range.min === range.max ? `${range.max} joueurs` : `${range.min} à ${range.max}`}</span></div>
-        ${n ? `<ul class="card list">${sel}</ul>` : ''}
-        ${full ? '' : `<div class="add-row"><input class="field" id="np" type="text" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="done"
-            placeholder="Nom d’un joueur" aria-label="Nom d’un joueur" data-input="setupName" data-enter="setupAdd" value="${esc(setup.typing || '')}">
-          <button class="icon-btn" data-act="setupAdd" aria-label="Ajouter le joueur">${icon('plus')}</button></div>
-          ${sugg.length ? `<div class="row-extra" style="padding-left:0">${sugg.map(p => `<button class="chip add" data-act="setupPick" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>` : ''}`}
-      </section>
+        ${whoGrid()}</section>
       ${mod.visibleOptions(setup.options, n).filter(o => o.prominent).map(mainOption).join('')}
-      <section class="section"><h2 class="label">Partie</h2>
-        <ul class="card list">
-          ${mod.formats.length > 1 ? `<li><button class="row" data-act="setupFormat"><div class="row-txt"><span class="row-t">${mod.formats.find(f => f.id === setup.format).name}</span>
-            <span class="row-s">${mod.formatSummary(setup, Math.max(n, range.min))}</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>` : ''}
-          ${mod.visibleOptions(setup.options, n).some(o => !o.prominent) ? `<li><button class="row" data-act="setupOptions"><div class="row-txt"><span class="row-t">Règles et variantes</span>
-            <span class="row-s">${mod.optionsSummary(setup.options, n)}</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>` : ''}
-        </ul></section>
+      ${rows ? `<section class="section"><h2 class="label">Partie</h2><ul class="card list">${rows}</ul></section>` : ''}
       ${setup.template ? `<button class="link center" data-act="tplRemove">Retirer « ${esc(setup.template)} » de mes jeux</button>` : ''}`;
     const ok = n >= range.min && n <= range.max;
     // un module peut aussi retenir le départ (Tournée : aucun des jeux choisis ne se joue à n joueurs)
@@ -551,7 +586,7 @@ const SCREENS = {
       return { ...head,
         body: `${win('glass', esc(titleOf(g)), s.title, s.sub)}
           <div class="tiles">${s.tiles.map(x => `<div class="tile"><b>${x.v}</b><span>${x.l}</span></div>`).join('')}</div>${s.body || ''}`,
-        after: () => { if (celebrate) play('verre'); }, bar: `<button class="btn btn-primary" data-act="rematch">Rejouer</button>` };
+        after: () => { if (celebrate) play('verre'); }, bar: againBar('Rejouer') };
     }
     const tiles = `<div class="tiles">${mod.endStats(g, names).map(s => `<div class="tile"><b>${s.v}</b><span>${s.l}</span></div>`).join('')}</div>`;
     if (isDrink(mod)) {
@@ -559,7 +594,7 @@ const SCREENS = {
         body: `${win('glass', `${esc(titleOf(g))} · ${roundsLabel(mod, g.rounds.length, g)}`, who,
             `${tie ? 'ont' : 'a'} le plus bu · ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}`)}
           ${rankCard(g, false).html}${filmHtml(played(g), roundWord(mod))}${tiles}${endCharts(g, p)}${scoreSheet(g)}`,
-        after: () => { if (celebrate) play('verre'); }, bar: `<button class="btn btn-primary" data-act="rematch">Rejouer</button>` };
+        after: () => { if (celebrate) play('verre'); }, bar: againBar('Rejouer') };
     }
     const rk = rankCard(g, false), rivals = celebrate && !still() ? duelOf(rk.rows, { lowest: winnerMode(mod, g) === 'lowest' }) : null;
     const body = `${win('crown', `${esc(titleOf(g))} · ${roundsLabel(mod, g.rounds.length, g)}`,
@@ -568,26 +603,31 @@ const SCREENS = {
         celebrate && !rivals)}
       ${champLinks(g)}${rk.html}${filmHtml(played(g), roundWord(mod))}${tiles}${endCharts(g, p)}${scoreSheet(g)}`;
     // la partie vient de finir : le duel ; sinon (égalité en tête, écran rouvert), le vainqueur est déjà là
-    return { ...head, body, after: rivals ? () => duel(rivals, rk.rows, { names, ...rk.fmt }) : live => { if (celebrate) play('victoire'); rk.after(live); }, bar: `<button class="btn btn-primary" data-act="rematch">Revanche</button>` };
+    return { ...head, body, after: rivals ? () => duel(rivals, rk.rows, { names, ...rk.fmt }) : live => { if (celebrate) play('victoire'); rk.after(live); }, bar: againBar('Revanche') };
   },
 
-  players() {
-    const list = recentPlayers(db);
+  players(p) {
+    const list = recentPlayers(db), last = lastPlayed(db), many = list.length > 5, q = p.q || '', az = db.prefs.playerSort === 'az';
     // championnats : les plus récents d'abord, au-dessus des joueurs ; sinon, une simple invitation en bas de liste
     const champs = db.championships.slice().sort((a, b) => b.year - a.year || b.createdAt - a.createdAt);
-    const rows = `<ul class="card list">${list.map(p => {
-          const s = playerStats(db, getGame, p.id);
-          return `<li><button class="row" data-act="player" data-id="${p.id}">${avatar(p.name)}
-            <div class="row-txt"><span class="row-t">${esc(p.name)}</span><span class="row-s">${s.played ? `${plural(s.played, 'partie', 'parties')} · ${plural(s.wins, 'victoire', 'victoires')}` : 'Aucune partie terminée'}</span></div>
-            ${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
-        }).join('')}</ul>`;
+    const found = findPlayers(az ? list.slice().sort(byName) : list, q), group = away => found.filter(x => !!x.away === away);
+    const ul = ps => `<ul class="card list">${ps.map(pl => {
+      const n = playerStats(db, getGame, pl.id).played;
+      return `<li data-key="${pl.id}"><button class="row" data-act="player" data-id="${pl.id}">${avatar(pl.name)}
+        <div class="row-txt"><span class="row-t">${esc(pl.name)}</span><span class="row-s">${[n ? plural(n, 'partie', 'parties') : 'Aucune partie terminée', shortDate(last[pl.id])].filter(Boolean).join(' · ')}</span></div>
+        ${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
+    }).join('')}</ul>`;
+    const rows = `${many ? finder(q, 'playersFind', 'playersEnter') : ''}
+      ${many && !q ? segmented([['recent', 'Derniers joués'], ['az', 'De A à Z']], az ? 'az' : 'recent', 'playersSort', 'Trier les joueurs') : ''}
+      ${group(false).length ? ul(group(false)) : ''}${newRow(q, 'playersCreate')}
+      ${group(true).length ? `<section class="section" data-key="away"><h2 class="label">Rangés</h2>${ul(group(true))}</section>` : ''}`;
     const body = !list.length
       ? `<div class="empty"><p>Les joueurs ajoutés à une partie apparaissent ici, avec leurs statistiques.</p></div>`
       : champs.length
         ? `<section class="section"><div class="section-h"><h2 class="label">${champs.length > 1 ? 'Championnats' : 'Championnat'}</h2>
             <button class="link" data-act="champNew">Nouveau</button></div><ul class="card list">${champs.map(champRow).join('')}</ul></section>
           <section class="section"><h2 class="label">Joueurs</h2>${rows}</section>`
-        : `${rows}${list.length > 1 ? `<button class="link center" data-act="champNew">${icon('crown', 18)} Lancer un championnat</button>` : ''}`;
+        : `${rows}${list.length > 1 && !q ? `<button class="link center" data-act="champNew">${icon('crown', 18)} Lancer un championnat</button>` : ''}`;
     return { title: 'Joueurs', body, tab: 'players',
       right: `<button class="icon-btn" data-act="playerNew" aria-label="Ajouter un joueur">${icon('plus')}</button>` };
   },
@@ -957,8 +997,24 @@ function playerSheet(id) {
       <section class="section"><h3 class="label">Nom</h3><div class="add-row">
         <input class="field" id="pname" type="text" maxlength="16" value="${esc(p.name)}" aria-label="Nom du joueur" data-enter="playerRename" data-id="${id}">
         <button class="icon-btn" data-act="playerRename" data-id="${id}" aria-label="Enregistrer le nom">${icon('check')}</button></div></section>
-      ${inGames ? '' : `<button class="btn btn-danger" data-act="playerDelete" data-id="${id}">Supprimer ce joueur</button>`}`
+      <ul class="card list">
+        ${db.players.length > 1 ? `<li><button class="row" data-act="mergeOpen" data-id="${id}">${icon('split')}<div class="row-txt"><span class="row-t">Fusionner avec…</span><span class="row-s">Si cette personne a deux fiches</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>` : ''}
+        <li><button class="row" data-act="playerAway" data-id="${id}">${icon(p.away ? 'again' : 'down')}<div class="row-txt"><span class="row-t">${p.away ? 'Ne plus ranger' : 'Ranger ce joueur'}</span><span class="row-s">${p.away ? 'Il revient avec les autres' : 'À part, en bas de la liste. Ses parties restent.'}</span></div></button></li></ul>
+      ${inGames ? '' : `<button class="btn btn-danger" data-act="playerDelete" data-id="${id}">Supprimer ce joueur</button>`}`,
+    foot: `<button class="btn btn-primary" data-act="playWith" data-id="${id}">Jouer avec ${esc(p.name)}</button>`
   });
+}
+
+/** Réunir deux fiches : d'abord celles qui portent le même nom ; ceux qui ont joué ensemble sont deux personnes. */
+function mergeSheet(id) {
+  const p = playerById(id), flat = flatName(p.name), twin = o => flatName(o.name) === flat;
+  const list = db.players.filter(o => o.id !== id && !metInGame(db, id, o.id)).sort((a, b) => twin(b) - twin(a) || byName(a, b));
+  openSheet({ title: `Fusionner ${esc(p.name)} avec…`,
+    sub: list.length ? `Les parties de ${esc(p.name)} iront sur la fiche choisie` : '',
+    body: list.length ? `<ul class="card list">${list.map(o => `<li><button class="row" data-act="mergeDo" data-id="${id}" data-v="${o.id}">${avatar(o.name)}<div class="row-txt"><span class="row-t">${esc(o.name)}</span>
+        <span class="row-s">${twin(o) ? 'Même nom · ' : ''}${plural(playerStats(db, getGame, o.id).played, 'partie', 'parties')}</span></div></button></li>`).join('')}</ul>`
+      : `<p class="ask-t">${esc(p.name)} a déjà joué avec tous les autres : ce sont des personnes différentes.</p>` });
+  document.querySelector('#sheet .sh-body').scrollTop = 0;
 }
 
 /** Face-à-face : choix de l'autre joueur, ceux qui ont le plus joué avec « fixed » d'abord. side : la place à remplir (a ou b). */
@@ -986,7 +1042,7 @@ function champSheet() {
           value="${esc(d.name)}" data-input="champName" data-enter="blurField"></section>
       <section class="section"><h3 class="label">Année</h3>${segmented(years.map(v => [String(v), String(v)]), String(d.year), 'champYear', 'Année')}</section>
       <section class="section"><div class="section-h"><h3 class="label">Joueurs · ${d.playerIds.length}</h3><span class="hint">2 au moins</span></div>
-        <div class="chips" role="group" aria-label="Joueurs du championnat">${recentPlayers(db).map(pl => {
+        <div class="chips" role="group" aria-label="Joueurs du championnat">${recentPlayers(db).filter(pl => !pl.away || d.playerIds.includes(pl.id)).map(pl => {
           const on = d.playerIds.includes(pl.id);
           return `<button class="chip ${on ? 'on' : ''}" role="checkbox" aria-checked="${on}" data-act="champPlayer" data-id="${pl.id}">${on ? icon('check', 16) : ''}${esc(pl.name)}</button>`;
         }).join('')}</div></section>
@@ -1150,29 +1206,42 @@ function saveTemplate(o) {
   list.unshift({ name, options, at: Date.now() });
   db.prefs.customGames = list.slice(0, 12);
 }
-function startSetup(gameId) {
-  const last = db.games.slice().sort((a, b) => b.startedAt - a.startedAt)[0];
-  const gid = gameId || (GAMES.length === 1 ? GAMES[0].id : null);
-  setup = { gameId: gid, playerIds: last ? last.playerIds.filter(playerById) : [], typing: '' };
-  if (gid) initSetupGame(gid, last);
+const byLast = () => db.games.slice().sort((a, b) => b.startedAt - a.startedAt);
+/** Prépare une partie : les joueurs de la dernière (ou de `from`) sont déjà là. */
+function startSetup(gameId, from = null) {
+  const last = from || byLast()[0], gid = gameId || (GAMES.length === 1 ? GAMES[0].id : null);
+  const ids = last ? last.playerIds.filter(playerById) : [];
+  setup = { gameId: gid, playerIds: ids, tiles: ids.length ? ids.slice() : recentPlayers(db).filter(p => !p.away).slice(0, 8).map(p => p.id) };
+  if (gid) initSetupGame(gid, from);
 }
-function initSetupGame(gid, last) {
+/** Chaque jeu retrouve ses derniers réglages, même si l'on a joué à autre chose depuis. */
+function initSetupGame(gid, from = null) {
+  const last = from || byLast().find(g => g.gameId === gid);
   const mod = getGame(gid);
-  const same = last && last.gameId === gid;
   setup.gameId = gid;
-  setup.format = same ? last.format : mod.defaultFormat;
-  setup.options = same ? { ...mod.defaultOptions(), ...last.options } : mod.defaultOptions();
+  setup.format = last && mod.formats.some(f => f.id === last.format) ? last.format : mod.defaultFormat;
+  setup.options = last ? { ...mod.defaultOptions(), ...last.options } : mod.defaultOptions();
   // jeu de cartes possédé (36 ou 54) : on reprend le dernier choix, quel que soit le jeu
   if (db.prefs.deck && mod.options.some(o => o.key === 'deck')) setup.options.deck = db.prefs.deck;
   // un choix qui n'existe plus (ex. Tournée « 40 cartes », devenu Court / Moyen / Long) revient à sa valeur par défaut
   mod.options.forEach(o => { if (o.type === 'choice' && !o.choices.some(([v]) => v === setup.options[o.key])) setup.options[o.key] = o.def; });
 }
-function addSetupPlayer(id) {
-  const mod = getGame(setup.gameId);
-  if (setup.playerIds.includes(id)) { toast('Déjà dans la partie'); return false; }
-  const max = rangeOf(mod, setup.options).max;
-  if (setup.playerIds.length >= max) { toast(`${max} joueurs au maximum`); return false; }
-  setup.playerIds.push(id);
+/** Depuis la recherche de l'onglet Joueurs. */
+function newPlayer(name) { const p = playerByName(db, name); save(); route.params.q = ''; render(); toast(`${p.name} est ajouté`); }
+/** Ajoute à la partie le joueur trouvé, ou un nouveau. */
+function addFound(p, name) {
+  const max = rangeOf(getGame(setup.gameId), setup.options).max;
+  if (setup.playerIds.length >= max) { toast(`${max} joueurs au maximum`); return; }
+  const pl = p || playerByName(db, name);
+  if (!p) save();
+  toggleSetupPlayer(pl.id);
+}
+/** Met un joueur dans la partie, ou l'en retire. Autour de la table, l'ordre est celui des tuiles. */
+function toggleSetupPlayer(id) {
+  const max = rangeOf(getGame(setup.gameId), setup.options).max, on = setup.playerIds.includes(id);
+  if (!on && setup.playerIds.length >= max) { toast(`${max} joueurs au maximum`); return false; }
+  if (!setup.tiles.includes(id)) setup.tiles.push(id);
+  setup.playerIds = setup.tiles.filter(x => (x === id ? !on : setup.playerIds.includes(x)));
   return true;
 }
 
@@ -1191,20 +1260,35 @@ on({
   newGame: () => { const from = gripFan(); startSetup(); go('newgame', {}, { via: from && (ghost => throwCard(ghost, from)) }); },
   pickGame: d => {
     setup.template = null;
-    initSetupGame(d.g, db.games.slice().sort((a, b) => b.startedAt - a.startedAt)[0]);
+    initSetupGame(d.g);
     if (d.g === 'libre') applyTemplate(d.t);
     render({ enter: true });
   },
-  setupName: v => { setup.typing = v; },
-  setupAdd: () => {
-    const name = normName(setup.typing || (document.getElementById('np') || {}).value);
-    if (!name) { document.getElementById('np')?.focus(); return; }
-    const p = playerByName(db, name);
-    if (addSetupPlayer(p.id)) { setup.typing = ''; save(); render(); document.getElementById('np')?.focus(); }
+  setupPick: d => { if (toggleSetupPlayer(d.id)) render(); },
+  setupAll: () => { findQ = ''; whoSheet(); },
+  setupSeats: seatSheet,
+  setupUp: d => {
+    const t = setup.tiles, a = setup.playerIds, k = +d.k, i = t.indexOf(a[k - 1]), j = t.indexOf(a[k]);
+    [t[i], t[j]] = [t[j], t[i]]; setup.playerIds = t.filter(x => a.includes(x)); seatSheet();
   },
-  setupPick: d => { if (addSetupPlayer(d.id)) render(); },
-  setupRemove: d => { setup.playerIds.splice(+d.k, 1); render(); },
-  setupUp: d => { const k = +d.k, a = setup.playerIds; [a[k - 1], a[k]] = [a[k], a[k - 1]]; render(); },
+  whoFind: v => { findQ = v; whoSheet(); },
+  // au doigt, la recherche est finie : le clavier se ferme et le bouton OK revient
+  whoPick: d => { if (!toggleSetupPlayer(d.id)) return; if (findQ) { findQ = ''; document.getElementById('find').blur(); } whoSheet(); },
+  // au clavier, on enchaîne les noms
+  whoEnter: (v, el) => {
+    const q = normName(v); if (!q) { el.blur(); return; }
+    const p = meant(q);
+    if (!p && findPlayers(db.players, q).length) return;
+    if (p && setup.playerIds.includes(p.id)) toast(`${p.name} est déjà dans la partie`); else addFound(p, q);
+    findQ = ''; whoSheet();
+  },
+  whoCreate: () => { addFound(null, normName(findQ)); findQ = ''; document.getElementById('find').blur(); whoSheet(); },
+  otherPlayers: () => {
+    const old = gameById(route.params.id); if (!old) return;
+    startSetup(old.gameId, old);
+    setup.template = old.gameId === 'libre' && (db.prefs.customGames || []).some(t => t.name === old.options.name) ? old.options.name : null;
+    go('newgame');
+  },
   setupFormat: formatSheet,
   setFormat: d => { setup.format = d.v; closeSheet(true); render(); },
   setupOptions: optionsSheet,
@@ -1269,6 +1353,7 @@ on({
       playerIds: setup.playerIds.slice(), format: setup.format, options: { ...setup.options }, dealer: 0 };
     mod.setup(g);
     if (mod.id === 'libre' && g.options.name) saveTemplate(g.options);
+    g.playerIds.forEach(id => { delete playerById(id).away; });   // il rejoue : il n'est plus rangé
     db.games.push(g); db.current = g.id; setup = null; save();
     go('round', { id: g.id });
   },
@@ -1375,6 +1460,27 @@ on({
     toast('Données effacées', { ms: 7000, action: { label: 'Annuler', fn: () => run(() => { db = old; save(); applyTheme(); render(); toast('Données rétablies'); }) } });
   },
   player: d => playerSheet(d.id),
+  playersFind: v => { route.params.q = v; render(); },
+  playersEnter: (v, el) => { if (normName(v) && !findPlayers(db.players, v).length) newPlayer(v); el.blur(); },
+  playersCreate: () => { newPlayer(route.params.q); document.getElementById('find').blur(); },
+  playersSort: d => { db.prefs.playerSort = d.v; save(); render(); },
+  playWith: d => {
+    closeSheet(true); startSetup();
+    if (!setup.tiles.includes(d.id)) setup.tiles.push(d.id);
+    if (!setup.playerIds.includes(d.id)) setup.playerIds = setup.tiles.filter(x => x === d.id || setup.playerIds.includes(x));
+    go('newgame');
+  },
+  playerAway: d => {
+    const p = playerById(d.id); if (!p) return;
+    if (p.away) delete p.away; else p.away = true;
+    save(); closeSheet(true); render(); toast(p.away ? `${p.name} est rangé en bas de la liste` : `${p.name} est de retour`);
+  },
+  mergeOpen: d => mergeSheet(d.id),
+  mergeDo: d => {
+    const from = nameOf(d.id), undo = mergePlayers(db, d.id, d.v); if (!undo) return;
+    save(); closeSheet(true); route.params.q = ''; render();
+    toast(`${from} et ${nameOf(d.v)} : une seule fiche`, { ms: 7000, action: { label: 'Annuler', fn: () => run(() => { undo(); save(); render(); }) } });
+  },
   playerNew: () => openSheet({
     title: 'Nouveau joueur',
     body: `<div class="add-row"><input class="field" id="pnew" type="text" maxlength="16" autocapitalize="words" placeholder="Nom" aria-label="Nom du joueur" data-enter="playerCreate">
@@ -1383,14 +1489,14 @@ on({
   playerCreate: () => {
     const name = normName(document.getElementById('pnew').value);
     if (!name) return;
-    if (db.players.some(p => p.name.toLowerCase() === name.toLowerCase())) { toast('Ce joueur existe déjà'); return; }
+    if (sameName(db.players, name)) { toast('Ce joueur existe déjà'); return; }
     playerByName(db, name); save(); closeSheet(true); render();
   },
   playerRename: (d, el) => {
     const id = d.id || (el && el.dataset.id);
     const name = normName(document.getElementById('pname').value);
     if (!name) return;
-    if (db.players.some(p => p.id !== id && p.name.toLowerCase() === name.toLowerCase())) { toast('Ce nom est déjà pris'); return; }
+    if (sameName(db.players.filter(p => p.id !== id), name)) { toast('Ce nom est déjà pris'); return; }
     playerById(id).name = name; save(); closeSheet(true); toast('Nom enregistré'); render();
   },
   champOpen: d => go('champ', { id: d.id, from: route.name, gid: route.name === 'end' ? route.params.id : undefined }),

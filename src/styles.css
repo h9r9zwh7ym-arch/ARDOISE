@@ -232,6 +232,25 @@ button:has(> .tic) { position: relative; }
 .field::placeholder { color: var(--muted); font-weight: 500; }
 .add-row { display: flex; gap: 8px; }
 .add-row .icon-btn { width: 50px; height: 50px; background: var(--brand); color: var(--on-brand); border: none; }
+/* Choisir les joueurs : une tuile par personne, pleine quand elle joue */
+.crew { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.crew.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.crew-b { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 96px; padding: 12px 8px; border-radius: 22px;
+  border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); font-size: 16px; font-weight: 700; color: var(--ink-2); transition: background .22s, color .22s, border-color .22s, transform .12s; }
+.crew-b:active { transform: scale(.97); }
+.crew-b > span:not(.av):not(.tic) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crew-b .av { transition: background .22s, color .22s; }
+.crew-b.on { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+.crew-b.on .av { background: var(--accent); color: #1D252C; }
+.crew-b.all { border: 1px dashed var(--line-2); background: none; box-shadow: none; }
+.crew-b.all .av { background: none; color: var(--ink-2); }
+.tick-o { width: 28px; height: 28px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1.5px solid var(--line-2); color: transparent; transition: background .2s, border-color .2s; }
+.tick-o.on { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+.finder .field { min-height: 48px; border-radius: 24px; padding: 0 18px; }
+.sheet .finder { position: sticky; top: 0; z-index: 3; }
+/* la liste de tous les joueurs garde sa hauteur pendant la recherche ; clavier ouvert, on peut défiler jusqu'au bout */
+.sheet:has(.finder) { height: min(86vh, 720px); }
+.sheet:has(.finder .field:focus) .sh-body { padding-bottom: 46vh; }
 .disclose { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; margin-top: 4px;
   font-size: 15px; font-weight: 700; color: var(--ink-2); }
 .disclose .ic { transition: transform .2s; }

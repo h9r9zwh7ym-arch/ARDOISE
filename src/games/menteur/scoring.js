@@ -22,6 +22,6 @@ export function checkRound(R) {
   if (miss) return { ok: false, msg: miss === 1 ? 'Il manque un nombre de cartes' : `Il manque ${miss} nombres de cartes` };
   const zero = R.left.filter(v => v === 0).length;
   if (zero === 0) return { ok: false, msg: 'Le gagnant de la manche doit avoir 0 carte' };
-  if (zero > 1) return { ok: false, msg: 'Un seul joueur peut finir sans carte' };
+  if (zero > 1) return { ok: false, msg: 'Un seul joueur peut finir sans carte', miss: 'Qui a encore des cartes\u202f?' };
   return { ok: true, msg: null };
 }

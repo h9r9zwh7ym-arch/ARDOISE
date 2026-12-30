@@ -1,0 +1,68 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { sameName, findPlayers, mergePlayers } from '../src/core/players.js';
+import { emptyDb, playerByName } from '../src/core/store.js';
+import { getGame } from '../src/games/registry.js';
+
+const carnet = (...names) => { const db = emptyDb(); names.forEach((name, i) => db.players.push({ id: `p${i}`, name, createdAt: i })); return db; };
+const noms = l => l.map(p => p.name);
+
+test('Un nom est reconnu sans ses accents ni ses majuscules', () => {
+  const db = carnet('Inès', 'Léa');
+  assert.equal(playerByName(db, 'ines').id, 'p0');
+  assert.equal(playerByName(db, ' LEA ').id, 'p1');
+  assert.equal(db.players.length, 2);
+  assert.equal(playerByName(db, 'Zoé').name, 'Zoé');
+  assert.equal(sameName(carnet('Ines', 'Inès').players, 'inès').id, 'p1');   // les deux existent : celui écrit pareil
+  assert.equal(sameName(db.players, '  '), null);
+});
+test('Recherche : le début de n’importe quel mot du nom', () => {
+  const { players } = carnet('Hugo', 'Léa', 'Marie-Christine', 'Jean Luc');
+  assert.deepEqual(noms(findPlayers(players, 'hug')), ['Hugo']);
+  assert.deepEqual(noms(findPlayers(players, 'le')), ['Léa']);
+  assert.deepEqual(noms(findPlayers(players, 'chr')), ['Marie-Christine']);
+  assert.deepEqual(noms(findPlayers(players, 'luc')), ['Jean Luc']);
+  assert.deepEqual(noms(findPlayers(players, 'ugo')), []);
+  assert.equal(findPlayers(players, '').length, 4);
+});
+test('Fusion : parties et championnats suivent, et tout s’annule', () => {
+  const db = carnet('Ines', 'Ana', 'Inès');
+  db.games.push({ playerIds: ['p1', 'p0'] }, { playerIds: ['p2', 'p1'] });
+  db.championships.push({ playerIds: ['p0', 'p1', 'p2'] });
+  const avant = JSON.stringify(db), undo = mergePlayers(db, 'p0', 'p2');
+  assert.deepEqual(db.games.map(g => g.playerIds), [['p1', 'p2'], ['p2', 'p1']]);   // chacun garde sa place, donc ses points
+  assert.deepEqual(db.championships[0].playerIds, ['p2', 'p1']);
+  assert.deepEqual(noms(db.players), ['Ana', 'Inès']);
+  undo();
+  assert.equal(JSON.stringify(db), avant);
+});
+test('Fusion refusée entre deux joueurs d’une même partie', () => {
+  const db = carnet('Ana', 'Bob');
+  db.games.push({ playerIds: ['p0', 'p1'] });
+  const avant = JSON.stringify(db);
+  assert.equal(mergePlayers(db, 'p0', 'p1'), null);
+  assert.equal(mergePlayers(db, 'p0', 'p0'), null);
+  assert.equal(JSON.stringify(db), avant);
+});
+
+const partie = (gameId, n, options = {}) => { const m = getGame(gameId), g = { id: 'g', gameId, playerIds: [...Array(n).keys()], options: { ...m.defaultOptions(), ...options } }; m.setup(g); return g; };
+const app = (g, said = []) => { const m = getGame(g.gameId), nm = ['Ana', 'Bob', 'Cid', 'Dom'].slice(0, g.playerIds.length); return { said, game: () => g, names: () => nm, sideNames: () => (m.sides ? m.sides(g, nm) : nm), totals: () => nm.map(() => 0), save() {}, render() {}, toast() {}, shake: id => said.push(id), finishRound: () => said.push('fini') }; };
+test('Menteur : pas de rouge avant d’avoir touché, le bouton demande qui a des cartes', () => {
+  const g = partie('menteur', 3), a = app(g), m = getGame('menteur'), act = m.actions(a), bar = () => m.roundScreen(a, g).bar;
+  assert.match(bar(), /Qui a encore des cartes/); assert.doesNotMatch(bar(), /tally/);
+  act['me.validate'](); assert.deepEqual(a.said, ['me-go']);
+  g.rounds[0].left = [1, 2, 3]; assert.match(bar(), /tally ko/);
+  g.rounds[0].left = [0, 2, 3]; assert.match(bar(), /Valider la manche/);
+});
+test('Jass : le bouton demande l’atout, puis les points', () => {
+  const g = partie('jass', 4, { variant: 'schieber', factors: true }), a = app(g), m = getGame('jass'), act = m.actions(a), bar = () => m.roundScreen(a, g).bar;
+  assert.match(bar(), /Choisissez l’atout/); assert.doesNotMatch(bar(), /tally/);
+  act['ja.trump']({ p: 'ja', v: 'coeur' }); g.rounds[0].trump ||= 'x';
+  assert.match(bar(), /Points de Ana et Cid/);
+  g.rounds[0].pts = 100; assert.match(bar(), /Valider le jeu/);
+  const d = partie('jass', 3, { variant: 'diff' }), b = app(d), dact = m.actions(b);
+  dact['ja.step']({ v: 'pts' }); assert.equal(d.step, 'pred'); assert.deepEqual(b.said, ['ja-go']);
+  d.rounds[0].pred = [50, 50, 57]; dact['ja.step']({ v: 'pts' }); assert.equal(d.step, 'pts');
+  d.rounds[0].pts = [100, null, null]; assert.match(m.roundScreen(b, d).bar, /Encore 57 points à répartir/);
+  d.rounds[0].pts = [100, 100, null]; assert.match(m.roundScreen(b, d).bar, /43 points de trop/);
+});

@@ -73,9 +73,14 @@ export function playerStats(db, getMod, playerId) {
   return s;
 }
 
-/** Joueurs triés par dernière apparition (les habitués en premier). */
-export function recentPlayers(db) {
+/** Date de la dernière partie de chacun : { id → instant }. */
+export function lastPlayed(db) {
   const last = {};
   for (const g of db.games) for (const id of g.playerIds) last[id] = Math.max(last[id] || 0, g.startedAt || 0);
+  return last;
+}
+/** Joueurs triés par dernière apparition (les habitués en premier). */
+export function recentPlayers(db) {
+  const last = lastPlayed(db);
   return db.players.slice().sort((a, b) => (last[b.id] || b.createdAt || 0) - (last[a.id] || a.createdAt || 0));
 }

@@ -3,7 +3,8 @@
    joueurs 1 et 3 contre 2 et 4) ; le Différenzler se joue chacun pour soi. */
 import * as J from './scoring.js';
 import { RULES_HTML } from './rules-fr.js';
-import { esc, sign, avatar, segmented, icon, numField, plural, update, setTally, tic } from '../../core/ui.js';
+import { esc, sign, avatar, segmented, icon, numField, plural, update, setTally } from '../../core/ui.js';
+import { footer } from '../shared/entry.js';
 
 const VARIANTS = [['schieber', 'Schieber'], ['coiffeur', 'Coiffeur'], ['diff', 'Différenzler'], ['deux', 'À deux']];
 const DECK_OPT = { key: 'deck', label: 'Jeu de cartes', type: 'choice', prominent: true, def: '36',
@@ -52,7 +53,8 @@ const usedRows = (game, exceptR) => {
   return u;
 };
 const ok = html => ({ ok: true, html: `${icon('check', 18)}<span>${html}</span>` });
-const ko = msg => ({ ok: false, html: `${icon('alert', 18)}<span>${msg}</span>` });
+// ce qui n'est pas encore saisi (`miss`) se lit sur le bouton ; le reste est une erreur
+const ko = ({ msg, miss }, ask = msg) => ({ ok: false, miss: miss ? ask : '', html: `${icon('alert', 18)}<span>${msg}</span>` });
 
 /* ═══════════ Schieber ═══════════ */
 function schieberBody(game, R, p, sides) {
@@ -86,7 +88,7 @@ function schieberBody(game, R, p, sides) {
 }
 function schieberStatus(game, R, sides) {
   const c = J.checkSchieber(R, sopts(game.options));
-  if (!c.ok) return ko(c.msg);
+  if (!c.ok) return ko(c, R.trump || !sopts(game.options).factors ? `Points de ${esc(sides[0])}\u202f?` : c.msg);
   const t = J.schieberDetail(R, sopts(game.options)).total;
   return ok(`${esc(sides[0])} ${sign(t[0])} · ${esc(sides[1])} ${sign(t[1])}`);
 }
@@ -111,7 +113,7 @@ function coiffeurBody(game, R, p, sides, exceptR) {
 }
 function coiffeurStatus(game, R, sides, exceptR) {
   const c = J.checkCoiffeur(R, usedRows(game, exceptR));
-  if (!c.ok) return ko(c.msg);
+  if (!c.ok) return ko(c);
   const v = J.coiffeurPoints(R, game.options);
   return ok(`${esc(sides[R.team])} ${sign(v[R.team])}`);
 }
@@ -133,12 +135,13 @@ function diffSub(game, R, i, step, totals) {
 function diffStatus(game, R, step) {
   if (step === 'pred') {
     const c = J.checkDiffPreds(R);
-    return c.ok ? ok('Annonces complètes') : ko(c.msg);
+    return c.ok ? ok('Annonces complètes') : ko(c);
   }
   const c = J.checkDiff(R);
   if (c.ok) return ok('157 points répartis');
   const sum = R.pts.reduce((a, b) => a + (typeof b === 'number' ? b : 0), 0);
-  return ko(R.pts.some(v => typeof v !== 'number') ? `${c.msg} · reste ${J.GAME_POINTS - sum}` : c.msg);
+  const left = J.GAME_POINTS - sum;
+  return ko(!c.miss ? c : left < 0 ? { msg: `${-left} points de trop` } : { ...c, msg: J.checkDiffPreds(R).ok ? `Encore ${left} points à répartir` : c.msg });
 }
 
 /* ═══════════ Le module ═══════════ */
@@ -152,6 +155,7 @@ export default {
   formats: [],
   options: OPTIONS,
   rulesHtml: RULES_HTML,
+  seatRow: (names, o) => (isTeam(o || {}) && names.length === 4 ? ['Équipes', teamNames(names).join(' contre ')] : null),
   seatLabel: (k, o) => (isTeam(o || {}) ? (k % 2 === 0 ? 'Équipe 1' : 'Équipe 2') : ''),
 
   defaultOptions() { return Object.fromEntries(OPTIONS.map(o => [o.key, o.def])); },
@@ -250,14 +254,12 @@ export default {
       sub = `Différenzler · ${plural(game.rounds.length, 'jeu', 'jeux')}`;
       if (step === 'pred') {
         return { title: `Jeu ${game.cur + 1}`, sub, right: rulesBtn, body,
-          bar: `<div class="tally ${st.ok ? 'ok' : 'ko'}" id="ja-tally" role="status">${st.html}</div>
-            <button class="btn btn-primary" data-act="ja.step" data-v="pts">Passer aux points ${icon('next', 20)}</button>` };
+          bar: footer(st, { id: 'ja-go', act: 'ja.step', data: 'data-v="pts"', label: `Passer aux points ${icon('next', 20)}`, check: 'Vérifiez les annonces' }) };
       }
     }
     return {
       title: `Jeu ${game.cur + 1}`, sub, right: rulesBtn, body,
-      bar: `<div class="tally ${st.ok ? 'ok' : 'ko'}" id="ja-tally" role="status">${st.html}</div>
-        <button class="btn btn-primary" data-act="ja.validate">Valider le jeu${tic()}</button>`
+      bar: footer(st, { id: 'ja-go', act: 'ja.validate', label: 'Valider le jeu' })
     };
   },
 
@@ -275,20 +277,23 @@ export default {
     const g = () => api.game();
     const roundOf = p => (p === 'ed' || p === 'edp' ? api.draft().round : g().rounds[g().cur]);
     const redraw = p => { if (p === 'ed' || p === 'edp') api.editorRefresh(); else { api.save(); api.render(); } };
-    const tally = p => document.getElementById(p === 'ed' || p === 'edp' ? 'ed-tally' : 'ja-tally');
+    const tally = () => document.getElementById('ed-tally');
     const num = v => { const t = String(v ?? '').trim(); if (t === '') return null; const n = parseInt(t, 10); return Number.isNaN(n) ? null : Math.max(0, Math.min(J.GAME_POINTS, n)); };
     const isEd = p => p === 'ed' || p === 'edp';
     const exceptR = p => (isEd(p) ? api.draft().r : g().cur);
     return {
-      'ja.step': d => { g().step = d.v; api.save(); api.render(); },
+      'ja.step': d => {
+        if (d.v === 'pts' && !J.checkDiffPreds(roundOf()).ok) { api.shake('ja-go'); return; }
+        g().step = d.v; api.save(); api.render();
+      },
       'ja.trump': d => { const R = roundOf(d.p); R.trump = d.v; const t = J.trumpOf(d.v); if (t && (t.id === 'obe' || t.id === 'unde')) R.stoeck = null; redraw(d.p); },
       'ja.pts': (value, el) => {
         const p = el.dataset.p, R = roundOf(p);
         R.pts = num(value);
+        if (!isEd(p)) { redraw(p); return; }
         const o = document.getElementById(`${p}other`);
         if (o) o.textContent = typeof R.pts === 'number' ? J.schieberCards(R)[1] : '—';
-        if (!isEd(p)) api.save();
-        setTally(tally(p), schieberStatus(g(), R, api.sideNames(g())));
+        setTally(tally(), schieberStatus(g(), R, api.sideNames(g())));
       },
       'ja.match': d => { const R = roundOf(d.p); R.match = R.match === +d.i ? null : +d.i; redraw(d.p); },
       'ja.weis': d => { const R = roundOf(d.p); R.weis[+d.i] = (R.weis[+d.i] || 0) + +d.v; redraw(d.p); },
@@ -299,20 +304,20 @@ export default {
       'ja.cpts': (value, el) => {
         const p = el.dataset.p, R = roundOf(p);
         R.pts = num(value);
-        if (!isEd(p)) api.save();
-        setTally(tally(p), coiffeurStatus(g(), R, api.sideNames(g()), exceptR(p)));
+        if (!isEd(p)) { redraw(p); return; }
+        setTally(tally(), coiffeurStatus(g(), R, api.sideNames(g()), exceptR(p)));
       },
       'ja.cmatch': d => { const R = roundOf(d.p); R.match = !R.match; redraw(d.p); },
       'ja.dval': (value, el) => {
         const p = el.dataset.p, R = roundOf(p), i = +el.dataset.i, k = el.dataset.k;
         R[k][i] = num(value);
-        if (!isEd(p)) api.save();
-        const step = k === 'pred' ? 'pred' : 'pts';
-        const t = isEd(p) ? null : api.totals(g());
-        R.pred.forEach((_, j) => { const s = document.getElementById(`${p}s${j}`); if (s) update(s, diffSub(g(), R, j, step, t)); });
-        // dans l'éditeur, une annonce modifiée change l'écart affiché sous les points
-        if (isEd(p)) R.pred.forEach((_, j) => { const s = document.getElementById(`eds${j}`); if (s) update(s, diffSub(g(), R, j, 'pts')); });
-        setTally(tally(p), diffStatus(g(), R, isEd(p) ? 'pts' : step));
+        if (!isEd(p)) { redraw(p); return; }
+        R.pred.forEach((_, j) => {
+          const s = document.getElementById(`${p}s${j}`), e = document.getElementById(`eds${j}`);
+          if (s) update(s, diffSub(g(), R, j, k));
+          if (e) update(e, diffSub(g(), R, j, 'pts'));   // une annonce modifiée change l'écart affiché sous les points
+        });
+        setTally(tally(), diffStatus(g(), R, 'pts'));
       },
       'ja.dnext': (value, el) => {
         const next = document.getElementById(`${el.dataset.p}${el.dataset.k}${+el.dataset.i + 1}`);
@@ -322,7 +327,7 @@ export default {
         const game = g(), R = game.rounds[game.cur];
         const res = V(game) === 'coiffeur' ? J.checkCoiffeur(R, usedRows(game, game.cur))
           : V(game) === 'diff' ? J.checkDiff(R) : J.checkSchieber(R, sopts(game.options));
-        if (!res.ok) { api.toast(res.msg); api.shake('ja-tally'); return; }
+        if (!res.ok) { api.shake('ja-go'); return; }
         game.step = 'pred';
         api.finishRound(game);
       }

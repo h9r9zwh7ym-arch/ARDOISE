@@ -53,8 +53,8 @@ export function schieberDetail(R, opts = {}) {
   return { cards, weis, stoeck, factor: f, total: [0, 1].map(i => cards[i] + weis[i] + stoeck[i]) };
 }
 export function checkSchieber(R, opts = {}) {
-  if (opts.factors && !R.trump) return { ok: false, msg: 'Choisissez l’atout' };
-  if (R.match !== 0 && R.match !== 1 && typeof R.pts !== 'number') return { ok: false, msg: 'Saisissez les points de l’équipe 1' };
+  if (opts.factors && !R.trump) return { ok: false, msg: 'Choisissez l’atout', miss: true };
+  if (R.match !== 0 && R.match !== 1 && typeof R.pts !== 'number') return { ok: false, msg: 'Saisissez les points de l’équipe 1', miss: true };
   if (typeof R.pts === 'number' && (R.pts < 0 || R.pts > GAME_POINTS)) return { ok: false, msg: `Les points de cartes vont de 0 à ${GAME_POINTS}` };
   return { ok: true, msg: null };
 }
@@ -96,10 +96,10 @@ export function coiffeurPoints(R, opts = {}) {
 }
 /** usedRows : lignes déjà jouées par chaque équipe dans les autres manches. */
 export function checkCoiffeur(R, usedRows = [[], []]) {
-  if (R.team !== 0 && R.team !== 1) return { ok: false, msg: 'Quelle équipe a annoncé ?' };
-  if (!R.row) return { ok: false, msg: 'Choisissez la ligne jouée' };
+  if (R.team !== 0 && R.team !== 1) return { ok: false, msg: 'Quelle équipe a annoncé ?', miss: true };
+  if (!R.row) return { ok: false, msg: 'Choisissez la ligne jouée', miss: true };
   if (usedRows[R.team].includes(R.row)) return { ok: false, msg: 'Cette ligne est déjà remplie pour cette équipe' };
-  if (!R.match && typeof R.pts !== 'number') return { ok: false, msg: 'Saisissez les points' };
+  if (!R.match && typeof R.pts !== 'number') return { ok: false, msg: 'Saisissez les points', miss: true };
   if (!R.match && (R.pts < 0 || R.pts > GAME_POINTS)) return { ok: false, msg: `Les points vont de 0 à ${GAME_POINTS}` };
   return { ok: true, msg: null };
 }
@@ -115,14 +115,14 @@ export function diffPoints(R, opts = {}) {
 }
 export function checkDiffPreds(R) {
   const miss = R.pred.filter(v => typeof v !== 'number').length;
-  if (miss) return { ok: false, msg: miss === 1 ? 'Il manque une annonce' : `Il manque ${miss} annonces` };
+  if (miss) return { ok: false, msg: miss === 1 ? 'Il manque une annonce' : `Il manque ${miss} annonces`, miss: true };
   if (R.pred.some(v => v < 0 || v > GAME_POINTS)) return { ok: false, msg: `Les annonces vont de 0 à ${GAME_POINTS}` };
   return { ok: true, msg: null };
 }
 export function checkDiff(R) {
   const p = checkDiffPreds(R); if (!p.ok) return p;
   const miss = R.pts.filter(v => typeof v !== 'number').length;
-  if (miss) return { ok: false, msg: miss === 1 ? 'Il manque des points' : `Il manque les points de ${miss} joueurs` };
+  if (miss) return { ok: false, msg: miss === 1 ? 'Il manque des points' : `Il manque les points de ${miss} joueurs`, miss: true };
   const sum = R.pts.reduce((a, b) => a + b, 0);
   if (sum !== GAME_POINTS) return { ok: false, msg: `Total des points : ${sum} au lieu de ${GAME_POINTS}` };
   return { ok: true, msg: null };
