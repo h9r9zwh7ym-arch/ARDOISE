@@ -64,8 +64,8 @@ export function lineChart({ id, series, focus = 0, animate = false, label = 'Tot
  * plus de points est une bonne nouvelle ; neutre sinon (Skyjo, Différenzler).
  */
 export function barChart({ id, values, polarity = true, animate = false, roundLabel = r => `Manche ${r}` }) {
-  const H = 150, m = { l: 38, r: 8, t: 14, b: 24 };
-  const n = values.length;
+  const n = values.length, low = n > 1 && Math.min(...values) < 0 ? 12 : 0;   // la place d'écrire le pire score sous sa barre, au-dessus des numéros
+  const H = 150 + low, m = { l: 38, r: 8, t: 14, b: 24 + low };
   const ticks = niceTicks(Math.min(0, ...values), Math.max(0, ...values), 3);
   const y0 = ticks[0], y1 = ticks[ticks.length - 1];
   const Y = v => m.t + (H - m.t - m.b) * (1 - (v - y0) / (y1 - y0 || 1));

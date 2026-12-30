@@ -66,3 +66,25 @@ test('Jass : le bouton demande l’atout, puis les points', () => {
   d.rounds[0].pts = [100, null, null]; assert.match(m.roundScreen(b, d).bar, /Encore 57 points à répartir/);
   d.rounds[0].pts = [100, 100, null]; assert.match(m.roundScreen(b, d).bar, /43 points de trop/);
 });
+test('Blackjack : le bouton demande le premier résultat qui manque', () => {
+  const g = partie('blackjack', 2), a = app(g), m = getGame('blackjack'), act = m.actions(a), bar = () => m.roundScreen(a, g).bar;
+  act['bj.step']({ v: 'results' });
+  assert.match(bar(), /Résultat de Ana/); assert.doesNotMatch(bar(), /tally/);
+  act['bj.validate'](); assert.deepEqual(a.said, ['bj-go']);
+  act['bj.result']({ p: 'bj', i: 0, h: 0, v: 'win' }); assert.match(bar(), /Résultat de Bob/);
+  act['bj.result']({ p: 'bj', i: 1, h: 0, v: 'lose' }); assert.match(bar(), /Valider la manche/);
+  act['bj.step']({ v: 'bets' }); g.rounds[0].e.forEach(e => { e.hands[0].bet = 0; });
+  assert.match(bar(), /Qui mise/);
+  act['bj.step']({ v: 'results' }); assert.equal(g.step, 'bets');
+});
+test('Skull King : corriger une manche au pavé', () => {
+  const g = partie('skull-king', 3), m = getGame('skull-king');
+  g.rounds[2].e.forEach((e, i) => { e.bid = 1; e.tricks = 1; });
+  const dr = { r: 2, round: structuredClone(g.rounds[2]), after: [0, 0, 0] }, a = { ...app(g), draft: () => dr, editorRefresh() {} }, act = m.actions(a);
+  assert.match(m.editorBody(a, g, dr).pad, /sk\.edKey/);
+  act['sk.edSel']({ i: '1', k: 'tricks' }); act['sk.edKey']({ v: '0' });
+  assert.equal(dr.round.e[1].tricks, 0); assert.equal(m.editorBody(a, g, dr).status.ok, false);
+  act['sk.edSel']({ i: '2', k: 'tricks' }); act['sk.edKey']({ v: '2' });
+  const out = m.editorBody(a, g, dr); assert.equal(out.status.ok, true); assert.doesNotMatch(out.body, /undefined/);
+  assert.equal(g.rounds[2].e[1].tricks, 1);   // la partie ne change qu'à l'enregistrement
+});

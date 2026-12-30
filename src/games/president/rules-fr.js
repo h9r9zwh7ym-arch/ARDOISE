@@ -1,16 +1,16 @@
 /* Règles affichées dans l'app — résumé de Wikipédia « Trou du cul (jeu) » et regles-de-jeux.com. */
 export const RULES_HTML = `
-<div class="rule-h">Le but</div>
+<div class="rule-h" data-s="But">Le but</div>
 <div class="rule-p">Se débarrasser de toutes ses cartes le premier. L'ordre d'arrivée donne les rôles de la manche suivante.</div>
 
-<div class="rule-h">Ordre des cartes</div>
+<div class="rule-h" data-s="Cartes">Ordre des cartes</div>
 <div class="rule-p">Du plus faible au plus fort : 3, 4, 5, 6, 7, 8, 9, 10, Valet, Dame, Roi, As, <b>2</b> (le joker, s'il est utilisé, est au-dessus du 2).</div>
 <div class="rule-p">Avec un <b>jeu de 36 cartes</b> (6 à As), le <b>6</b> prend la place du 2 : 7, 8, 9, 10, Valet, Dame, Roi, As, <b>6</b>. Les variantes du 2 s'appliquent alors au 6.</div>
 
 <div class="rule-h">Un tour</div>
 <div class="rule-p">Le premier joueur pose une carte, une paire, un brelan ou un carré. Chacun doit poser autant de cartes, d'une valeur plus forte, ou passer. Quand tout le monde passe, le dernier à avoir joué ramasse le pli et recommence.</div>
 
-<div class="rule-h">Les rôles</div>
+<div class="rule-h" data-s="Rôles">Les rôles</div>
 <table class="bonus-tbl">
   <tr><td>1er sorti</td><td>Président</td></tr>
   <tr><td>2e sorti (dès 4 joueurs)</td><td>Vice-président</td></tr>
@@ -20,7 +20,7 @@ export const RULES_HTML = `
 </table>
 <div class="rule-p">À <b>2 joueurs</b>, il n'y a qu'un Président et un Trou du cul.</div>
 
-<div class="rule-h">Échanges de cartes</div>
+<div class="rule-h" data-s="Échanges">Échanges de cartes</div>
 <div class="rule-p">Au début de chaque manche, sauf la première. Le Neutre n'échange rien. Le Trou du cul distribue.</div>
 <table class="bonus-tbl">
   <tr><td>À 2 ou 3 joueurs</td><td>Le <b>Trou du cul</b> donne sa <b>meilleure carte</b> au Président, qui lui en rend 1 de son choix.</td></tr>

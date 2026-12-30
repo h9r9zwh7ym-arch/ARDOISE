@@ -152,3 +152,13 @@ export function createStore(storage) {
     }
   };
 }
+
+/* ── Rappel de sauvegarde ── */
+const REMIND_GAMES = 10, REMIND_DAYS = 30, DAY = 864e5;
+/** Où en est la sauvegarde : sa date, les parties finies depuis, et s'il est temps d'y penser (assez de parties, et pas trop souvent). */
+export function backupState(db, now = Date.now()) {
+  const num = v => (Number.isFinite(v) && v > 0 && v <= now ? v : 0);
+  const at = num(db.prefs.savedAt), quiet = Math.max(at, num(db.prefs.saveLater));
+  const since = db.games.filter(g => g.status === 'done' && (g.endedAt || g.startedAt || 0) > at).length;
+  return { at, since, due: since >= REMIND_GAMES && now - quiet >= REMIND_DAYS * DAY };
+}

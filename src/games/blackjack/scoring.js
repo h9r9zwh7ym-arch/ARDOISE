@@ -42,7 +42,7 @@ export function roundNets(R, opts) { return R.e.map(e => entryNet(e, R.dealerBJ,
 export function checkRound(R) {
   let missing = 0;
   R.e.forEach(e => e.hands.forEach(h => { if ((h.bet || 0) > 0 && !h.result) missing++; }));
-  if (missing) return { ok: false, msg: missing === 1 ? 'Il manque un résultat' : `Il manque ${missing} résultats` };
+  if (missing) return { ok: false, msg: missing === 1 ? 'Il manque un résultat' : `Il manque ${missing} résultats`, miss: true };
   if (R.e.every(e => e.hands.every(h => !(h.bet > 0)))) return { ok: false, msg: 'Aucune mise dans cette manche' };
   return { ok: true, msg: null };
 }

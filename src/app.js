@@ -1,6 +1,6 @@
 /* Ardoise — coquille de l'application : navigation, écrans communs, modification des manches.
    Chaque jeu (src/games/<jeu>/) fournit sa logique de points et son écran de saisie. */
-import { createStore, playerByName, normName, uid, emptyDb, parseBackup } from './core/store.js';
+import { createStore, playerByName, normName, uid, emptyDb, parseBackup, backupState } from './core/store.js';
 import { flatName, sameName, findPlayers, byName, metInGame, mergePlayers } from './core/players.js';
 import { played, totals, ranking, winners, playerStats, recentPlayers, lastPlayed, winnerMode } from './core/scoring.js';
 import { GAMES, getGame } from './games/registry.js';
@@ -9,7 +9,7 @@ import { champGames, standings, phase, defaultYear } from './core/championship.j
 import { compare as faceToFace, opponents } from './core/compare.js';
 import {
   on, installDispatcher, noClick, esc, sign, num, plural, icon, LOGO, avatar, toggle, segmented,
-  toast, openSheet, closeSheet, shake, buzz, shortDate, warmDates, ask, run, setErrorHandler, fr, page, tic
+  toast, openSheet, closeSheet, sheetOpen, shake, buzz, shortDate, monthLabel, warmDates, ask, run, setErrorHandler, fr, page, tic
 } from './core/ui.js';
 import { still, scene, settle, settleBig } from './core/motion.js';
 import { installDeck } from './core/deck.js';
@@ -23,7 +23,7 @@ import { installEdge } from './core/edge.js';
 import { fanHtml, seatFan, dealFan, installFan, gripFan, throwCard, catchCard } from './core/fan.js';
 import { shot, mute, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
 
-const VERSION = '3.7';
+const VERSION = '3.8';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
@@ -187,6 +187,7 @@ function preview(name, params) {
   under.firstChild.classList.toggle('one', !!s.one);
   under.querySelectorAll('*').forEach(mute);
   fitBars(under.firstChild);
+  lastRounds(part('view'));
   part('view').scrollTop = y;
   return under;
 }
@@ -203,6 +204,7 @@ function paint(opts = {}) {
   if (live) update(tb, head); else tb.innerHTML = head;
   fitBars();   // avant le contenu : ce qui bouge se mesure à sa vraie place
   if (live && s.live !== false) update(view, s.body); else view.innerHTML = s.body;
+  if (!live) lastRounds(view);
   if (!live) arrive(opts.bare ? '' : enter);   // bare : une scène s'occupe de l'arrivée
   update(document.getElementById('bar'), s.bar || '', { play: !opts.bare });
   const tabs = document.getElementById('tabs');
@@ -332,6 +334,15 @@ function rankCard(game, animate) {
   return { html, rows, fmt, after };
 }
 
+/** La feuille de score s'ouvre sur la dernière manche, sans colonne coupée : « +10 » à moitié caché se lirait « 0 ». */
+const lastRounds = view => view.querySelectorAll('.sheet-wrap').forEach(e => {
+  e.scrollLeft = e.scrollWidth;
+  if (!e.scrollLeft) return;
+  const [nm, ...cols] = e.querySelectorAll('th'), edge = nm.getBoundingClientRect().right, first = cols.find(c => c.getBoundingClientRect().left >= edge - 1);
+  if (!first) return;
+  e.style.paddingRight = `${16 + Math.ceil(first.getBoundingClientRect().left - edge)}px`;
+  e.scrollLeft = e.scrollWidth;
+});
 function scoreSheet(game) {
   const mod = modOf(game), names = namesOf(game), n = played(game);
   if (!n) return '';
@@ -352,12 +363,12 @@ function scoreSheet(game) {
 
 function gameRow(g) {
   const mod = modOf(g); if (!mod) return '';
-  const names = namesOf(g), n = played(g);
+  const names = namesOf(g), n = played(g), sub = `<span class="row-s wrap">${shortDate(g.startedAt)} · ${esc(playerNamesOf(g).join(', '))}`;
   let title, val = '';
   if (isFree(mod)) {
     return `<li data-key="${g.id}"><button class="row" data-act="open" data-id="${g.id}">
-    <div class="row-txt"><span class="row-t">${esc(titleOf(g))} · ${g.status === 'done' ? 'terminée' : 'En cours'}</span>
-    <span class="row-s">${shortDate(g.startedAt)} · ${plural(names.length, 'joueur', 'joueurs')} · ${mod.progress(g).label}</span></div>
+    <div class="row-txt"><span class="row-t wrap">${esc(titleOf(g))} · ${g.status === 'done' ? 'terminée' : 'En cours'}</span>
+    ${sub}</span></div>
     ${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
   }
   if (g.status === 'done' && isDrink(mod)) {
@@ -370,8 +381,8 @@ function gameRow(g) {
     val = `<span class="row-v">${num(t[w[0]])}</span>`;
   } else title = 'En cours';
   return `<li data-key="${g.id}"><button class="row" data-act="open" data-id="${g.id}">
-    <div class="row-txt"><span class="row-t">${esc(titleOf(g))} · ${title}</span>
-    <span class="row-s">${shortDate(g.startedAt)} · ${plural(names.length, 'joueur', 'joueurs')} · ${roundsLabel(mod, n, g)}</span></div>
+    <div class="row-txt"><span class="row-t wrap">${esc(titleOf(g))} · ${title}</span>
+    ${sub}${g.status === 'done' ? '' : ` · ${roundsLabel(mod, n, g)}`}</span></div>
     ${val}${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
 }
 
@@ -485,7 +496,7 @@ const SCREENS = {
         ${progressHtml(p)}
         <span class="resume-go">Reprendre ${icon('next', 20)}</span>
       </button>`;
-    }
+    } else body += saveCard();
     const others = liveGames().filter(g => g !== playing).sort((a, b) => b.startedAt - a.startedAt);
     const recent = n => `<section class="section"><div class="section-h"><h2 class="label">Dernières parties</h2>
         ${others.length > n ? '<button class="link" data-act="go" data-to="history">Tout voir</button>' : ''}</div>
@@ -751,10 +762,13 @@ const SCREENS = {
     const pill = (act, label, on) => `<button class="pill ${on ? 'on' : ''}" data-act="${act}" aria-haspopup="dialog">${esc(label)}${icon('caret', 16)}</button>`;
     const pills = all.length > 1 ? `<div class="pills" role="group" aria-label="Filtrer l’historique">
         ${pill('hfGame', f.game ? keyLabel(f.game) : 'Tous les jeux', !!f.game)}${pill('hfPlayer', f.player ? nameOf(f.player) : 'Tout le monde', !!f.player)}</div>` : '';
-    const games = list.length ? `<ul class="card list">${list.map(gameRow).join('')}</ul>` : '<div class="empty"><p>Aucune partie.</p></div>';
+    // une section par mois
+    const months = [];
+    list.forEach(g => { const m = monthLabel(g.startedAt); if (!months.length || months.at(-1).m !== m) months.push({ m, l: [] }); months.at(-1).l.push(g); });
+    const games = months.map(({ m, l }) => `<section class="section" data-key="${m}"><h2 class="label">${m}</h2><ul class="card list">${l.map(gameRow).join('')}</ul></section>`).join('') || '<div class="empty"><p>Aucune partie.</p></div>';
     const stats = f.game || f.player ? histStats(list, f) : '';
     return { title: 'Historique', sub: plural(list.length, 'partie', 'parties'), back: { to: 'home', label: 'Accueil' },
-      body: pills + (stats ? `${stats}<section class="section"><h2 class="label">Parties</h2>${games}</section>` : games) };
+      body: pills + stats + games };
   }
 };
 SCREENS.newgamePick = () => { if (setup) setup.gameId = null; route = { name: 'newgame', params: {} }; return SCREENS.newgame(); };
@@ -867,6 +881,17 @@ function playerPlaces(id) {
     });
 }
 
+/* ═══════════════ Règles : un raccourci par partie ═══════════════ */
+const ruleHeads = html => [...html.matchAll(/<div class="rule-h"(?:[^>]*?data-s="([^"]*)")?[^>]*>([^<]*)/g)].map(m => m[1] || m[2]);
+function markRule(box) {
+  const nav = document.querySelector('#sheet .sh-nav'); if (!nav || !box.isConnected) return;
+  const top = box.getBoundingClientRect().top + 60, end = box.scrollTop + box.clientHeight >= box.scrollHeight - 4;
+  const heads = [...box.querySelectorAll('.rule-h')], k = end ? heads.length - 1 : Math.max(0, heads.filter(h => h.getBoundingClientRect().top <= top).length - 1);
+  const chip = nav.children[k]; if (!chip || chip.classList.contains('on')) return;
+  [...nav.children].forEach(c => c.classList.toggle('on', c === chip));
+  nav.scrollTo({ left: chip.offsetLeft - (nav.clientWidth - chip.offsetWidth) / 2, behavior: still() ? 'auto' : 'smooth' });
+}
+
 /* ═══════════════ Modification d'une manche validée ═══════════════ */
 function openEditor(gameId, r) {
   const g = gameById(gameId);
@@ -879,12 +904,12 @@ function renderEditor() {
   const g = gameById(draft.gameId), mod = modOf(g);
   const preview = { ...g, rounds: g.rounds.map((x, k) => k === draft.r ? draft.round : x) };
   draft.after = totals(mod, preview);
-  const { body, status } = mod.editorBody(api, g, draft);
+  const { body, status, pad = '' } = mod.editorBody(api, g, draft);
   openSheet({
     title: `Modifier la manche ${draft.r + 1}`,
     sub: [mod.roundHead(g, draft.r).long, 'les totaux seront recalculés'].filter(Boolean).join(' · '),
     body,
-    foot: `<div class="tally ${status.ok ? 'ok' : 'ko'}" id="ed-tally" role="status">${status.html}</div>
+    foot: `<div class="tally ${status.ok ? 'ok' : 'ko'}" id="ed-tally" role="status">${status.html}</div>${pad}
       <div class="btn-row"><button class="btn btn-secondary" data-act="sheetClose">Annuler</button>
       <button class="btn btn-primary" data-act="edSave">Enregistrer</button></div>`,
     onClose: () => { draft = null; }
@@ -901,11 +926,36 @@ function applyTheme() {
 }
 
 const ruleRow = m => `<li><button class="row" data-act="rules" data-game="${m.id}"><div class="row-txt"><span class="row-t">${m.name}</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
+/** Où en est la sauvegarde, en une ligne. */
+function savedLabel() {
+  const { at, since } = backupState(db);
+  if (!at) return 'Jamais faite · un fichier à garder dans Fichiers';
+  return `Dernière : ${shortDate(at)} · ${since ? `${plural(since, 'partie', 'parties')} depuis` : 'tout y est'}`;
+}
+/** Le rappel de l'accueil : seulement après une dizaine de parties, et une fois par mois au plus. */
+function saveCard() {
+  const { at, since, due } = backupState(db);
+  return due ? `<div class="card save-card" data-key="save"><button class="row" data-act="export"><span class="row-ic">${icon('share', 20)}</span><div class="row-txt"><span class="row-t">Sauvegarder mes parties</span>
+    <span class="row-s wrap">${plural(since, 'partie', 'parties')} ${at ? 'depuis la dernière fois' : 'sur ce téléphone seulement'}</span></div></button>
+    <button class="icon-btn" data-act="saveLater" aria-label="Plus tard">${icon('close', 20)}</button></div>` : '';
+}
+/** La sauvegarde est faite : la date s'affiche, le rappel s'en va. */
+function markSaved() {
+  db.prefs.savedAt = Date.now(); save();
+  if (route.name === 'home') render();
+  if (sheetOpen() && document.querySelector('#sheet [data-act="export"]')) settingsSheet();
+}
+
 function settingsSheet() {
   const broken = db.games.length - liveGames().length;
   openSheet({
     title: 'Réglages',
-    body: `<section class="section"><h3 class="label">Apparence</h3>
+    body: `<section class="section"><h3 class="label">Sauvegarde</h3>
+        <ul class="card list">
+          <li><button class="row" data-act="export"><div class="row-txt"><span class="row-t">Sauvegarder mes parties</span><span class="row-s wrap">${savedLabel()}</span></div>${icon('share', 20, 'class="ic chev"')}</button></li>
+          <li><button class="row" data-act="importPick"><div class="row-txt"><span class="row-t">Restaurer une sauvegarde</span><span class="row-s">Reprendre les parties d’un fichier</span></div>${icon('down', 20, 'class="ic chev"')}</button></li>
+        </ul></section>
+      <section class="section"><h3 class="label">Apparence</h3>
         ${segmented([['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']], db.prefs.theme, 'theme', 'Thème')}
         <div class="card pad-x"><div class="opt-row"><div class="row-txt"><span class="row-t">Sons</span><span class="row-s">Craie, cartes et victoires</span></div>${toggle(soundOn(), 'sound', {}, 'Sons')}</div></div></section>
       <section class="section"><h3 class="label">Règles des jeux</h3>
@@ -915,8 +965,6 @@ function settingsSheet() {
       <section class="section"><h3 class="label">Données</h3>
         <ul class="card list">
           <li><button class="row" data-act="go" data-to="history"><div class="row-txt"><span class="row-t">Historique des parties</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>
-          <li><button class="row" data-act="export"><div class="row-txt"><span class="row-t">Exporter une sauvegarde</span><span class="row-s">Un fichier à garder dans Fichiers ou à envoyer</span></div>${icon('share', 20, 'class="ic chev"')}</button></li>
-          <li><button class="row" data-act="importPick"><div class="row-txt"><span class="row-t">Restaurer une sauvegarde</span><span class="row-s">Reprendre les parties d’un fichier exporté</span></div>${icon('down', 20, 'class="ic chev"')}</button></li>
         </ul>
         ${broken ? `<div class="note">${plural(broken, 'partie illisible est mise', 'parties illisibles sont mises')} de côté (données abîmées ou jeu disparu).
           <button class="link" data-act="purgeBroken">${broken > 1 ? 'Les effacer' : 'L’effacer'}</button></div>` : ''}
@@ -1397,7 +1445,17 @@ on({
   chartFocus: d => { route.params.focus = +d.i; render(); },
   rules: d => {
     const m = getGame(d.game);
-    openSheet({ title: `Règles · ${m.name}`, body: `<div class="rules">${m.rulesHtml}</div>` });
+    const heads = ruleHeads(m.rulesHtml);
+    openSheet({ title: `Règles · ${m.name}`, body: `<div class="rules">${m.rulesHtml}</div>`,
+      nav: heads.length > 3 ? `<nav class="sh-nav" aria-label="Aller à">${heads.map((h, k) => `<button class="chip ${k ? '' : 'on'}" data-act="ruleGo" data-k="${k}">${h}</button>`).join('')}</nav>` : '' });
+    const box = document.querySelector('#sheet .sh-body');
+    box.scrollTop = 0;
+    // le raccourci de la partie qu'on lit reste marqué
+    if (heads.length > 3) box.addEventListener('scroll', () => markRule(box), { passive: true });
+  },
+  ruleGo: d => {
+    const box = document.querySelector('#sheet .sh-body'), h = box.querySelectorAll('.rule-h')[+d.k];
+    if (h) box.scrollTo({ top: box.scrollTop + h.getBoundingClientRect().top - box.getBoundingClientRect().top - 8, behavior: still() ? 'auto' : 'smooth' });
   },
   share: () => {
     const g = gameById(route.params.id), txt = shareText(g);
@@ -1450,6 +1508,7 @@ on({
     }
     inp.click();
   },
+  saveLater: () => { db.prefs.saveLater = Date.now(); save(); render(); toast('Rappel dans un mois'); },
   wipe: async () => {
     const ok = await ask({ title: 'Tout effacer ?', text: `${plural(db.games.length, 'partie', 'parties')} et ${plural(db.players.length, 'joueur', 'joueurs')} seront supprimés de cet appareil.`,
       ok: 'Tout effacer', danger: true });
@@ -1582,7 +1641,7 @@ function exportData() {
   try {
     const file = new File([text], name, { type: 'application/json' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      return navigator.share({ files: [file], title: 'Sauvegarde Ardoise' }).catch(e => { if (!e || e.name !== 'AbortError') download(text, name); });
+      return navigator.share({ files: [file], title: 'Sauvegarde Ardoise' }).then(markSaved, e => { if (!e || e.name !== 'AbortError') download(text, name); });
     }
   } catch (e) { /* pas de partage de fichiers : téléchargement classique */ }
   download(text, name);
@@ -1593,6 +1652,7 @@ function download(text, name) {
   a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  markSaved();
   toast('Sauvegarde téléchargée');
 }
 async function importFile(f) {
@@ -1604,7 +1664,7 @@ async function importFile(f) {
     ok: 'Restaurer', danger: true });
   if (!ok) return;
   const old = db;
-  db = next;
+  db = next; db.prefs.savedAt = Date.now();   // ce fichier est la sauvegarde
   save(); applyTheme(); go('home');
   toast('Sauvegarde restaurée', { ms: 7000, action: { label: 'Annuler', fn: () => run(() => { db = old; save(); applyTheme(); render(); toast('Données d’avant rétablies'); }) } });
 }

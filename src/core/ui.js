@@ -193,13 +193,13 @@ export const page = () => document.getElementById('view');
 
 /* ─── Feuille modale (une seule à la fois) ─── */
 let sheetClose = null, sheetTitle = '';
-export function openSheet({ title, sub = '', body, foot = '', onClose = null }) {
+export function openSheet({ title, sub = '', nav = '', body, foot = '', onClose = null }) {
   const sh = document.getElementById('sheet');
   const wasOpen = sh.classList.contains('on');
   const html = `<div class="sh-grab" aria-hidden="true"></div>
     <header class="sh-hd"><div class="sh-tt"><h2>${fr(title)}</h2>${sub ? `<p>${sub}</p>` : ''}</div>
     <button class="icon-btn" data-act="sheetClose" aria-label="Fermer">${icon('close')}</button></header>
-    <div class="sh-body">${body}</div>${foot ? `<footer class="sh-foot">${foot}</footer>` : ''}`;
+    ${nav}<div class="sh-body">${body}</div>${foot ? `<footer class="sh-foot">${foot}</footer>` : ''}`;
   const fill = () => {
     // la même feuille, redessinée après un choix : elle se met à jour sur place
     if (wasOpen && sheetTitle === title) { update(sh, html); return; }
@@ -284,10 +284,15 @@ function installSheetDrag() {
 export function shake(el) { if (!el) return; play('rate', { volume: .6 }); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
 
 /* Formats de date créés une seule fois : en recréer un à chaque ligne coûtait la moitié du rendu de l'historique. */
-const FMT = {}, FMT_OPTS = { w: { weekday: 'long' }, d: { day: 'numeric', month: 'short' }, y: { day: 'numeric', month: 'short', year: 'numeric' } };
+const FMT = {}, FMT_OPTS = { w: { weekday: 'long' }, d: { day: 'numeric', month: 'short' }, y: { day: 'numeric', month: 'short', year: 'numeric' }, m: { month: 'long' }, my: { month: 'long', year: 'numeric' } };
 const fmt = k => (FMT[k] ||= new Intl.DateTimeFormat('fr-FR', FMT_OPTS[k]));
 /** Prépare les formats de date dans un moment calme (le premier coûte cher sur téléphone). */
 export const warmDates = () => Object.keys(FMT_OPTS).forEach(fmt);
+/** Le mois d'une date : « Décembre », « Mars 2025 » (autre année). */
+export function monthLabel(ts, now = Date.now()) {
+  const s = fmt(new Date(ts || 0).getFullYear() !== new Date(now).getFullYear() ? 'my' : 'm').format(new Date(ts || 0));
+  return s[0].toUpperCase() + s.slice(1);
+}
 /** Date courte en français : « aujourd'hui », « hier », « samedi », « 3 oct. », « 3 oct. 2025 » (autre année). */
 export function shortDate(ts, now = Date.now()) {
   if (!ts) return '';

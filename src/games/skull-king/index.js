@@ -3,7 +3,7 @@
    - interface : saisie de la manche au pavé (un toucher par joueur : la mise, puis les plis), modification d'une manche validée. */
 import * as SK from './scoring.js';
 import { RULES_HTML } from './rules-fr.js';
-import { esc, sign, plural, avatar, stepper, segmented, icon, tic } from '../../core/ui.js';
+import { esc, sign, plural, stepper, segmented, icon, tic } from '../../core/ui.js';
 import { reveal } from '../shared/entry.js';
 
 const FORMATS = [
@@ -34,11 +34,6 @@ const OPTIONS = [
 
 const fmt = game => FORMATS.find(f => f.id === game.format) || FORMATS[0];
 const dealerOf = (game, r) => (game.dealer + r) % game.playerIds.length;
-
-function clampBonus(e, k, d) {
-  const b = SK.BONUSES.find(x => x.key === k);
-  e[k] = Math.max(0, Math.min(b.max, (e[k] || 0) + d));
-}
 
 /* ═══════════ Interface : écran de la manche en cours ═══════════ */
 const stepOf = game => (game.step === 'tricks' ? 'tricks' : 'bid');
@@ -71,17 +66,17 @@ function entryRow(game, R, i, name, step, total, on) {
 }
 
 /** Le pavé : de 0 au nombre de cartes. Pour les plis, la mise du joueur est cerclée. */
-function pad(R, i, step) {
+function pad(R, i, step, act = 'sk.key') {
   const n = R.cards + 1, bid = step === 'tricks' && i !== null ? R.e[i].bid : null;
   return `<div class="kp picks" style="--k:${n > 5 ? Math.ceil(n / 2) : n}" role="group" aria-label="${step === 'bid' ? 'Mise' : 'Plis remportés'}">${Array.from({ length: n }, (_, v) =>
-    `<button class="kp-k ${v === bid ? 'aim' : ''}" data-act="sk.key" data-v="${v}" ${v === bid ? `aria-label="${v}, la mise"` : ''} ${i === null ? 'disabled' : ''}>${v}${tic()}</button>`).join('')}</div>`;
+    `<button class="kp-k ${v === bid ? 'aim' : ''}" data-act="${act}" data-v="${v}" ${v === bid ? `aria-label="${v}, la mise"` : ''} ${i === null ? 'disabled' : ''}>${v}${tic()}</button>`).join('')}</div>`;
 }
 /** Pari et tir du joueur en cours, juste au-dessus du pavé. */
-function choices(game, R, i, name) {
+function choices(game, R, i, name, ed = false) {
   const o = game.options, e = R.e[i];
   if (!e) return '';
-  return `${o.wager ? segmented([[0, 'Sans pari'], [10, 'Pari 10'], [20, 'Pari 20']], e.wager, 'sk.wager', `Pari de ${name}`, { i }) : ''}
-    ${o.scoring === 'rascal' && o.cannonball ? segmented([['chev', 'Chevrotine'], ['boul', 'Boulet']], e.shot, 'sk.shot', `Tir de ${name}`, { i }) : ''}`;
+  return `${o.wager ? segmented([[0, 'Sans pari'], [10, 'Pari 10'], [20, 'Pari 20']], e.wager, ed ? 'sk.edWager' : 'sk.wager', `Pari de ${name}`, { i }) : ''}
+    ${o.scoring === 'rascal' && o.cannonball ? segmented([['chev', 'Chevrotine'], ['boul', 'Boulet']], e.shot, ed ? 'sk.edShot' : 'sk.shot', `Tir de ${name}`, { i }) : ''}`;
 }
 
 function destroyedRow(game, R, act, data = {}) {
@@ -137,10 +132,10 @@ function roundScreen(api, game) {
 }
 
 /** Une tuile par bonus : chaque toucher en ajoute un, et l'on revient à zéro après le maximum. */
-function bonusTiles(game, e, i) {
+function bonusTiles(game, e, i, act = 'sk.bonus') {
   return `<p class="hint">Touchez une tuile à chaque fois que le bonus est gagné.</p><div class="bonuses">${SK.activeBonuses(game.options).map(b => {
     const n = e[b.key] || 0;
-    return `<button class="bonus-t ${n ? 'on' : ''}" data-act="sk.bonus" data-i="${i}" data-k="${b.key}" aria-label="${b.label}, ${b.unit} : ${n} sur ${b.max}"><b>${b.label}</b><span>${b.unit}</span>${n ? `<em>${b.max > 1 ? `×${n}` : icon('check', 16)}</em>` : ''}${tic()}</button>`;
+    return `<button class="bonus-t ${n ? 'on' : ''}" data-act="${act}" data-i="${i}" data-k="${b.key}" aria-label="${b.label}, ${b.unit} : ${n} sur ${b.max}"><b>${b.label}</b><span>${b.unit}</span>${n ? `<em>${b.max > 1 ? `×${n}` : icon('check', 16)}</em>` : ''}${tic()}</button>`;
   }).join('')}</div>`;
 }
 
@@ -155,28 +150,19 @@ function openBonusSheet(api, game, i) {
 }
 
 /* ═══════════ Interface : modification d'une manche validée ═══════════ */
+/** Le même pavé qu'en jeu : on touche la mise ou les plis d'un joueur, puis le bon nombre. Ses bonus sont dessous. */
 function editorBody(api, game, draft) {
-  const R = draft.round, names = api.names(game), o = game.options;
-  draft.open = draft.open || {};
-  let h = destroyedRow(game, R, 'sk.edDestroyed');
-  h += names.map((n, i) => {
-    const e = R.e[i], s = SK.scoreEntry(e, R.cards, o), b = SK.bonusOf(e, o);
-    const open = draft.open[i];
-    return `<section class="card ed">
-      <div class="prow-main">${avatar(n)}<div class="prow-txt"><span class="prow-n">${esc(n)}</span><span class="prow-s">Total <span data-roll>${draft.after[i]}</span></span></div>
-        <span class="pts ${s.pts >= 0 ? 'pos' : 'neg'}" data-roll>${sign(s.pts)}</span></div>
-      <div class="ed-row"><span>Mise</span>${stepper({ value: e.bid, act: 'sk.ed', data: { i, k: 'bid' }, label: `Mise de ${n}`, max: R.cards })}</div>
-      <div class="ed-row"><span>Plis</span>${stepper({ value: e.tricks, act: 'sk.ed', data: { i, k: 'tricks' }, label: `Plis de ${n}`, max: R.cards })}</div>
-      ${o.wager ? `<div class="ed-row">${segmented([[0, 'Sans pari'], [10, 'Pari 10'], [20, 'Pari 20']], e.wager, 'sk.edWager', 'Pari de ' + n, { i })}</div>` : ''}
-      ${o.scoring === 'rascal' && o.cannonball ? `<div class="ed-row">${segmented([['chev', 'Chevrotine'], ['boul', 'Boulet']], e.shot, 'sk.edShot', 'Tir de ' + n, { i })}</div>` : ''}
-      <button class="disclose" data-act="sk.edOpen" data-i="${i}" aria-expanded="${!!open}">Bonus ${b ? '+' + b : ''}<span>${icon('chevron', 18)}</span></button>
-      ${open ? `<ul class="list sub">${SK.activeBonuses(o).map(bd =>
-        `<li class="prow"><div class="prow-main"><div class="prow-txt"><span class="prow-n">${bd.label}</span><span class="prow-s">${bd.unit}</span></div>
-        ${stepper({ value: e[bd.key] || 0, act: 'sk.edBonus', data: { i, k: bd.key }, label: bd.label, max: bd.max })}</div></li>`).join('')}</ul>` : ''}
-    </section>`;
+  const R = draft.round, names = api.names(game), o = game.options, { i, k } = draft.sel ||= { i: 0, k: 'bid' };
+  const cell = (n, e, x, key, label) => `<button class="kp-cell ${x === i && key === k ? 'on' : ''}" data-act="sk.edSel" data-i="${x}" data-k="${key}" aria-pressed="${x === i && key === k}" aria-label="${label} de ${esc(n)} : ${e[key]}"><small>${label}</small><b>${e[key]}</b></button>`;
+  const rows = names.map((n, x) => {
+    const e = R.e[x], { pts } = SK.scoreEntry(e, R.cards, o), b = SK.bonusOf(e, o);
+    return `<li class="kp-ed"><div class="row-txt"><span class="row-t">${esc(n)} <b class="${pts >= 0 ? 'pos' : 'neg'}" data-roll>${sign(pts)}</b></span>
+      <span class="row-s">Total <span data-roll>${draft.after[x]}</span>${b ? ` · bonus ${b}` : ''}</span></div>${cell(n, e, x, 'bid', 'Mise')}${cell(n, e, x, 'tricks', 'Plis')}</li>`;
   }).join('');
-  const st = trickStatus(game, R);
-  return { body: h, status: st };
+  const more = `${choices(game, R, i, names[i], true)}${SK.bonusCounts(R.e[i], o) ? bonusTiles(game, R.e[i], i, 'sk.edBonus') : ''}`.trim();
+  return { body: `<ul class="card list">${rows}</ul>${destroyedRow(game, R, 'sk.edDestroyed')}
+      ${more ? `<section class="section" data-key="more${i}"><h3 class="label">Bonus de ${esc(names[i])}</h3>${more}</section>` : ''}`,
+    pad: pad(R, i, k, 'sk.edKey'), status: trickStatus(game, R) };
 }
 
 /* ═══════════ Le module ═══════════ */
@@ -258,6 +244,7 @@ export default {
     const g = () => api.game();
     const R = () => g().rounds[g().cur];
     const changed = () => { api.save(); api.render(); };
+    const cycle = (e, k) => { e[k] = ((e[k] || 0) + 1) % (SK.BONUSES.find(b => b.key === k).max + 1); };
     const draftChanged = () => api.editorRefresh();
     return {
       'sk.step': d => {
@@ -287,16 +274,15 @@ export default {
       },
       'sk.bonusOpen': d => openBonusSheet(api, g(), +d.i),
       'sk.bonus': d => {
-        const e = R().e[d.i], { max } = SK.BONUSES.find(b => b.key === d.k);
-        e[d.k] = ((e[d.k] || 0) + 1) % (max + 1);
+        cycle(R().e[d.i], d.k);
         api.save(); openBonusSheet(api, g(), +d.i);
       },
       // Modification d'une manche validée (brouillon)
-      'sk.ed': d => { const dr = api.draft(), e = dr.round.e[d.i]; e[d.k] = Math.max(0, Math.min(dr.round.cards, e[d.k] + +d.d)); draftChanged(); },
-      'sk.edBonus': d => { clampBonus(api.draft().round.e[d.i], d.k, +d.d); draftChanged(); },
+      'sk.edSel': d => { api.draft().sel = { i: +d.i, k: d.k }; draftChanged(); },
+      'sk.edKey': d => { const dr = api.draft(), e = dr.round.e[dr.sel.i]; e[dr.sel.k] = +d.v; delete e.auto; draftChanged(); },
+      'sk.edBonus': d => { cycle(api.draft().round.e[d.i], d.k); draftChanged(); },
       'sk.edWager': d => { api.draft().round.e[d.i].wager = +d.v; draftChanged(); },
       'sk.edShot': d => { api.draft().round.e[d.i].shot = d.v; draftChanged(); },
-      'sk.edOpen': d => { const dr = api.draft(); dr.open = dr.open || {}; dr.open[d.i] = !dr.open[d.i]; draftChanged(); },
       'sk.edDestroyed': d => {
         const r = api.draft().round;
         r.destroyed = Math.max(0, Math.min(Math.min(SK.maxDestroyed(g().options), r.cards), (r.destroyed || 0) + +d.d)); draftChanged();

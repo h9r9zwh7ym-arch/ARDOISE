@@ -2,7 +2,8 @@
    À chaque manche : la mise et le résultat de chaque main (doublé, séparé, abandon, assurance). */
 import * as B from './scoring.js';
 import { RULES_HTML } from './rules-fr.js';
-import { esc, sign, avatar, segmented, icon, stepper, tic } from '../../core/ui.js';
+import { esc, sign, avatar, segmented, icon, stepper } from '../../core/ui.js';
+import { footer } from '../shared/entry.js';
 
 const OPTIONS = [
   { key: 'bank', label: 'Jetons au départ', type: 'choice', def: '1000',
@@ -63,8 +64,10 @@ function dealerRow(game, R, p) {
   return `<div class="card row-card dashed"><div class="prow-txt"><span class="prow-n">Le croupier avait un blackjack ?</span><span class="prow-s">Pour payer les assurances</span></div>
     ${segmented([[false, 'Non'], [true, 'Oui']], !!R.dealerBJ, 'bj.dealer', 'Blackjack du croupier', { p })}</div>`;
 }
-function statusOf(game, R) {
+/** `names` : pendant la manche, le bouton demande le premier résultat qui manque ; l'éditeur, lui, dit combien. */
+function statusOf(game, R, names = null) {
   const c = B.checkRound(R);
+  if (c.miss && names) return { ok: false, miss: `Résultat de ${esc(names[R.e.findIndex(e => e.hands.some(h => h.bet > 0 && !h.result))])}\u202f?` };
   if (!c.ok) return { ok: false, html: `${icon('alert', 18)}<span>${c.msg}</span>` };
   const total = Math.round(B.roundNets(R, game.options).reduce((a, b) => a + b, 0) * 10) / 10;
   return { ok: true, html: `${icon('check', 18)}<span>${total >= 0 ? `Les joueurs gagnent ${fmt(total)}` : `Le croupier gagne ${fmt(-total)}`} jetons</span>` };
@@ -72,7 +75,7 @@ function statusOf(game, R) {
 function betStatus(R) {
   const n = R.e.filter(e => (e.hands[0].bet || 0) > 0).length;
   return n ? { ok: true, html: `${icon('check', 18)}<span>${n} joueur${n > 1 ? 's' : ''} en jeu · ${R.e.reduce((s, e) => s + (e.hands[0].bet || 0), 0)} jetons misés</span>` }
-    : { ok: false, html: `${icon('alert', 18)}<span>Aucune mise</span>` };
+    : { ok: false, miss: 'Qui mise\u202f?' };
 }
 
 export default {
@@ -132,16 +135,14 @@ export default {
       return {
         title: `Manche ${game.cur + 1}`, sub: 'Les mises avant la distribution', right,
         body: `${head}<ul class="card list">${names.map((n, i) => betRow(game, R, i, n, 'bj', api.totals(game)[i])).join('')}</ul>`,
-        bar: `<div class="tally ${st.ok ? 'ok' : 'ko'}" id="bj-tally" role="status">${st.html}</div>
-          <button class="btn btn-primary" data-act="bj.step" data-v="results" ${st.ok ? '' : 'disabled'}>Cartes distribuées : résultats ${icon('next', 20)}</button>`
+        bar: footer(st, { id: 'bj-go', act: 'bj.step', data: 'data-v="results"', label: `Cartes distribuées : résultats ${icon('next', 20)}` })
       };
     }
-    const st = statusOf(game, R);
+    const st = statusOf(game, R, names);
     return {
       title: `Manche ${game.cur + 1}`, sub: `Blackjack payé ${game.options.payout || '3:2'}`, right,
       body: `${head}${dealerRow(game, R, 'bj')}<ul class="card list">${names.map((n, i) => resultRow(game, R, i, n, 'bj')).join('')}</ul>`,
-      bar: `<div class="tally ${st.ok ? 'ok' : 'ko'}" id="bj-tally" role="status">${st.html}</div>
-        <button class="btn btn-primary" data-act="bj.validate">Valider la manche${tic()}</button>`
+      bar: footer(st, { id: 'bj-go', act: 'bj.validate', label: 'Valider la manche', check: 'Vérifiez les mises' })
     };
   },
   editorBody(api, game, draft) {
@@ -159,7 +160,10 @@ export default {
     const redraw = p => { if (p === 'ed') api.editorRefresh(); else { api.save(); api.render(); } };
     const setBet = (p, i, v) => { roundOf(p).e[i].hands.forEach(h => { h.bet = Math.max(0, Math.min(100000, v)); }); redraw(p); };
     return {
-      'bj.step': d => { g().step = d.v; api.save(); api.render(); },
+      'bj.step': d => {
+        if (d.v === 'results' && !betStatus(g().rounds[g().cur]).ok) { api.shake('bj-go'); return; }
+        g().step = d.v; api.save(); api.render();
+      },
       'bj.betStep': d => { const e = roundOf(d.p).e[+d.i]; setBet(d.p, +d.i, (e.hands[0].bet || 0) + 5 * +d.d); },
       'bj.betSet': d => setBet(d.p, +d.i, +d.v),
       'bj.more': d => { more.add(`${d.p}${d.i}`); redraw(d.p); },
@@ -170,8 +174,7 @@ export default {
       'bj.ins': d => { const e = roundOf(d.p).e[+d.i]; e.insurance = !e.insurance; redraw(d.p); },
       'bj.dealer': d => { roundOf(d.p).dealerBJ = d.v === 'true'; redraw(d.p); },
       'bj.validate': () => {
-        const R = g().rounds[g().cur], v = B.checkRound(R);
-        if (!v.ok) { api.toast(v.msg); api.shake('bj-tally'); return; }
+        if (!B.checkRound(g().rounds[g().cur]).ok) { api.shake('bj-go'); return; }
         g().step = 'bets'; more.clear();
         api.finishRound(g());
       }

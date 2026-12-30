@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createStore, emptyDb, importLegacy, playerByName, migrate, parseBackup, KEY, LEGACY_KEY, BROKEN_KEY } from '../src/core/store.js';
+import { createStore, emptyDb, importLegacy, playerByName, migrate, parseBackup, KEY, LEGACY_KEY, BROKEN_KEY, backupState } from '../src/core/store.js';
+import { monthLabel } from '../src/core/ui.js';
 import { totals, ranking, winners, playerStats, played, recentPlayers } from '../src/core/scoring.js';
 import { getGame } from '../src/games/registry.js';
 import { shortDate } from '../src/core/ui.js';
@@ -141,4 +142,22 @@ test('Dates courtes : aujourd’hui, hier, jour de la semaine, puis date (avec l
   assert.equal(shortDate(new Date(2026, 9, 3).getTime(), now), '3 oct.');
   assert.equal(shortDate(new Date(2025, 9, 3).getTime(), now), '3 oct. 2025');
   assert.equal(shortDate(0, now), '');
+});
+
+test('Rappel de sauvegarde : après dix parties, une fois par mois au plus', () => {
+  const now = Date.UTC(2026, 11, 30), D = 864e5, db = emptyDb();
+  const jouer = (n, at) => { for (let k = 0; k < n; k++) db.games.push({ status: 'done', startedAt: at, endedAt: at }); };
+  jouer(9, now - 50 * D); db.games.push({ status: 'playing', startedAt: now });
+  assert.deepEqual(backupState(db, now), { at: 0, since: 9, due: false });
+  jouer(1, now - 40 * D);
+  assert.equal(backupState(db, now).due, true);
+  db.prefs.saveLater = now - 5 * D; assert.equal(backupState(db, now).due, false);
+  db.prefs.saveLater = now - 31 * D; assert.equal(backupState(db, now).due, true);
+  db.prefs.savedAt = now - 45 * D; assert.deepEqual(backupState(db, now), { at: now - 45 * D, since: 1, due: false });
+  db.prefs.savedAt = 'abîmé'; assert.equal(backupState(db, now).at, 0);
+});
+test('Le mois d’une partie, avec l’année si elle a changé', () => {
+  const now = new Date(2026, 11, 30).getTime();
+  assert.equal(monthLabel(new Date(2026, 11, 2).getTime(), now), 'Décembre');
+  assert.equal(monthLabel(new Date(2025, 2, 2).getTime(), now), 'Mars 2025');
 });
