@@ -1,7 +1,7 @@
 {
   "name": "Ardoise — carnet de scores",
   "short_name": "Ardoise",
-  "description": "Carnet de scores pour jeux de cartes : Skull King, et bientôt Skyjo, Jass, Président….",
+  "description": "Carnet de scores : Skull King, Skyjo, Jass, Président, Uno, Poker, Fléchettes, et un compteur libre pour tous les autres jeux.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

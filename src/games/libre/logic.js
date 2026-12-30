@@ -1,7 +1,7 @@
 /* Compteur libre — logique pure (testée) : pavé calculateur, fin de partie, statistiques.
    Une manche = les points de chaque joueur ; une case vide compte 0. */
 
-export const DEFAULTS = { name: '', winner: 'high', end: 'free', target: 100, rounds: 10, zeroSum: false };
+export const DEFAULTS = { name: '', count: 'points', winner: 'high', end: 'free', target: 100, goal: 5, rounds: 10, zeroSum: false, exact: false };
 const MAX_DIGITS = 6;      // 999 999 points au plus par nombre
 const MAX_LEN = 28;        // longueur d'une saisie (« 10+10+5-3… »)
 
@@ -11,12 +11,41 @@ export function cleanOptions(o = {}) {
   return {
     ...DEFAULTS, ...o,
     name: String(o.name || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20),
+    count: o.count === 'wins' ? 'wins' : 'points',
     winner: o.winner === 'low' ? 'low' : 'high',
     end: ['free', 'score', 'rounds'].includes(o.end) ? o.end : 'free',
     target: int(o.target, DEFAULTS.target),
+    goal: Math.min(int(o.goal, DEFAULTS.goal), 99),
     rounds: Math.min(int(o.rounds, DEFAULTS.rounds), 99),
-    zeroSum: !!o.zeroSum
+    zeroSum: !!o.zeroSum,
+    exact: !!o.exact
   };
+}
+
+/** Jeux connus, réglés d'avance. */
+export const MODELS = [
+  { name: 'Belote', options: { end: 'score', target: 1000 } },
+  { name: 'Tarot', options: { zeroSum: true } },
+  { name: 'Mölkky', options: { end: 'score', target: 50, exact: true } },
+  { name: '6 qui prend', options: { winner: 'low', end: 'score', target: 66 } },
+  { name: 'Rummikub', options: { zeroSum: true } },
+  { name: 'Pétanque', options: { end: 'score', target: 13 } },
+  { name: 'Billard', options: { count: 'wins' } }
+];
+
+export const isWins = o => (o || {}).count === 'wins';
+/** Score exact (Mölkky) : dépasser le score à atteindre fait retomber à la moitié. */
+export const isExact = o => !!o.exact && !isWins(o) && o.end === 'score' && o.winner !== 'low';
+export const fallTo = o => Math.floor(o.target / 2);
+export const after = (total, v, o) => (isExact(o) && total + v > o.target ? fallTo(o) : total + v);
+
+/** Points comptés à la manche `r` : ceux saisis, sauf quand un score exact est dépassé. */
+export function pointsAt(rounds, r, o) {
+  if (!isExact(o)) return roundPoints(rounds[r]);
+  const t = roundPoints(rounds[r]).map(() => 0);
+  let d = t;
+  for (let k = 0; k <= r; k++) d = roundPoints(rounds[k]).map((v, i) => { const to = after(t[i], v, o), x = to - t[i]; t[i] = to; return x; });
+  return d;
 }
 
 /** Valeur d'une saisie : « 12+5-3 » → 14, « -8 » → -8 ; vide ou « - » → null ; un opérateur final est ignoré. */

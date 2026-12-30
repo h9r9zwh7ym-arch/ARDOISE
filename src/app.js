@@ -23,7 +23,7 @@ import { installEdge } from './core/edge.js';
 import { fanHtml, seatFan, dealFan, installFan, gripFan, throwCard, catchCard } from './core/fan.js';
 import { shot, mute, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
 
-const VERSION = '4.1';
+const VERSION = '4.2';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
@@ -49,7 +49,13 @@ const namesOf = game => { const m = modOf(game), p = playerNamesOf(game); return
 const teamGame = game => { const m = modOf(game); return !!(m && m.sides && m.sides(game, playerNamesOf(game)).length !== game.playerIds.length); };
 // Nombre de joueurs autorisé (il peut dépendre de la variante choisie, ex. Jass)
 const rangeOf = (mod, options) => (typeof mod.players === 'function' ? mod.players(options || {}) : mod.players);
-const unitOf = (mod, n) => (mod.unit ? mod.unit(n) : (Math.abs(n) > 1 ? 'points' : 'point'));
+const unitOf = (mod, n, g) => (mod.unit ? mod.unit(n, g) : (Math.abs(n) > 1 ? 'points' : 'point'));
+// On note seulement qui gagne (Uno, Poker…) : le total compte des victoires
+const winsOf = (mod, g) => (typeof mod.wins === 'function' ? mod.wins(g) : !!mod.wins);
+// Ce que le gagnant affiche : son total, ou le résultat propre au jeu (Fléchettes : en combien de volées)
+const resultOf = (mod, g) => (mod.result ? mod.result(g) : null);
+// « manche », ou « volée » aux fléchettes
+const turnOf = (mod, g) => (mod.turn ? mod.turn(g) : 'manche');
 const modOf = game => getGame(game.gameId);
 // Nom affiché d'une partie : celui du jeu, ou celui choisi par les joueurs (compteur libre)
 const titleOf = g => { const m = modOf(g); return m ? (m.title ? m.title(g) : m.name) : '?'; };
@@ -307,7 +313,7 @@ page().addEventListener('scroll', () => {
 const plainScore = (mod, game) => isDrink(mod) || winnerMode(mod, game) === 'lowest';
 const tone = (mod, game, v) => (plainScore(mod, game) ? '' : v > 0 ? 'pos' : v < 0 ? 'neg' : '');
 /** Comment le classement écrit ses nombres. */
-const rankFmt = (mod, game) => ({ num, delta: v => (isDrink(mod) ? (v ? `+${num(v)}` : '') : sign(v)), tone: v => tone(mod, game, v), crown: !isDrink(mod) });
+const rankFmt = (mod, game) => ({ num, delta: v => (isDrink(mod) || winsOf(mod, game) ? (v ? `+${num(v)}` : '') : sign(v)), tone: v => tone(mod, game, v), crown: !isDrink(mod) });
 const roundsLabel = (mod, n, g) => (mod.roundsLabel ? mod.roundsLabel(n, g) : plural(n, 'manche', 'manches'));
 /** Le classement. `after(live)` le met en mouvement : après une manche validée (`animate`), ou après une manche
     modifiée si l'écran était déjà là (`live`). */
@@ -316,7 +322,7 @@ function rankCard(game, animate) {
   // colonne Total à la largeur du plus long total affiché (celui d'avant la manche compris) : la place libérée revient aux prénoms
   const tw = Math.max(2, ...rows.map(r => Math.max(num(r.total).length, animate ? num(r.total - r.delta).length : 0)));
   const fmt = rankFmt(mod, game);
-  const html = `<section class="section"><div class="section-h"><h2 class="label">${drink ? 'Gorgées' : 'Classement'}</h2><span class="label">Total</span></div>
+  const html = `<section class="section"><div class="section-h"><h2 class="label">${drink ? 'Gorgées' : 'Classement'}</h2><span class="label">${mod.totalLabel ? mod.totalLabel(game) : winsOf(mod, game) ? 'Victoires' : 'Total'}</span></div>
     <div class="card rank" style="--tw:${tw}">${rows.map(r => `
     <div class="rank-row ${r.rank === 1 ? 'first' : ''}" data-pi="${r.i}" data-key="r${r.i}"><div class="rr">
       <span class="rank-pos">${r.rank === 1 && n && !drink ? icon('crown', 20, 'role="img" aria-label="En tête"') : `<span>${r.rank}</span>`}</span>
@@ -352,15 +358,15 @@ function scoreSheet(game) {
   let h = '<table class="tbl"><thead><tr><th class="nm" scope="col"><span class="sr">Joueur</span></th>';
   for (let r = 0; r < n; r++) {
     const hd = mod.roundHead(game, r);
-    h += `<th scope="col"><button class="th-btn" data-act="edit" data-r="${r}" aria-label="Modifier la manche ${r + 1}">${hd.label}<small>${hd.sub}</small></button></th>`;
+    h += `<th scope="col"><button class="th-btn" data-act="edit" data-r="${r}" aria-label="Modifier la ${turnOf(mod, game)} ${r + 1}">${hd.label}<small>${hd.sub}</small></button></th>`;
   }
   h += '</tr></thead><tbody>';
   names.forEach((nm, i) => {
-    h += `<tr><td class="nm">${esc(nm)}</td>${pts.map(p => `<td class="${tone(mod, game, p[i])}">${isDrink(mod) && !p[i] ? '<span class="zero">·</span>' : plainScore(mod, game) ? p[i] : sign(p[i])}</td>`).join('')}</tr>`;
+    h += `<tr><td class="nm">${esc(nm)}</td>${pts.map(p => `<td class="${tone(mod, game, p[i])}">${(isDrink(mod) || winsOf(mod, game)) && !p[i] ? '<span class="zero">·</span>' : winsOf(mod, game) ? icon('crown', 18, 'role="img" aria-label="Gagne"') : plainScore(mod, game) ? p[i] : sign(p[i])}</td>`).join('')}</tr>`;
   });
   return `<section class="section"><div class="section-h"><h2 class="label">Feuille de score</h2></div>
     <div class="card pad"><div class="sheet-wrap">${h}</tbody></table></div>
-    <p class="hint" style="margin-top:8px">Touchez une manche pour la modifier.</p></div></section>`;
+    <p class="hint" style="margin-top:8px">Touchez une ${turnOf(mod, game)} pour la modifier.</p></div></section>`;
 }
 
 function gameRow(g) {
@@ -379,8 +385,9 @@ function gameRow(g) {
     val = `<span class="row-v">${num(t[w[0]])}</span>`;
   } else if (g.status === 'done') {
     const w = winners(mod, g), t = gameTotals(g);
+    const res = resultOf(mod, g);
     title = `${w.map(i => esc(names[i])).join(' et ')} ${w.length > 1 ? 'à égalité' : teamGame(g) ? 'gagnent' : 'gagne'}`;
-    val = `<span class="row-v">${num(t[w[0]])}</span>`;
+    val = `<span class="row-v">${num(res ? res.v : t[w[0]])}</span>`;
   } else title = 'En cours';
   return `<li data-key="${g.id}"><button class="row" data-act="open" data-id="${g.id}">
     <div class="row-txt"><span class="row-t wrap">${esc(titleOf(g))} · ${title}</span>
@@ -605,16 +612,17 @@ const SCREENS = {
     if (isDrink(mod)) {
       return { ...head,
         body: `${win('glass', `${esc(titleOf(g))} · ${roundsLabel(mod, g.rounds.length, g)}`, who,
-            `${tie ? 'ont' : 'a'} le plus bu · ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}`)}
-          ${rankCard(g, false).html}${filmHtml(played(g), roundWord(mod))}${tiles}${endCharts(g, p)}${scoreSheet(g)}`,
+            `${tie ? 'ont' : 'a'} le plus bu · ${num(t[w[0]])} ${unitOf(mod, t[w[0]], g)}`)}
+          ${rankCard(g, false).html}${filmHtml(played(g), roundWord(mod, g))}${tiles}${endCharts(g, p)}${scoreSheet(g)}`,
         after: () => { if (celebrate) play('verre'); }, bar: againBar('Rejouer') };
     }
-    const rk = rankCard(g, false), rivals = celebrate && !still() ? duelOf(rk.rows, { lowest: winnerMode(mod, g) === 'lowest' }) : null;
+    const res = resultOf(mod, g) || { v: t[w[0]], unit: unitOf(mod, t[w[0]], g) };
+    const rk = rankCard(g, false), rivals = celebrate && !still() && !mod.result ? duelOf(rk.rows, { lowest: winnerMode(mod, g) === 'lowest' }) : null;
     const body = `${win('crown', `${esc(titleOf(g))} · ${roundsLabel(mod, g.rounds.length, g)}`,
         tie ? who : `${who} <span class="win-g">${teamGame(g) ? 'gagnent' : 'gagne'}</span>`,
-        tie ? `Égalité à ${num(t[w[0]])} ${unitOf(mod, t[w[0]])}${mod.tieHint ? ` — ${mod.tieHint}` : ''}` : `<span class="win-pt">${num(t[w[0]])}</span> <span class="win-pu">${unitOf(mod, t[w[0]])}</span>`,
+        tie ? `Égalité à ${num(res.v)} ${res.unit}${mod.tieHint ? ` — ${mod.tieHint}` : ''}` : `${mod.result ? 'en ' : ''}<span class="win-pt">${num(res.v)}</span> <span class="win-pu">${res.unit}</span>`,
         celebrate && !rivals)}
-      ${champLinks(g)}${rk.html}${filmHtml(played(g), roundWord(mod))}${tiles}${endCharts(g, p)}${scoreSheet(g)}`;
+      ${champLinks(g)}${rk.html}${filmHtml(played(g), roundWord(mod, g))}${tiles}${endCharts(g, p)}${scoreSheet(g)}`;
     // la partie vient de finir : le duel ; sinon (égalité en tête, écran rouvert), le vainqueur est déjà là
     return { ...head, body, after: rivals ? () => duel(rivals, rk.rows, { names, ...rk.fmt }) : live => { if (celebrate) play('victoire'); rk.after(live); }, bar: againBar('Revanche') };
   },
@@ -812,7 +820,7 @@ function histStats(list, f) {
       const k = gameKey(g), e = byKey.get(k) || { label: titleOf(g), played: 0, wins: 0 };
       e.played++; if (w.includes(sideOf(g.playerIds.indexOf(f.player)))) e.wins++; byKey.set(k, e);
     }
-    if (f.game && !drink) {
+    if (f.game && !drink && !mod.noRecord && !winsOf(mod, g)) {
       const low = winnerMode(mod, g) === 'lowest';
       const sides = f.player ? [sideOf(g.playerIds.indexOf(f.player))] : t.map((_, i) => i);
       sides.forEach(i => { if (record === null || (low ? t[i] < record.v : t[i] > record.v)) record = { v: t[i], who: names[i] }; });
@@ -858,7 +866,7 @@ const chalkIcon = name => icon(name, 40).replace(/<(path|circle) /g, '<$1 pathLe
 const underline = name => `<span class="win-nm"><span class="win-tx">${esc(name)}</span><svg class="win-ul" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M1.5 6.6C24 4.4 58 3.5 98.5 5.2"/></svg></span>`;
 
 /* ═══════════════ Graphiques ═══════════════ */
-const roundWord = mod => { const w = roundsLabel(mod, 1).replace(/^1 /, ''); return w[0].toUpperCase() + w.slice(1); };
+const roundWord = (mod, g) => { const w = roundsLabel(mod, 1, g).replace(/^1 /, ''); return w[0].toUpperCase() + w.slice(1); };
 function endCharts(g, p) {
   const mod = modOf(g), names = namesOf(g), n = played(g);
   if (n < 1) return '';
@@ -867,10 +875,10 @@ function endCharts(g, p) {
   const cum = Array.from({ length: n + 1 }, (_, r) => totals(mod, g, r));   // un calcul par manche
   const series = names.map((name, i) => ({ name, values: cum.map(t => t[i]) }));
   const per = Array.from({ length: n }, (_, r) => mod.roundPoints(g, r)[focus]);
-  const rl = r => `${roundWord(mod)} ${r}`;
+  const rl = r => `${roundWord(mod, g)} ${r}`;
   return `<section class="section"><div class="section-h"><h2 class="label">${isDrink(mod) ? 'Gorgées au fil de la partie' : 'Évolution du score'}</h2></div>
       <div class="card pad">${lineChart({ id: 'ch-total', series, focus, animate, label: 'Score cumulé', roundLabel: rl })}</div></section>
-    ${n > 1 && mod.roundChart !== false ? `<section class="section"><div class="section-h"><h2 class="label">${roundWord(mod)}s de ${esc(names[focus])}</h2></div>
+    ${n > 1 && mod.roundChart !== false && !winsOf(mod, g) ? `<section class="section"><div class="section-h"><h2 class="label">${roundWord(mod, g)}s de ${esc(names[focus])}</h2></div>
       <div class="card pad">${barChart({ id: 'ch-rounds', values: per, polarity: !plainScore(mod, g), animate, roundLabel: rl })}</div></section>` : ''}`;
 }
 function playerPlaces(id) {
@@ -908,7 +916,7 @@ function renderEditor() {
   draft.after = totals(mod, preview);
   const { body, status, pad = '' } = mod.editorBody(api, g, draft);
   openSheet({
-    title: `Modifier la manche ${draft.r + 1}`,
+    title: `Modifier la ${turnOf(mod, g)} ${draft.r + 1}`,
     sub: [mod.roundHead(g, draft.r).long, 'les totaux seront recalculés'].filter(Boolean).join(' · '),
     body,
     foot: `<div class="tally ${status.ok ? 'ok' : 'ko'}" id="ed-tally" role="status">${status.html}</div>${pad}
@@ -985,20 +993,20 @@ function menuSheet() {
         <li><button class="row" data-act="rules" data-game="${g.gameId}">${icon('book')}<div class="row-txt"><span class="row-t">Règles du jeu</span></div></button></li>
         ${isFree(modOf(g)) ? '' : `<li><button class="row" data-act="share">${icon('share')}<div class="row-txt"><span class="row-t">Partager les scores</span></div></button></li>`}
         ${!done && (isFree(modOf(g)) || ((isDrink(modOf(g)) || manualOf(modOf(g), g)) && played(g))) ? `<li><button class="row" data-act="endGame">${icon('check')}<div class="row-txt"><span class="row-t">Terminer la partie</span></div></button></li>` : ''}
-        ${played(g) && !isFree(modOf(g)) ? `<li><button class="row" data-act="editList">${icon('edit')}<div class="row-txt"><span class="row-t">Modifier une manche</span></div></button></li>` : ''}
+        ${played(g) && !isFree(modOf(g)) ? `<li><button class="row" data-act="editList">${icon('edit')}<div class="row-txt"><span class="row-t">Modifier une ${turnOf(modOf(g), g)}</span></div></button></li>` : ''}
       </ul>
       <button class="btn btn-danger" data-act="deleteGame">${done ? 'Supprimer cette partie' : 'Abandonner la partie'}</button>`
   });
 }
 
 function editListSheet() {
-  const g = gameById(route.params.id), mod = modOf(g), names = namesOf(g);
+  const g = gameById(route.params.id), mod = modOf(g), names = namesOf(g), t = turnOf(mod, g), word = t[0].toUpperCase() + t.slice(1);
   const rows = Array.from({ length: played(g) }, (_, r) => r).reverse().map(r => {
     const pts = mod.roundPoints(g, r);
-    return `<li><button class="row" data-act="edit" data-r="${r}"><div class="row-txt"><span class="row-t">Manche ${r + 1}</span>
-      <span class="row-s">${names.map((n, i) => `${esc(n)} ${sign(pts[i])}`).join(' · ')}</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
+    return `<li><button class="row" data-act="edit" data-r="${r}"><div class="row-txt"><span class="row-t">${word} ${r + 1}</span>
+      <span class="row-s">${winsOf(mod, g) ? `${esc(names[pts.indexOf(1)] || '—')} gagne` : names.map((n, i) => `${esc(n)} ${mod.result ? num(pts[i]) : sign(pts[i])}`).join(' · ')}</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
   }).join('');
-  openSheet({ title: 'Modifier une manche', body: `<ul class="card list">${rows}</ul>` });
+  openSheet({ title: `Modifier une ${turnOf(mod, g)}`, body: `<ul class="card list">${rows}</ul>` });
 }
 
 function formatSheet() {
@@ -1118,8 +1126,8 @@ function champMenu() {
 }
 
 function shareText(g) {
-  const mod = modOf(g), names = namesOf(g), rows = ranking(mod, g);
-  return `${titleOf(g)} — ${progressOf(g).label}\n\n` + rows.map(r => `${r.rank}. ${names[r.i]} — ${num(r.total)} pts`).join('\n') + '\n\nAvec Ardoise';
+  const mod = modOf(g), names = namesOf(g), rows = ranking(mod, g), unit = v => (mod.result ? 'restants' : winsOf(mod, g) ? unitOf(mod, v, g) : 'pts');
+  return `${titleOf(g)} — ${progressOf(g).label}\n\n` + rows.map(r => `${r.rank}. ${names[r.i]} — ${num(r.total)} ${unit(r.total)}`).join('\n') + '\n\nAvec Ardoise';
 }
 
 /* ═══════════════ API offerte aux modules de jeu ═══════════════ */
@@ -1192,7 +1200,8 @@ function mainOption(o) {
   const lbl = `<h2 class="label"><label for="opt-${o.key}">${o.label}</label></h2>`;
   if (o.type === 'text') return `<section class="section" data-key="o-${o.key}">${lbl}
     <input class="field" id="opt-${o.key}" type="text" maxlength="${o.max || 20}" autocomplete="off" autocapitalize="sentences" enterkeyhint="done"
-      placeholder="${esc(o.placeholder || '')}" value="${esc(v || '')}" data-input="setOptText" data-k="${o.key}" data-enter="blurField"></section>`;
+      placeholder="${esc(o.placeholder || '')}" value="${esc(v || '')}" data-input="setOptText" data-k="${o.key}" data-enter="blurField">
+    ${o.models && !setup.template ? `<div class="models" role="group" aria-label="Jeux déjà réglés">${o.models.map(m => `<button class="chip ${v === m.name ? 'on' : ''}" data-act="setOptModel" data-v="${esc(m.name)}" aria-pressed="${v === m.name}">${esc(m.name)}</button>`).join('')}</div>` : ''}</section>`;
   if (o.type === 'number') return `<section class="section" data-key="o-${o.key}">${lbl}
     <div class="num-pick"><input class="field num" id="opt-${o.key}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done"
       value="${esc(v ?? '')}" data-input="setOptNum" data-k="${o.key}" data-enter="blurField">
@@ -1369,6 +1378,12 @@ on({
     const mod = getGame(setup.gameId), t = document.querySelector('.tb-title');   // titre en direct (« Autre jeu » → « Mölkky »)
     if (mod.title && t) t.textContent = mod.title({ options: { ...setup.options, name: String(v).trim() } });
   },
+  // un jeu connu : son nom et ses réglages d'un coup ; le toucher à nouveau efface tout
+  setOptModel: d => {
+    const mod = getGame(setup.gameId), m = mod.options.find(o => o.models).models.find(x => x.name === d.v);
+    setup.options = { ...mod.defaultOptions(), ...(setup.options.name === m.name ? {} : { name: m.name, ...m.options }) };
+    render();
+  },
   setOptNum: (v, el) => {
     const n = parseInt(String(v).replace(/\D/g, ''), 10);
     setup.options[el.dataset.k] = Number.isFinite(n) ? n : '';
@@ -1445,7 +1460,7 @@ on({
     const r = draft.r;
     g.rounds[r] = draft.round; draft = null;
     closeSheet(true);
-    roundEdited(g, `Manche ${r + 1} modifiée`, { tail: ' · totaux recalculés' });
+    roundEdited(g, `${turnOf(modOf(g), g) === 'manche' ? 'Manche' : 'Volée'} ${r + 1} modifiée`, { tail: ' · totaux recalculés' });
   },
   menu: menuSheet,
   hfGame: () => filterSheet('game'),
@@ -1704,7 +1719,7 @@ installFan(document);
 installGlass(document, tab => { if (!tab.classList.contains('on')) tab.click(); noClick(); });
 const film = installFilm(document.getElementById('view'), () => {
   const g = route.name === 'end' ? gameById(route.params.id) : null, mod = g && modOf(g);
-  return mod ? { frames: frames(mod, g), names: namesOf(g), word: roundWord(mod), ...rankFmt(mod, g) } : null;
+  return mod ? { frames: frames(mod, g), names: namesOf(g), word: roundWord(mod, g), ...rankFmt(mod, g) } : null;
 });
 on({ film: () => film.play() });
 installChartTips();

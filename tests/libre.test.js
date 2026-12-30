@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanOptions, evalExpr, isCalc, showExpr, press, roundPoints, makeRound, checkRound, balanceFor, isOver, stats } from '../src/games/libre/logic.js';
+import { cleanOptions, evalExpr, isCalc, showExpr, press, roundPoints, makeRound, checkRound, balanceFor, isOver, stats, MODELS } from '../src/games/libre/logic.js';
 import { getGame } from '../src/games/registry.js';
 import { totals, winners, playerStats } from '../src/core/scoring.js';
 
@@ -88,4 +88,30 @@ test('Partie complète : gagnant selon le réglage, fin au score, stats par nom 
   const ps = playerStats(db, getGame, 'a');
   assert.deepEqual(Object.keys(ps.byGame).sort(), ['libre:mölkky', 'libre:tarot']);
   assert.equal(ps.byGame['libre:tarot'].label, 'Tarot');
+});
+test('Score exact (Mölkky) : dépasser fait retomber à la moitié', () => {
+  const g = LI.setup({ id: 'g', gameId: 'libre', playerIds: ['a', 'b'], options: { name: 'Mölkky', end: 'score', target: 50, exact: true } });
+  [[45, 10], [8, 10], [25, 5]].forEach(pts => { g.rounds[g.cur].pts = pts; g.cur++; LI.prepareRound(g); });
+  assert.deepEqual(totals(LI, g, 2), [25, 20]);
+  assert.deepEqual(LI.roundPoints(g, 1), [-20, 10]);
+  assert.deepEqual(totals(LI, g), [50, 25]);
+  assert.equal(LI.isOver(g), true);
+});
+test('« Qui gagne » : une victoire par manche, fin au nombre de victoires', () => {
+  const g = LI.setup({ id: 'g', gameId: 'libre', playerIds: ['a', 'b'], options: { name: 'Billard', count: 'wins', end: 'score', goal: 2, winner: 'low' } });
+  [0, 1, 1].forEach(w => { g.rounds[g.cur].win = w; g.cur++; LI.prepareRound(g); });
+  assert.deepEqual(totals(LI, g), [1, 2]);
+  assert.equal(LI.isOver(g), true);
+  assert.deepEqual(winners(LI, g), [1]);
+  assert.equal(LI.describe(g.options), 'On note qui gagne · premier à 2');
+});
+test('Jeux déjà réglés : leurs réglages restent valides ; une ancienne partie se compte en points', () => {
+  for (const m of MODELS) {
+    const o = cleanOptions({ name: m.name, ...m.options });
+    assert.equal(o.name, m.name);
+    for (const [k, v] of Object.entries(m.options)) assert.equal(o[k], v, `${m.name} : ${k}`);
+  }
+  const old = { gameId: 'libre', status: 'done', playerIds: ['a', 'b'], options: { name: 'Uno', winner: 'low', end: 'free' }, rounds: [{ pts: [5, null] }], cur: 1 };
+  assert.deepEqual(totals(LI, old), [5, 0]);
+  assert.deepEqual(winners(LI, old), [1]);
 });
