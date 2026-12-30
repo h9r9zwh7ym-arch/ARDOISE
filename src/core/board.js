@@ -22,8 +22,8 @@ export function moves(before, after, { crown = true, first = false } = {}) {
 }
 
 const RING = '<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="20.25"/></svg>';
-/** Un total de second rang : 26 px, contre 30 px pour le premier. */
-const SMALL = 26 / 30;
+/** Un total de second rang : 26 px, contre 32 px pour le premier. */
+const SMALL = 26 / 32;
 const copy = (cls, html = '') => {
   const e = document.createElement('span');
   e.className = cls;

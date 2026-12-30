@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sameName, findPlayers, mergePlayers } from '../src/core/players.js';
+import { sameName, findPlayers, mergePlayers, hueOf, HUES } from '../src/core/players.js';
 import { emptyDb, playerByName } from '../src/core/store.js';
 import { getGame } from '../src/games/registry.js';
 
@@ -87,4 +87,14 @@ test('Skull King : corriger une manche au pavé', () => {
   act['sk.edSel']({ i: '2', k: 'tricks' }); act['sk.edKey']({ v: '2' });
   const out = m.editorBody(a, g, dr); assert.equal(out.status.ok, true); assert.doesNotMatch(out.body, /undefined/);
   assert.equal(g.rounds[2].e[1].tricks, 1);   // la partie ne change qu'à l'enregistrement
+});
+
+test('Une teinte par joueur : toutes différentes jusqu’à dix, stables, et l’équipe prend celle du premier', () => {
+  const ps = Array.from({ length: 12 }, (_, i) => ({ id: `p${i}`, name: `J${i}` })), all = ps.map(p => hueOf(ps, p.name));
+  assert.equal(new Set(all.slice(0, 10)).size, 10);
+  ps.splice(3, 1);                                        // une fiche s'en va : les autres gardent la leur
+  assert.deepEqual(ps.map(p => hueOf(ps, p.name)), all.filter((_, i) => i !== 3));
+  assert.equal(hueOf(ps, 'J1 et J2'), all[1]);
+  assert.equal(hueOf(ps, 'Inconnu'), null);
+  assert.ok(HUES.every(h => h < 25 || h > 60), 'l’ocre reste au meneur');
 });

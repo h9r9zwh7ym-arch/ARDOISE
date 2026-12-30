@@ -1,14 +1,14 @@
 /* Ardoise — coquille de l'application : navigation, écrans communs, modification des manches.
    Chaque jeu (src/games/<jeu>/) fournit sa logique de points et son écran de saisie. */
 import { createStore, playerByName, normName, uid, emptyDb, parseBackup, backupState } from './core/store.js';
-import { flatName, sameName, findPlayers, byName, metInGame, mergePlayers } from './core/players.js';
+import { flatName, sameName, findPlayers, byName, hueOf, metInGame, mergePlayers } from './core/players.js';
 import { played, totals, ranking, winners, playerStats, recentPlayers, lastPlayed, winnerMode } from './core/scoring.js';
 import { GAMES, getGame } from './games/registry.js';
 import { lineChart, barChart, placeChart, installChartTips } from './core/charts.js';
 import { champGames, standings, phase, defaultYear } from './core/championship.js';
 import { compare as faceToFace, opponents } from './core/compare.js';
 import {
-  on, installDispatcher, noClick, esc, sign, num, plural, icon, LOGO, avatar, toggle, segmented,
+  on, installDispatcher, noClick, esc, sign, num, plural, icon, LOGO, avatar, setHues, toggle, segmented,
   toast, openSheet, closeSheet, sheetOpen, shake, buzz, shortDate, monthLabel, warmDates, ask, run, setErrorHandler, fr, page, tic
 } from './core/ui.js';
 import { still, scene, settle, settleBig } from './core/motion.js';
@@ -23,12 +23,13 @@ import { installEdge } from './core/edge.js';
 import { fanHtml, seatFan, dealFan, installFan, gripFan, throwCard, catchCard } from './core/fan.js';
 import { shot, mute, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
 
-const VERSION = '4.0';
+const VERSION = '4.1';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
 const store = createStore(localStorage);
 let db = store.load();
+setHues(name => hueOf(db.players, name));
 let route = { name: 'home', params: {} };
 let setup = null;      // brouillon de nouvelle partie
 let draft = null;      // brouillon de modification de manche
@@ -488,7 +489,7 @@ const SCREENS = {
     let body = '';
     if (playing) {
       const mod = modOf(playing), rows = ranking(mod, playing), names = namesOf(playing), p = progressOf(playing);
-      const lead = isFree(mod) ? '' : !played(playing) ? '' : isDrink(mod) ? `${esc(names[rows[0].i])} a le plus bu` : `${esc(names[rows[0].i])} mène`;
+      const lead = isFree(mod) || !played(playing) ? '' : rows[1] && rows[1].rank === 1 ? 'Égalité en tête' : isDrink(mod) ? `${esc(names[rows[0].i])} a le plus bu` : `${esc(names[rows[0].i])} mène`;
       body += `<button class="resume" data-key="${playing.id}" data-act="go" data-to="game" data-id="${playing.id}">
         <span class="resume-k">Partie en cours</span>
         <span class="resume-main"><span class="resume-l"><span class="resume-t">${esc(titleOf(playing))}</span><span class="resume-s">${p.label}</span>
@@ -518,7 +519,7 @@ const SCREENS = {
     if (!setup) return SCREENS.home();
     if (!setup.gameId) {
       const li = e => `<li><button class="row" data-act="pickGame" data-g="${e.id}" ${e.t ? `data-t="${esc(e.t)}"` : ''}>
-          ${e.ic ? `<span class="row-ic">${icon(e.ic, 20)}</span>` : ''}<div class="row-txt"><span class="row-t">${esc(e.name)}</span><span class="row-s">${esc(e.tagline)}</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
+          <span class="row-ic ${e.ic === 'plus' ? '' : 'game'}">${icon(e.ic, 22)}</span><div class="row-txt"><span class="row-t">${esc(e.name)}</span><span class="row-s wrap">${esc(e.tagline)}</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
       const { soft, drink, other } = pickerEntries();
       return { title: 'Nouvelle partie', sub: 'Choisir un jeu', back: { to: 'home' },
         body: `<ul class="card list">${soft.map(li).join('')}${other ? li(other) : ''}</ul>
@@ -600,7 +601,7 @@ const SCREENS = {
           <div class="tiles">${s.tiles.map(x => `<div class="tile"><b>${x.v}</b><span>${x.l}</span></div>`).join('')}</div>${s.body || ''}`,
         after: () => { if (celebrate) play('verre'); }, bar: againBar('Rejouer') };
     }
-    const tiles = `<div class="tiles">${mod.endStats(g, names).map(s => `<div class="tile"><b>${s.v}</b><span>${s.l}</span></div>`).join('')}</div>`;
+    const tiles = `<div class="tiles">${mod.endStats(g, names).map(s => `<div class="tile"><b>${typeof s.v === 'number' ? num(s.v) : s.v}</b><span>${s.l}</span></div>`).join('')}</div>`;
     if (isDrink(mod)) {
       return { ...head,
         body: `${win('glass', `${esc(titleOf(g))} · ${roundsLabel(mod, g.rounds.length, g)}`, who,
@@ -1037,7 +1038,7 @@ function playerSheet(id) {
         <div class="tile"><b>${s.wins}</b><span>victoires</span></div><div class="tile"><b>${s.winRate} %</b><span>taux de victoire</span></div></div>
       ${s.drinkGames ? `<p class="hint">Jeux à boire : ${plural(s.sips, 'gorgée', 'gorgées')} sur ${plural(s.drinkGames, 'partie', 'parties')}.</p>` : ''}
       ${s.played > 1 ? `<section class="section"><h3 class="label">Places sur les dernières parties</h3>
-        <div class="card pad">${placeChart({ id: 'ch-places', points: playerPlaces(id), animate: true })}</div></section>` : ''}
+        <div class="card pad">${placeChart({ id: 'ch-places', points: playerPlaces(id), name: p.name, animate: true })}</div></section>` : ''}
       ${byGame.length ? `<section class="section"><h3 class="label">Par jeu</h3><div class="card pad bars">${byGame.map(([gid, v]) =>
         `<div class="bar-row"><span class="bar-l">${esc(v.label || (getGame(gid) || { name: gid }).name)}</span><span class="track"><i style="width:${v.wins / v.played * 100}%"></i></span><span class="num">${v.wins}/${v.played}</span></div>`).join('')}
         </div><p class="hint">Victoires / parties</p></section>` : ''}
@@ -1118,7 +1119,7 @@ function champMenu() {
 
 function shareText(g) {
   const mod = modOf(g), names = namesOf(g), rows = ranking(mod, g);
-  return `${titleOf(g)} — ${progressOf(g).label}\n\n` + rows.map(r => `${r.rank}. ${names[r.i]} — ${r.total} pts`).join('\n') + '\n\nAvec Ardoise';
+  return `${titleOf(g)} — ${progressOf(g).label}\n\n` + rows.map(r => `${r.rank}. ${names[r.i]} — ${num(r.total)} pts`).join('\n') + '\n\nAvec Ardoise';
 }
 
 /* ═══════════════ API offerte aux modules de jeu ═══════════════ */
@@ -1231,8 +1232,8 @@ function pickerEntries() {
   const last = {};
   db.games.forEach(g => { const k = gameKey(g); last[k] = Math.max(last[k] || 0, g.startedAt || 0); });
   const libre = getGame('libre');
-  const mods = GAMES.filter(m => m !== libre).map(m => ({ id: m.id, name: m.name, tagline: m.tagline, drink: isDrink(m), at: last[m.id] || 0 }));
-  const mine = libre ? (db.prefs.customGames || []).map(t => ({ id: 'libre', t: t.name, name: t.name, tagline: libre.describe(t.options),
+  const mods = GAMES.filter(m => m !== libre).map(m => ({ id: m.id, name: m.name, tagline: m.tagline, ic: m.icon, drink: isDrink(m), at: last[m.id] || 0 }));
+  const mine = libre ? (db.prefs.customGames || []).map(t => ({ id: 'libre', t: t.name, name: t.name, tagline: libre.describe(t.options), ic: libre.icon,
     at: Math.max(t.at || 0, last[`libre:${t.name.toLowerCase()}`] || 0) })) : [];
   const byRecency = (a, b) => b.at - a.at;
   return {
@@ -1331,6 +1332,7 @@ on({
     initSetupGame(d.g);
     if (d.g === 'libre') applyTemplate(d.t);
     render({ enter: true });
+    page().scrollTop = 0;   // la liste des jeux a pu être défilée
   },
   setupPick: d => { if (toggleSetupPlayer(d.id)) render(); },
   setupAll: () => { findQ = ''; whoSheet(); },

@@ -68,9 +68,9 @@ export function installDispatcher(root = document) {
 }
 
 export const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-/** Nombre à la française : virgule décimale (1037,5). */
-export const num = v => (Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10).replace('.', ','));
-export const sign = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + num(Math.abs(v));
+/** Nombre à la française : virgule décimale (1037,5) et vrai signe moins (−70). */
+export const num = v => (Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10).replace('.', ',')).replace('-', '−');
+export const sign = v => (v > 0 ? '+' : v < 0 ? '' : '±') + num(v);
 export const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 /** Typographie française : l'espace devant ? ! : ; » (et après «) devient insécable, le signe ne passe jamais seul à la ligne. */
 export const fr = s => String(s ?? '').replace(/ ([?!:;»])/g, '\u202f$1').replace(/« /g, '«\u202f');
@@ -121,6 +121,11 @@ const P = {
   mask: '<path d="M3 10.5h18M6.5 10.5l1.8-5.5h7.4l1.8 5.5"/><circle cx="8" cy="15.5" r="3"/><circle cx="16" cy="15.5" r="3"/><path d="M11 15.5h2"/>',
   rings: '<circle cx="9" cy="13.5" r="5.5"/><circle cx="15" cy="13.5" r="5.5"/><path d="M10.5 4.5l1.5-2 1.5 2-1.5 1.5z"/>',
   duo: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2.8 19.5c.6-3.2 2.6-5 5.2-5s4.6 1.8 5.2 5M10.8 19.5c.6-3.2 2.6-5 5.2-5s4.6 1.8 5.2 5"/>',
+  skull: '<path d="M12 3.5A7.5 7.5 0 0 0 4.5 11c0 2.5 1.2 4.2 3 5.3V19A1.5 1.5 0 0 0 9 20.5h6a1.5 1.5 0 0 0 1.5-1.5v-2.7c1.8-1.1 3-2.8 3-5.3A7.5 7.5 0 0 0 12 3.5z"/><circle cx="9" cy="11.5" r="1.2" fill="currentColor"/><circle cx="15" cy="11.5" r="1.2" fill="currentColor"/><path d="M10.4 20.3v-2.6M13.6 20.3v-2.6"/>',
+  grid: '<rect x="3.5" y="4" width="4.6" height="7" rx="1.2"/><rect x="9.7" y="4" width="4.6" height="7" rx="1.2"/><rect x="15.9" y="4" width="4.6" height="7" rx="1.2"/><rect x="3.5" y="13" width="4.6" height="7" rx="1.2"/><rect x="9.7" y="13" width="4.6" height="7" rx="1.2"/><rect x="15.9" y="13" width="4.6" height="7" rx="1.2"/>',
+  spade: '<path d="M12 3.5c2.5 3.4 7.5 5.6 7.5 9.6a3.8 3.8 0 0 1-6.6 2.5c.2 2 .9 3.5 2.1 4.9H9c1.2-1.4 1.9-2.9 2.1-4.9a3.8 3.8 0 0 1-6.6-2.5c0-4 5-6.2 7.5-9.6z"/>',
+  chip: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 3.5V8M12 16v4.5M3.5 12H8M16 12h4.5"/>',
+  pyramid: '<rect x="9.8" y="3.5" width="4.4" height="4.4" rx="1"/><rect x="6.7" y="9.8" width="4.4" height="4.4" rx="1"/><rect x="12.9" y="9.8" width="4.4" height="4.4" rx="1"/><rect x="3.6" y="16.1" width="4.4" height="4.4" rx="1"/><rect x="9.8" y="16.1" width="4.4" height="4.4" rx="1"/><rect x="16" y="16.1" width="4.4" height="4.4" rx="1"/>',
   moon: '<path d="M19.5 14.6A7.8 7.8 0 1 1 9.4 4.5a6.3 6.3 0 0 0 10.1 10.1z"/>'
 };
 export function icon(name, size = 22, extra = '') {
@@ -137,8 +142,16 @@ export const tic = () => (typeof HTMLInputElement !== 'undefined' && 'switch' in
 
 function dataAttrs(data) { return Object.entries(data).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' '); }
 
+/** La teinte de chacun, reprise partout (pastilles, graphiques) : app.js dit laquelle, en degrés, ou null. */
+let hueFor = () => null;
+export const setHues = f => { hueFor = f; };
+/** Attributs class et style d'un élément à la couleur de ce joueur (ou neutre si on ne le connaît pas). */
+export function tinted(cls, name, style = '') {
+  const h = name == null ? null : hueFor(name);
+  return `class="${cls}${h === null ? '' : ' hue'}" style="${h === null ? '' : `--h:${h};`}${style}"`;
+}
 export function avatar(name, cls = '') {
-  return `<span class="av ${cls}" aria-hidden="true">${esc(initial(name))}</span>`;
+  return `<span ${tinted(`av ${cls}`, name)} aria-hidden="true">${esc(initial(name))}</span>`;
 }
 
 /** Compteur − valeur + ; act reçoit data-d = -1 ou 1 et les data supplémentaires. fly : clé du nombre qui voyagera (live.js). */

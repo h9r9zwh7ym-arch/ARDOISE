@@ -80,6 +80,7 @@ function betStatus(R) {
 
 export default {
   id: 'blackjack',
+  icon: 'chip',
   name: 'Blackjack',
   tagline: 'Jetons face au croupier · 1 à 7 joueurs',
   players: { min: 1, max: 7 },

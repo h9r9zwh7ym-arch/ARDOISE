@@ -122,7 +122,7 @@ function fitCard(card, rules) {
   for (let e = card.closest('.deck'); e; e = e.offsetParent) top += e.offsetTop;   // sans l'animation d'entrée
   const room = innerHeight - bar.offsetHeight - (top - page().scrollTop) - (rules ? RULES : BELOW);
   if (card.offsetHeight > room) card.classList.add('tc-tight');
-  for (let size = 26; card.offsetHeight > room && size >= 18; size--) x.style.fontSize = `${size}px`;
+  for (let size = 25; card.offsetHeight > room && size >= 18; size--) x.style.fontSize = `${size}px`;
 }
 
 /** Ce que montre une partie : la carte, son numéro, et combien on en devine dessous (le paquet s'amincit à la fin). */
@@ -176,6 +176,7 @@ function roundScreen(api, game, fresh) {
 
 export default {
   id: 'tournee',
+  icon: 'glass',
   kind: 'drink',
   free: true,            // pas de score : l'écran de jeu est le paquet de cartes
   name: 'Tournée',

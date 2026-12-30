@@ -147,6 +147,7 @@ function diffStatus(game, R, step) {
 /* ═══════════ Le module ═══════════ */
 export default {
   id: 'jass',
+  icon: 'spade',
   name: 'Jass',
   tagline: 'Schieber, Coiffeur, Différenzler',
   players: o => (isTeam(o) ? { min: 4, max: 4 } : o.variant === 'deux' ? { min: 2, max: 2 } : { min: 3, max: 5 }),

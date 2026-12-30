@@ -74,6 +74,7 @@ function putschChip(game, R, p, names) {
 
 export default {
   id: 'president',
+  icon: 'podium',
   name: 'Président',
   tagline: 'Trou du cul · 2 à 10 joueurs',
   players: { min: 2, max: 10 },

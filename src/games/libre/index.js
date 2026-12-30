@@ -125,6 +125,7 @@ function editorBody(api, game, draft) {
 /* ═══════════ Le module ═══════════ */
 export default {
   id: 'libre',
+  icon: 'tally',
   name: 'Autre jeu',
   tagline: 'Compteur libre, pour tout jeu',
   players: { min: 1, max: 12 },

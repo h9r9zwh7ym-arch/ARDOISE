@@ -168,6 +168,7 @@ function answer(api, game, c) {
 
 export default {
   id: 'pyramide',
+  icon: 'pyramid',
   kind: 'drink',
   name: 'Pyramide',
   tagline: 'Bluff et mémoire · l’app distribue et arbitre',

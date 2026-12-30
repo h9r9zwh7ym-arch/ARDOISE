@@ -1,8 +1,7 @@
 /* Graphiques d'Ardoise, en SVG pur (sans bibliothèque).
-   Forme « mise en avant » : une seule série en couleur (ardoise / craie), les autres en gris,
-   pour garder la palette sobre. Un appui sur un nom met sa courbe en avant ; un appui sur le
+   Chaque courbe a la teinte de son joueur ; celle mise en avant est pleine, les autres s'effacent. Un appui sur un nom met sa courbe en avant ; un appui sur le
    graphique affiche les valeurs de la manche (info-bulle). */
-import { esc, num } from './ui.js';
+import { esc, num, tinted } from './ui.js';
 
 const W = 340;
 
@@ -42,15 +41,15 @@ export function lineChart({ id, series, focus = 0, animate = false, label = 'Tot
   return `<figure class="chart" id="${id}" data-chart="${id}">
     <figcaption class="sr">${esc(label)} : ${series.map(s => `${esc(s.name)} ${num(s.values[s.values.length - 1])}`).join(', ')}</figcaption>
     <div class="chart-legend" role="radiogroup" aria-label="Mettre en avant">${series.map((s, i) =>
-      `<button class="leg ${i === focus ? 'on' : ''}" role="radio" aria-checked="${i === focus}" data-act="chartFocus" data-chart="${id}" data-i="${i}"><i aria-hidden="true"></i>${esc(s.name)}</button>`).join('')}</div>
+      `<button ${tinted(`leg ${i === focus ? 'on' : ''}`, s.name)} role="radio" aria-checked="${i === focus}" data-act="chartFocus" data-chart="${id}" data-i="${i}"><i aria-hidden="true"></i>${esc(s.name)}</button>`).join('')}</div>
     <div class="chart-box">
     <svg viewBox="0 0 ${W} ${H}" class="chart-svg ${animate ? 'draw' : ''}" role="img" aria-label="${esc(label)} manche par manche">
       ${ticks.map(t => `<line class="grid ${t === 0 ? 'zero' : ''}" x1="${m.l}" x2="${W - m.r}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}"/>
         <text class="tick" x="${m.l - 6}" y="${(Y(t) + 4).toFixed(1)}" text-anchor="end">${compact(t)}</text>`).join('')}
       ${Array.from({ length: n + 1 }, (_, r) => r).filter(r => r % xEvery === 0 || r === n).map(r =>
         `<text class="tick" x="${X(r).toFixed(1)}" y="${H - 8}" text-anchor="middle">${r}</text>`).join('')}
-      ${order.map(i => `<path class="ln ${i === focus ? 'focus' : ''}" d="${path(series[i].values)}" style="--len:${len}"/>`).join('')}
-      <circle class="end" cx="${X(n).toFixed(1)}" cy="${Y(fEnd).toFixed(1)}" r="4.5"/>
+      ${order.map(i => `<path ${tinted(`ln ${i === focus ? 'focus' : ''}`, series[i].name, `--len:${len}`)} d="${path(series[i].values)}"/>`).join('')}
+      <circle ${tinted('end', f.name)} cx="${X(n).toFixed(1)}" cy="${Y(fEnd).toFixed(1)}" r="4.5"/>
       <text class="end-l" x="${(X(n) + 9).toFixed(1)}" y="${(Y(fEnd) + 4).toFixed(1)}">${esc(f.name.length > 9 ? f.name.slice(0, 8) + '…' : f.name)}</text>
       <line class="cross" x1="0" x2="0" y1="${m.t}" y2="${H - m.b}" visibility="hidden"/>
       <rect class="hit" x="${m.l - 10}" y="0" width="${W - m.l - m.r + 20}" height="${H}" data-chart-hit="${id}"/>
@@ -97,7 +96,7 @@ export function barChart({ id, values, polarity = true, animate = false, roundLa
 /**
  * Places obtenues sur les dernières parties (1 en haut). points : [{ place, of, label }].
  */
-export function placeChart({ id, points, animate = false }) {
+export function placeChart({ id, points, name = null, animate = false }) {
   const H = 132, m = { l: 34, r: 12, t: 12, b: 14 };
   const maxPlace = Math.max(2, ...points.map(p => p.of));
   const n = points.length;
@@ -108,8 +107,8 @@ export function placeChart({ id, points, animate = false }) {
   return `<div class="chart-box"><svg viewBox="0 0 ${W} ${H}" class="chart-svg ${animate ? 'draw' : ''}" role="img" aria-label="Places sur les ${n} dernières parties : ${points.map(p => p.place).join(', ')}">
     ${ticks.map(t => `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}"/>
       <text class="tick" x="${m.l - 6}" y="${(Y(t) + 4).toFixed(1)}" text-anchor="end">${t === 1 ? '1er' : t + 'e'}</text>`).join('')}
-    ${n > 1 ? `<path class="ln" d="${points.map((p, k) => `${k ? 'L' : 'M'}${X(k).toFixed(1)},${Y(p.place).toFixed(1)}`).join('')}" style="--len:${W * 2}"/>` : ''}
-    ${points.map((p, k) => `<circle class="dot ${p.place === 1 ? 'win' : ''}" cx="${X(k).toFixed(1)}" cy="${Y(p.place).toFixed(1)}" r="${p.place === 1 ? 5.5 : 4.5}" style="--i:${k}"/>`).join('')}
+    ${n > 1 ? `<path ${tinted('ln solo', name, `--len:${W * 2}`)} d="${points.map((p, k) => `${k ? 'L' : 'M'}${X(k).toFixed(1)},${Y(p.place).toFixed(1)}`).join('')}"/>` : ''}
+    ${points.map((p, k) => `<circle ${tinted(`dot ${p.place === 1 ? 'win' : ''}`, name, `--i:${k}`)} cx="${X(k).toFixed(1)}" cy="${Y(p.place).toFixed(1)}" r="${p.place === 1 ? 5.5 : 4.5}"/>`).join('')}
     <rect class="hit" x="0" y="0" width="${W}" height="${H}" data-chart-hit="${id}"/>
   </svg><div class="tip" role="status" hidden></div></div>`;
 }

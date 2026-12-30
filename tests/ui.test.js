@@ -1,7 +1,7 @@
 /* Les touchers : celui qui a déjà servi (passer une scène, tirer une carte) ne déclenche rien d'autre en se levant. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { on, installDispatcher, noClick, tic, stepper, toggle } from '../src/core/ui.js';
+import { on, installDispatcher, noClick, tic, stepper, toggle, num, sign } from '../src/core/ui.js';
 
 /** Un écran réduit à un bouton, et une horloge qu'on avance à la main. */
 function screen(t) {
@@ -83,4 +83,8 @@ test('avec un interrupteur iOS et un écran tactile, compteurs et interrupteurs 
   assert.match(tic(), /aria-hidden="true".*type="checkbox" switch.*tabindex="-1"/);
   assert.equal(stepper({ value: 1, act: 'x' }).split('class="tic"').length, 3);
   assert.ok(toggle(true, 'x').includes('class="tic"'));
+});
+
+test('Un seul signe moins, le vrai, dans les totaux comme dans les écarts', () => {
+  assert.deepEqual([num(-70), num(-3.25), num(12), sign(-20), sign(20), sign(0)], ['−70', '−3,2', '12', '−20', '+20', '±0']);
 });

@@ -3,7 +3,7 @@
    - interface : saisie de la manche au pavé (un toucher par joueur : la mise, puis les plis), modification d'une manche validée. */
 import * as SK from './scoring.js';
 import { RULES_HTML } from './rules-fr.js';
-import { esc, sign, plural, stepper, segmented, icon, tic } from '../../core/ui.js';
+import { esc, num, sign, plural, stepper, segmented, icon, tic } from '../../core/ui.js';
 import { reveal } from '../shared/entry.js';
 
 const FORMATS = [
@@ -53,7 +53,7 @@ function entryRow(game, R, i, name, step, total, on) {
   const e = R.e[i], o = game.options, v = e[step];
   let sub, bonus = '';
   if (step === 'bid') {
-    sub = [`Total ${total}`, dealerOf(game, game.cur) === i && 'donne', o.wager && e.wager > 0 && `Pari ${e.wager}`,
+    sub = [`Total ${num(total)}`, dealerOf(game, game.cur) === i && 'donne', o.wager && e.wager > 0 && `Pari ${e.wager}`,
       o.scoring === 'rascal' && o.cannonball && e.shot === 'boul' && 'Boulet'].filter(Boolean).join(' · ');
   } else {
     const p = v === null ? null : SK.scoreEntry(e, R.cards, o).pts, b = SK.bonusOf(e, o);
@@ -168,6 +168,7 @@ function editorBody(api, game, draft) {
 /* ═══════════ Le module ═══════════ */
 export default {
   id: 'skull-king',
+  icon: 'skull',
   name: 'Skull King',
   tagline: 'Plis et paris de pirates · 2 à 8 joueurs',
   players: { min: 2, max: 8 },

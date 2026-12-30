@@ -31,9 +31,9 @@ const closerRow = (R, p, names) => `<div class="roles one" style="${fit(names)}"
 
 function subOf(R, i, total, cards = 0) {
   const v = R.scores[i];
-  if (typeof v !== 'number') return `Total ${total}`;
-  if (R.closer === i && isFull(R) && SJ.isDoubled(R)) return `<b class="neg">Doublé : ${v} → ${v * 2}</b> · Total ${total + v * 2}`;
-  return `Total ${total} → <b>${minus(total + v)}</b>${cards ? ` · ${plural(cards, 'carte', 'cartes')}` : ''}`;
+  if (typeof v !== 'number') return `Total ${minus(total)}`;
+  if (R.closer === i && isFull(R) && SJ.isDoubled(R)) return `<b class="neg">Doublé : ${v} → ${v * 2}</b> · Total ${minus(total + v * 2)}`;
+  return `Total ${minus(total)} → <b>${minus(total + v)}</b>${cards ? ` · ${plural(cards, 'carte', 'cartes')}` : ''}`;
 }
 
 const key = (k, label, cls = '', aria = '') => `<button class="kp-k ${cls}" data-act="sj.key" data-k="${k}" ${aria ? `aria-label="${aria}"` : ''}>${label}${tic()}</button>`;
@@ -71,7 +71,7 @@ function roundScreen(api, game) {
 /* ═══════════ Modification d'une manche validée (clavier du téléphone) ═══════════ */
 function edSub(R, i, total) {
   const v = R.scores[i];
-  return R.closer === i && isFull(R) && SJ.isDoubled(R) ? `<b class="neg">Doublé : ${v} → ${v * 2}</b>` : `Total ${total}`;
+  return R.closer === i && isFull(R) && SJ.isDoubled(R) ? `<b class="neg">Doublé : ${v} → ${v * 2}</b>` : `Total ${minus(total)}`;
 }
 function statusOf(round) {
   const c = SJ.checkRound(round);
@@ -92,6 +92,7 @@ function editorBody(api, game, draft) {
 /* ═══════════ Le module ═══════════ */
 export default {
   id: 'skyjo',
+  icon: 'grid',
   name: 'Skyjo',
   tagline: 'Le plus petit score gagne · 2 à 8 joueurs',
   players: { min: 2, max: 8 },

@@ -33,6 +33,7 @@ function statusOf(R) {
 
 export default {
   id: 'menteur',
+  icon: 'mask',
   name: 'Menteur',
   tagline: 'Le bluff · le moins de cartes gagne',
   players: { min: 2, max: 10 },

@@ -67,6 +67,7 @@ function roundScreen(api, game) {
 
 export default {
   id: 'purple',
+  icon: 'cards',
   kind: 'drink',
   name: 'Purple',
   tagline: 'Rouge, noir ou purple ? · l’app tire les cartes',

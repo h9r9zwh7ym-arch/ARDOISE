@@ -17,6 +17,20 @@ export function findPlayers(players, q) {
 
 export const byName = (a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' });
 
+/* Une teinte par joueur, en degrés, les plus éloignées d'abord. Pas d'ocre : il est réservé à celui qui mène. */
+export const HUES = [210, 345, 165, 270, 15, 130, 310, 190, 240, 80];
+/** La teinte de ce joueur, ou d'une équipe (« Léa et Hugo » : celle du premier). Qui n'en a pas reçoit la moins portée, et la garde. */
+export function hueOf(players, name) {
+  const p = players.find(x => x.name === name) || players.find(x => x.name === String(name).split(' et ')[0]);
+  if (!p) return null;
+  const ok = x => Number.isInteger(x.hue) && x.hue >= 0 && x.hue < HUES.length;
+  if (!ok(p)) {
+    const worn = HUES.map((_, h) => players.filter(x => ok(x) && x.hue === h).length);
+    players.filter(x => !ok(x)).forEach(x => { x.hue = worn.indexOf(Math.min(...worn)); worn[x.hue]++; });
+  }
+  return HUES[p.hue];
+}
+
 /** Ont-ils déjà joué l'un contre l'autre ? Alors ce sont deux personnes. */
 export const metInGame = (db, a, b) => db.games.some(g => g.playerIds.includes(a) && g.playerIds.includes(b));
 
