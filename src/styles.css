@@ -593,7 +593,7 @@ button:has(> .tic) { position: relative; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes knock { 30% { transform: scale(1.09) rotate(-2.5deg); } }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: 0s !important; transition-delay: 0s !important; }   /* 0 s, pas .01ms : sinon une taille changée puis mesurée aussitôt rend l'ancienne */
 }
 
 /* ═══ Saisie d'un score (Skyjo) ═══ */
@@ -916,6 +916,11 @@ button:has(> .tic) { position: relative; }
 .tc-sec.held .tc-sec-h { visibility: hidden; }
 .tc-sec.held .tc-sec-q { visibility: visible; }
 @media (prefers-reduced-motion: reduce) { .tc-timer.run .tc-tb { animation: none; transform: scaleX(1); } }
+/* « Et si… ? » : la suite se dévoile d'un toucher, et reste */
+.tc-suite { min-height: 96px; touch-action: pan-y; }
+.tc-suite.held { border-color: var(--accent); }
+.tc-suite.held .tc-sec-q { animation: rise .4s cubic-bezier(.2, .8, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .tc-suite.held .tc-sec-q { animation: none; } }
 /* carte longue sur petit écran (fitCard) : tout se resserre */
 .tc.tc-tight { gap: 10px; padding: 18px 18px 16px; min-height: 0; }
 .tc-tight .tc-h { display: none; }

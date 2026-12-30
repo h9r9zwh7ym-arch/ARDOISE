@@ -4,15 +4,18 @@
    game (mini-jeu), virus (règle qui dure quelques cartes, avec sa fin), most (qui de nous ?),
    tod (action ou vérité), prefer (tu préfères), debat, filtre (sans filtre), dix (c'est un 10),
    para (paranoïa), chrono (7 secondes), ouinon, flag (red flag), podium, balance, intrus,
+   curseur (de 0 à 10), twist (et si… ?), phrase (finis la phrase), souvenir (une carte d'une soirée passée, memory.js),
    couple (nous deux), deux (qui de nous deux ?), couette (sous la couette).
    Pas de cartes « bateau » (boire de la main gauche, finir ses phrases par « capitaine »…) :
    chaque carte doit faire raconter, débattre ou rire de quelque chose qui vous concerne.
-   Ce fichier contient la catégorie « Soirée » ; les autres sont dans packs.js, talk.js, mini.js, tabou.js et couple.js. */
+   Ce fichier contient la catégorie « Soirée » ; les autres sont dans packs.js, talk.js, mini.js, fache.js, tabou.js, interdit.js et couple.js. */
 import { MORE } from './packs.js';
 import { TALK } from './talk.js';
 import { MINI } from './mini.js';
 import { COUPLE } from './couple.js';
 import { TABOU } from './tabou.js';
+import { FACHES } from './fache.js';
+import { INTERDIT } from './interdit.js';
 
 export const TYPES = {
   all: 'Tout le monde', never: 'Je n’ai jamais', vote: 'Vote', duel: 'Duel', dare: 'Défi',
@@ -20,6 +23,7 @@ export const TYPES = {
   most: 'Qui pourrait…', tod: 'Action ou vérité',
   debat: 'Débat', filtre: 'Sans filtre', dix: 'C’est un 10', para: 'Paranoïa', chrono: '7 secondes',
   ouinon: 'Oui ou non', flag: 'Red flag', podium: 'Podium', balance: 'Balance', intrus: 'L’intrus',
+  curseur: 'Le curseur', twist: 'Et si… ?', phrase: 'Finis la phrase', souvenir: 'Souvenir',
   couple: 'Nous deux', deux: 'Qui de nous deux ?', couette: 'Sous la couette'
 };
 
@@ -31,8 +35,9 @@ export const PACKS = [
   { id: 'av', group: 'Classiques', name: 'Action ou vérité', desc: 'Répondre, relever le défi, ou boire', icon: 'star' },
   { id: 'chrono', group: 'Classiques', name: '7 secondes', desc: 'Trois réponses avant la fin du chrono', icon: 'timer' },
   { id: 'intrus', group: 'Classiques', name: 'L’intrus', desc: 'Un mot secret, un imposteur, un vote · dès 3 joueurs', icon: 'mask' },
-  { id: 'hot', group: 'Classiques', name: 'Coquin', desc: 'Séduction, sexe et confidences', icon: 'flame', hot: true },
   { id: 'debat', group: 'Pour débattre', name: 'Débat', desc: 'Pour ou contre ? La minorité doit convaincre', icon: 'scale' },
+  { id: 'fache', group: 'Pour débattre', name: 'Sujets qui fâchent', desc: 'Politique, justice, religion, argent : tout le monde a un avis', icon: 'alert' },
+  { id: 'twist', group: 'Pour débattre', name: 'Et si… ?', desc: 'Tu décides… puis un rebondissement change tout', icon: 'again' },
   { id: 'prefer', group: 'Pour débattre', name: 'Tu préfères', desc: 'Des dilemmes impossibles, à justifier', icon: 'split' },
   { id: 'flag', group: 'Pour débattre', name: 'Red flag', desc: 'Rédhibitoire ou pas ? La minorité se défend', icon: 'flag' },
   { id: 'dix', group: 'Pour débattre', name: 'C’est un 10, mais…', desc: 'Le partenaire parfait, à un détail près', icon: 'heart' },
@@ -41,7 +46,10 @@ export const PACKS = [
   { id: 'para', group: 'Drama', name: 'Paranoïa', desc: 'Question secrète, réponse à voix haute · dès 3 joueurs', icon: 'eye' },
   { id: 'balance', group: 'Drama', name: 'Balance', desc: 'Les dossiers sortent, sauf si on paie', icon: 'megaphone' },
   { id: 'podium', group: 'Drama', name: 'Podium', desc: 'Un joueur classe ses amis, sans appel · dès 4 joueurs', icon: 'podium' },
-  { id: 'tabou', group: 'Drama', name: 'Tabou', desc: 'Sexe, argent, mort, trahison : tout ce qu’on tait', icon: 'flame', hot: true },
+  { id: 'hot', group: 'Interdit', name: 'Coquin', desc: 'Séduction, sexe et confidences', icon: 'flame', hot: true },
+  { id: 'cru', group: 'Interdit', name: 'Sans pudeur', desc: 'Le sexe avec les mots crus', icon: 'flame', hot: true },
+  { id: 'tabou', group: 'Interdit', name: 'Tabou', desc: 'Trahison, argent, mort : tout ce qu’on tait', icon: 'chat', hot: true },
+  { id: 'noir', group: 'Interdit', name: 'Humour noir', desc: 'La mort, le malheur, et on en rit quand même', icon: 'mask', hot: true },
   { id: 'nous', group: 'Couple', name: 'Nous deux', desc: 'À deux : les questions qui comptent vraiment', icon: 'rings' },
   { id: 'deux', group: 'Couple', name: 'Qui de nous deux ?', desc: 'À deux : chacun pointe, puis on en parle', icon: 'duo' },
   { id: 'couette', group: 'Couple', name: 'Sous la couette', desc: 'À deux : envies, fantasmes et défis', icon: 'moon', hot: true }
@@ -279,4 +287,4 @@ const SOIREE = [
 ];
 
 /** Toutes les cartes : « Soirée » (sans champ p) puis les autres jeux. */
-export const CARDS = [...SOIREE, ...MORE, ...TALK, ...MINI, ...TABOU, ...COUPLE];
+export const CARDS = [...SOIREE, ...MORE, ...TALK, ...MINI, ...FACHES, ...TABOU, ...INTERDIT, ...COUPLE];

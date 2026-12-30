@@ -1,0 +1,168 @@
+/* Jeux de « Tournée » qui lancent de longues discussions — textes originaux écrits pour Ardoise.
+   « Sujets qui fâchent » : politique, justice, religion, argent, morale. Les affirmations viennent de tous les bords,
+   souvent par paires opposées : le jeu ne prend jamais parti, et ne vise aucun groupe de personnes.
+     curseur : x = une affirmation ; chacun la note de 0 à 10, les deux plus éloignés s'affrontent (dès 3 joueurs).
+     debat avec CAMP : on défend le contraire de ce qu'on pense.
+   « Et si… ? » : x = un dilemme (oui ou non), y = le rebondissement, dévoilé après le vote. */
+const CU = (id, x) => ({ id, p: 'fache', t: 'curseur', x });
+const DB = (id, x) => ({ id, p: 'fache', t: 'debat', x });
+const CAMP = 'À contre-camp ! Pouce en haut ou en bas, puis chacun défend pendant 30 secondes le contraire de ce qu’il pense. Le moins convaincant boit {s}.';
+const CC = (id, x) => ({ id, p: 'fache', t: 'debat', x, r: CAMP });
+const F = (id, x) => ({ id, p: 'fache', t: 'filtre', x });
+const Q = (id, x) => ({ id, p: 'fache', t: 'most', x });
+const P = (id, a, b, q) => ({ id, p: 'fache', t: 'prefer', a, b, ...(q ? { q } : {}) });
+const TW = (id, x, y) => ({ id, p: 'twist', t: 'twist', x, y });
+
+const FACHE = [
+  /* ─── Le curseur ─── */
+  CU('ff01', 'Un bon citoyen doit désobéir à une loi qu’il trouve injuste.'),
+  CU('ff02', 'Un pays a parfaitement le droit de choisir qui il laisse entrer.'),
+  CU('ff03', 'Les frontières n’ont aucune justification morale.'),
+  CU('ff04', 'Les riches paient déjà bien assez d’impôts.'),
+  CU('ff05', 'Quand on veut, on peut.'),
+  CU('ff06', 'Le mérite n’existe pas : tout est question de naissance et de chance.'),
+  CU('ff07', 'La justice est trop gentille avec les criminels.'),
+  CU('ff08', 'La police a trop de pouvoir.'),
+  CU('ff09', 'La prison ne répare rien : elle nous rassure.'),
+  CU('ff10', 'Certains crimes méritent la peine de mort.'),
+  CU('ff11', 'Le peuple devrait voter sur absolument tout.'),
+  CU('ff12', 'Le peuple se trompe souvent : il faudrait le faire voter moins.'),
+  CU('ff13', 'Il faudrait réussir un test de connaissances pour avoir le droit de voter.'),
+  CU('ff14', 'On peut rire de tout, et avec tout le monde.'),
+  CU('ff15', 'On ne peut plus rien dire.'),
+  CU('ff16', 'On ne devrait plus écouter un artiste qui a commis un crime.'),
+  CU('ff17', 'La religion fait plus de mal que de bien.'),
+  CU('ff18', 'Une société sans religion perd quelque chose d’essentiel.'),
+  CU('ff19', 'Les écoles privées devraient être interdites.'),
+  CU('ff20', 'Un service militaire ou civil devrait être obligatoire, pour tout le monde.'),
+  CU('ff21', 'Je me battrais pour mon pays.'),
+  CU('ff22', 'Le patriotisme, c’est surtout une façon de se croire supérieur.'),
+  CU('ff23', 'Toutes les drogues devraient être légales, et vendues en pharmacie.'),
+  CU('ff24', 'Sans contrainte, l’écologie restera du vent.'),
+  CU('ff25', 'Nos petits gestes pour la planète ne servent à rien tant que les gros pollueurs ne bougent pas.'),
+  CU('ff26', 'Dans cent ans, manger de la viande paraîtra barbare.'),
+  CU('ff27', 'Le nucléaire est une chance pour le climat.'),
+  CU('ff28', 'Chacun devrait recevoir un revenu de base, qu’il travaille ou non.'),
+  CU('ff29', 'Celui qui pourrait travailler et ne le fait pas ne devrait rien toucher.'),
+  CU('ff30', 'Sans grève, on n’obtient jamais rien.'),
+  CU('ff31', 'Le féminisme est allé trop loin.'),
+  CU('ff32', 'Le féminisme n’est pas encore allé assez loin.'),
+  CU('ff33', 'Les quotas sont injustes, mais nécessaires.'),
+  CU('ff34', 'Payer l’addition parce qu’on est l’homme, c’est de la galanterie, pas du sexisme.'),
+  CU('ff35', 'Des caméras partout ne gênent que ceux qui ont quelque chose à cacher.'),
+  CU('ff36', 'Mieux vaut dix coupables en liberté qu’un innocent en prison.'),
+  CU('ff37', 'Se venger, c’est parfois la seule justice possible.'),
+  CU('ff38', 'Voler une grande enseigne, ce n’est pas vraiment voler.'),
+  CU('ff39', 'Un dirigeant autoritaire mais efficace vaut mieux qu’une démocratie qui n’avance pas.'),
+  CU('ff40', 'Un pays neutre est un pays qui se cache.'),
+  CU('ff41', 'Les animaux devraient avoir les mêmes droits que nous.'),
+  CU('ff42', 'Les gens de droite sont plus réalistes, ceux de gauche plus généreux.'),
+
+  /* ─── Débats ─── */
+  DB('ff43', 'La fortune d’une seule personne devrait être plafonnée par la loi.'),
+  DB('ff44', 'Un employeur a le droit de licencier quelqu’un pour ce qu’il publie sur ses réseaux.'),
+  DB('ff45', 'Porter l’enfant d’un autre couple, contre de l’argent, devrait être autorisé.'),
+  DB('ff46', 'Un homme devrait avoir son mot à dire sur un avortement qui le concerne.'),
+  DB('ff47', 'On devrait pouvoir voter dès 16 ans.'),
+  DB('ff48', 'Après 80 ans, on devrait repasser son permis tous les ans.'),
+  DB('ff49', 'Les signes religieux n’ont pas leur place au travail.'),
+  DB('ff50', 'Une amende devrait dépendre du salaire de celui qui la paie.'),
+  DB('ff51', 'Les parents devraient répondre des délits de leurs enfants mineurs.'),
+  DB('ff52', 'Les politiciens ne sont pas pires que nous : ils nous ressemblent.'),
+  DB('ff53', 'Un pays riche a le devoir d’accueillir ceux qui fuient la misère.'),
+  DB('ff54', 'Un pays doit d’abord s’occuper de ses propres pauvres.'),
+  DB('ff55', 'Les vols de moins de deux heures devraient être interdits.'),
+  DB('ff56', 'Une intelligence artificielle ferait un meilleur juge qu’un humain.'),
+  DB('ff57', 'L’anonymat sur internet devrait disparaître.'),
+  DB('ff58', 'Un ancien criminel qui a purgé sa peine peut enseigner à des enfants.'),
+  DB('ff59', 'On juge trop le passé avec les yeux d’aujourd’hui.'),
+  DB('ff60', 'Être de bonne foi n’excuse pas une parole raciste ou sexiste.'),
+
+  /* ─── À contre-camp ─── */
+  CC('ff61', 'Il faut taxer les héritages à 100 %.'),
+  CC('ff62', 'La voiture individuelle devrait disparaître des villes.'),
+  CC('ff63', 'Les zoos devraient tous fermer.'),
+  CC('ff64', 'On devrait interdire toute publicité.'),
+  CC('ff65', 'Le mariage est une institution dépassée.'),
+  CC('ff66', 'Les réseaux sociaux ont fait plus de bien que de mal.'),
+  CC('ff67', 'Il ne devrait plus y avoir de notes à l’école.'),
+  CC('ff68', 'Les influenceurs font un vrai travail.'),
+  CC('ff69', 'L’argent public ne devrait jamais financer l’art.'),
+  CC('ff70', 'La semaine de travail devrait durer trois jours.'),
+
+  /* ─── Questions et votes ─── */
+  F('ff71', '{A}, quelle idée de ton propre camp politique trouves-tu idiote ?'),
+  F('ff72', '{A}, quelle idée du camp d’en face trouves-tu juste, sans oser le dire ?'),
+  F('ff73', '{A}, tu diriges le pays pendant un an : quelle loi fais-tu passer le premier jour ?'),
+  F('ff74', '{A}, sur quel sujet de société {B} se trompe-t-il ou se trompe-t-elle complètement, d’après toi ?'),
+  F('ff75', '{A}, quelle cause te laisse indifférent ou indifférente, alors que tout le monde s’indigne ?'),
+  F('ff76', '{A}, à quelle injustice participes-tu tous les jours, en le sachant ?'),
+  F('ff77', '{A}, sur quel grand sujet as-tu complètement changé d’avis, et à cause de qui ?'),
+  F('ff78', '{A}, pour quelle idée serais-tu prêt ou prête à perdre un ami ?'),
+  Q('ff79', 'finirait en politique, et dans quel camp'),
+  Q('ff80', 'collaborerait le plus vite si le pays était envahi'),
+  Q('ff81', 'a un avis sur tout, et des informations sur rien'),
+  Q('ff82', 'défend de grandes idées qu’il ou elle n’applique pas'),
+  Q('ff83', 'deviendrait le pire tyran avec les pleins pouvoirs'),
+
+  /* ─── Choix de société ─── */
+  P('ff84', 'un monde très juste, mais où personne n’est libre', 'un monde très libre, mais où rien n’est juste'),
+  P('ff85', 'vivre dans un pays riche et inégal', 'vivre dans un pays modeste où tout le monde a la même chose'),
+  P('ff86', 'que tous les salaires soient publics', 'que tous les votes soient publics'),
+  P('ff87', 'un président honnête et incompétent', 'un président brillant et corrompu'),
+  P('ff88', 'supprimer toutes les armes du monde', 'supprimer toutes les maladies du monde'),
+  P('ff89', 'dix ans de prison en étant innocent, et tout le monde le sait', 'la liberté en étant coupable, et tout le monde le sait')
+];
+
+const TWIST = [
+  TW('tw01', 'Un ami a renversé un cycliste et s’est enfui. Le cycliste est blessé. Tu dénonces ton ami ?', 'Le cycliste est mort cette nuit. Ton ami ne le sait pas encore.'),
+  TW('tw02', 'Tu trouves 20 000 € en liquide dans un taxi. Personne ne t’a vu. Tu les gardes ?', 'Au fond du sac, une facture d’hôpital : c’était l’argent d’une opération.'),
+  TW('tw03', 'Une pilule te rend heureux ou heureuse pour toujours. Tu la prends ?', 'Elle marche en effaçant de ta mémoire tous ceux que tu aimes.'),
+  TW('tw04', 'Ton meilleur ami trompe sa partenaire. Elle te demande si tu sais quelque chose. Tu lui dis la vérité ?', 'Ils se marient dans trois jours, et tu es témoin.'),
+  TW('tw05', 'Un million pour toi, mais un inconnu meurt à l’autre bout du monde. Tu acceptes ?', 'Il était condamné : il lui restait un mois à vivre.'),
+  TW('tw06', 'Un voleur vient de prendre ton téléphone. Tu peux le rattraper et le plaquer au sol. Tu le fais ?', 'Il a 13 ans, et il pleure.'),
+  TW('tw07', 'Une enveloppe contient la date exacte de ta mort. Tu l’ouvres ?', 'Quelqu’un à cette table l’a déjà lue. Et n’ose plus te regarder.'),
+  TW('tw08', 'Une entreprise t’embauche au double de ton salaire. Tu signes ?', 'Elle fabrique des armes.'),
+  TW('tw09', 'Un candidat partage toutes tes idées. Tu votes pour lui ?', 'Il a fraudé le fisc pendant dix ans, et il ne s’en excuse pas.'),
+  TW('tw10', 'Ton chien et un inconnu se noient. Tu sauves d’abord ton chien ?', 'L’inconnu crie ton prénom. Tu ne sais pas d’où il te connaît.'),
+  TW('tw11', 'Une machine prédit les crimes avec 99 % de réussite. On arrête les gens avant ?', 'Elle vient d’afficher ton nom.'),
+  TW('tw12', 'Tu peux lire les pensées de cette table pendant une heure. Tu le fais ?', 'Eux aussi liront les tiennes.'),
+  TW('tw13', 'Un vieil homme très riche veut te léguer toute sa fortune. Tu acceptes ?', 'Ses trois enfants n’auront rien. Ils sont devant ta porte.'),
+  TW('tw14', 'Ton frère, ta sœur ou ton meilleur ami a besoin d’un rein. Tu donnes le tien ?', 'Vous ne vous parlez plus depuis six ans. Et il ou elle ne s’est jamais excusé.'),
+  TW('tw15', 'Un médicament hors de prix sauverait ton père. Tu le voles ?', 'C’était la dernière dose. Un autre malade l’attendait.'),
+  TW('tw16', 'Un collègue sympathique vole dans la caisse. Tu fermes les yeux ?', 'Quelqu’un d’autre vient d’être renvoyé à sa place.'),
+  TW('tw17', 'Ton ou ta partenaire a fait de la prison avant de te connaître. Tu restes ?', 'Tu viens de l’apprendre par quelqu’un d’autre.'),
+  TW('tw18', 'On peut recréer à l’identique une personne que tu as perdue. Tu le fais ?', 'Elle sait qu’elle est une copie.'),
+  TW('tw19', 'Le restaurant oublie de te compter une bouteille à 80 €. Tu te tais ?', 'Le serveur devra la payer de sa poche.'),
+  TW('tw20', 'Ton voisin maltraite son chien. Tu appelles la police ?', 'C’est ton propriétaire, et ton bail se termine dans un mois.'),
+  TW('tw21', 'Un ami te demande de confirmer qu’il était avec toi samedi soir. Tu acceptes ?', 'C’est la police qui te pose la question.'),
+  TW('tw22', 'Un milliardaire paie ton logement et tes dettes, à vie. Tu acceptes ?', 'En échange, tout ce que tu fais est filmé et diffusé.'),
+  TW('tw23', 'Ton enfant a triché et obtenu la meilleure note. Tu le dis à l’école ?', 'Un autre élève vient de perdre sa bourse à cause de ça.'),
+  TW('tw24', 'Une bombe va exploser demain. Le suspect refuse de parler. A-t-on le droit de le torturer ?', 'On n’est sûr qu’à moitié que c’est lui.'),
+  TW('tw25', 'Une famille fuit la guerre. Tu l’accueilles chez toi ?', 'Cela fait maintenant un an, et elle n’a toujours nulle part où aller.'),
+  TW('tw26', 'Ton pays est envahi. Tu restes te battre ?', 'Tes proches sont déjà à l’abri à l’étranger, et te supplient de les rejoindre.'),
+  TW('tw27', 'Tu peux effacer une personne de l’histoire du monde. Tu le fais ?', 'Quelqu’un a pris sa place. Personne ne peut te dire si c’est pire.'),
+  TW('tw28', 'Tu dois licencier dix personnes pour en sauver cent. Tu le fais ?', 'Quelqu’un de cette table est sur la liste.'),
+  TW('tw29', 'Un chirurgien de génie sauve des centaines de vies. Il a harcelé ses collègues. On le garde ?', 'C’est lui qui doit t’opérer demain.'),
+  TW('tw30', 'Un film génial, réalisé par quelqu’un d’horrible. Tu vas le voir ?', 'Sa victime vient de demander que personne n’y aille.'),
+  TW('tw31', 'Tu peux revenir en arrière et éviter ta pire erreur. Tu le fais ?', 'Tu ne rencontreras jamais les gens assis à cette table.'),
+  TW('tw32', 'Un test peut te dire quelle maladie t’attend. Tu le fais ?', 'Le résultat sera transmis à ton assurance.'),
+  TW('tw33', 'Ton ex publie un livre sur vous deux. Tu le lis ?', 'Tes parents l’ont lu avant toi. Et ils prennent son parti.'),
+  TW('tw34', 'Ta grand-mère, très malade, a choisi l’aide à mourir. Elle te demande d’être là. Tu y vas ?', 'Tu es la seule personne de la famille à être au courant.'),
+  TW('tw35', 'Quelqu’un dans la rue te demande de l’argent, et te dit que c’est pour boire. Tu donnes ?', 'Tu sors d’un bar où tu as payé ton verre 14 €.'),
+  TW('tw36', 'Un ami publie une opinion que tu trouves dangereuse. Tu coupes les ponts ?', 'C’est lui qui t’a hébergé pendant la pire année de ta vie.'),
+  TW('tw37', 'Tes amis te cachent quelque chose « pour ton bien ». Tu exiges de savoir ?', 'L’un d’eux te prévient : « Tu ne pourras plus l’oublier. »'),
+  TW('tw38', 'On te propose d’effacer ton pire souvenir. Tu acceptes ?', 'La personne qui l’a vécu avec toi sera seule à s’en souvenir.'),
+  TW('tw39', 'Ta voiture sans chauffeur doit choisir : toi ou un piéton. Elle doit te sauver ?', 'Le piéton traversait au vert, avec une poussette.'),
+  TW('tw40', 'Un inconnu te donne les six numéros du prochain loto. Tu joues ?', 'Tu gagnes. Un an plus tard, il revient te demander un service.'),
+  TW('tw41', 'Ton ami est mauvais dans ce qu’il rêve de faire. Tu le lui dis ?', 'Il vient de démissionner pour s’y consacrer.'),
+  TW('tw42', 'Quelqu’un ici gagne le gros lot avec un ticket que tu lui as offert. Tu réclames une part ?', 'Il ou elle ne t’a rien proposé, et vient de commander une voiture.'),
+  TW('tw43', 'Tu peux vivre 200 ans en pleine santé. Tu signes ?', 'Tu es la seule personne au monde à y avoir droit.'),
+  TW('tw44', 'Un parent que tu ne vois plus est mourant, et te réclame. Tu y vas ?', 'Il ne veut pas s’excuser. Il veut que toi, tu t’excuses.'),
+  TW('tw45', 'Un ami t’avoue un cambriolage, commis il y a dix ans. Tu te tais ?', 'C’était chez tes parents.'),
+  TW('tw46', 'Une application détecte les mensonges en direct. Tu l’installes ?', 'Toute la table vient de l’installer aussi.'),
+  TW('tw47', 'Tu peux faire gagner ton camp politique pour vingt ans. Tu le fais ?', 'Il faut truquer une seule élection. Personne ne le saura.'),
+  TW('tw48', 'Un tueur a purgé sa peine et emménage dans ton immeuble. Tu lui dis bonjour ?', 'Il te demande de garder son secret auprès des voisins.')
+];
+
+export const FACHES = [...FACHE, ...TWIST];

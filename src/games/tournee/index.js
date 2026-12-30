@@ -1,14 +1,15 @@
 /* Module « Tournée » (jeu à boire, façon Picolo / TOZ) pour Ardoise.
    Des cartes qui citent les joueurs, réparties en jeux à mélanger : les classiques (Soirée,
    Je n'ai jamais, Qui pourrait…, Action ou vérité, 7 secondes, L'intrus), ceux qui font débattre
-   (Débat, Tu préfères, Red flag, C'est un 10), le drama (Sans filtre, Oui ou non, Paranoïa, Balance,
-   Podium, Tabou), Coquin, et les jeux Couple, à deux (Nous deux, Qui de nous deux ?, Sous la couette).
+   (Débat, Sujets qui fâchent, Et si… ?, Tu préfères, Red flag, C'est un 10), le drama (Sans filtre, Oui ou non, Paranoïa, Balance,
+   Podium), l'interdit (Coquin, Sans pudeur, Tabou, Humour noir), et les jeux Couple, à deux (Nous deux, Qui de nous deux ?, Sous la couette).
    Pas de score : on joue, l'app se charge de tirer les joueurs équitablement, de ne pas répéter les
-   cartes d'une soirée à l'autre, d'annoncer la fin des règles en cours, et fournit chrono, question
+   cartes que cette table a déjà eues, d'en ramener une ou deux en souvenir, d'annoncer la fin des règles en cours, et fournit chrono, question
    secrète et mots secrets. */
 import * as T from './logic.js';
 import { CARDS, TYPES, PACKS } from './cards.js';
 import { rulesHtml } from './rules-fr.js';
+import { seenBy, souvenirs } from './memory.js';
 import { icon, plural, buzz, fr, page } from '../../core/ui.js';
 import { play } from '../../core/sound.js';
 import { deal, throwCard, bringBack, reveal } from '../../core/deck.js';
@@ -22,9 +23,16 @@ const LENGTHS = {
   60: '60 cartes, environ trois quarts d’heure.',
   100: '100 cartes, plus d’une heure.'
 };
-/** Aide sous la liste des jeux : signale ceux qui ne se jouent pas au nombre de joueurs actuel. */
-function packsHint(o, n) {
+/** Aide sous la liste des jeux : ceux qui ne se jouent pas à ce nombre de joueurs, sinon ce que cette table a déjà eu. */
+function packsHint(o, n, ids = []) {
   const off = n >= 2 ? packsOf(o).filter(id => !T.fits(id, n)).map(id => PACKS.find(p => p.id === id).name) : [];
+  const told = !off.length && ids.length > 1 && book.games.some(g => g.gameId === 'tournee');
+  if (told) {
+    const pool = cardsFor({ options: o }).filter(c => T.playable(c, n) && allow({ options: o })(c)), known = seenBy(book.games, ids), k = pool.filter(c => known.has(c.id)).length;
+    return !k ? `${pool.length} cartes, toutes nouvelles pour cette table.`
+      : k === pool.length ? 'Cette table a tout vu : les plus anciennes reviennent d’abord.'
+        : `Cette table a déjà eu ${k} de ces ${pool.length} cartes : les autres passent d’abord.`;
+  }
   return off.length ? `${off.join(', ')} : pas à ${n} joueurs, ${off.length > 1 ? 'leurs cartes sont mises' : 'ses cartes sont mises'} de côté.`
     : 'Choisissez un ou plusieurs jeux : leurs cartes se mélangent à parts égales.';
 }
@@ -37,14 +45,15 @@ const OPTIONS = [
     choices: [['30', 'Court'], ['60', 'Moyen'], ['100', 'Long']],
     desc: o => LENGTHS[o.length] || '' },
   { key: 'dares', label: 'Défis et duels', type: 'toggle', def: true, desc: () => 'Des gages à relever, seul ou à deux (hors « Action ou vérité »).' },
-  { key: 'virus', label: 'Règles', type: 'toggle', def: true, desc: () => 'Des règles qui durent quelques cartes (avocat du diable, téléphones au centre de la table…). L’app annonce leur fin.' }
+  { key: 'virus', label: 'Règles', type: 'toggle', def: true, desc: () => 'Des règles qui durent quelques cartes (avocat du diable, téléphones au centre de la table…). L’app annonce leur fin.' },
+  { key: 'recall', label: 'Souvenirs', type: 'toggle', def: true, desc: () => 'De temps en temps, une carte d’une soirée passée revient : qui se souvient, qui a changé d’avis ?' }
 ];
 const BLOCKED = { dares: ['dare', 'duel'], virus: ['virus'] };
 const ICON = { all: 'players', never: 'glass', vote: 'players', most: 'players', duel: 'star', dare: 'star', tod: 'star', give: 'glass', game: 'cards',
   prefer: 'split', virus: 'alert', end: 'check', debat: 'scale', filtre: 'chat', dix: 'heart', para: 'eye', chrono: 'timer',
-  ouinon: 'yesno', flag: 'flag', podium: 'podium', balance: 'megaphone', intrus: 'mask', couple: 'rings', deux: 'duo', couette: 'moon' };
+  ouinon: 'yesno', flag: 'flag', podium: 'podium', balance: 'megaphone', intrus: 'mask', curseur: 'tally', twist: 'again', phrase: 'edit', souvenir: 'history', couple: 'rings', deux: 'duo', couette: 'moon' };
 /** Jeux coquins : la carte porte le nom du jeu en plus de son type (« Coquin · Vote »). */
-const BADGE = { hot: 'Coquin', tabou: 'Tabou', couette: 'Sous la couette' };
+const BADGE = { hot: 'Coquin', cru: 'Sans pudeur', tabou: 'Tabou', noir: 'Humour noir', couette: 'Sous la couette' };
 
 const BY_ID = new Map(CARDS.map(c => [c.id, c]));
 const byId = id => BY_ID.get(id);
@@ -54,15 +63,16 @@ const packsOf = o => { const sel = Array.isArray(o.packs) ? o.packs : [], p = pa
 const cardsFor = game => { const p = packsOf(game.options); return CARDS.filter(c => p.includes(c.p || 'soiree')); };
 const allow = game => card => (hotOn || !BADGE[card.p]) && !Object.entries(BLOCKED).some(([k, types]) => game.options[k] === false && types.includes(card.t));
 
-/* Cartes déjà vues, d'une soirée à l'autre (sur cet appareil) : elles repassent en dernier. */
-const SEEN_KEY = 'ardoise.tournee.seen';
-function loadSeen() { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); } catch (e) { return []; } }
-function markSeen(id) {
-  try {
-    let s = loadSeen(); if (s.includes(id)) return;
-    s.push(id); if (s.length >= CARDS.length) s = [id];   // tout vu : on repart de zéro
-    localStorage.setItem(SEEN_KEY, JSON.stringify(s));
-  } catch (e) { /* stockage indisponible : pas grave */ }
+/* Ce dont la table se souvient, lu dans les tournées déjà jouées (memory.js). */
+let book = { games: [], players: [] };
+const seen = game => seenBy(book.games.includes(game) ? book.games : [...book.games, game], game.playerIds);
+try { localStorage.removeItem('ardoise.tournee.seen'); } catch (e) { /* ancienne liste, la même pour tout le monde */ }
+/** Un souvenir par vingtaine de cartes, trois au plus, bien répartis et jamais tout à la fin. */
+function recallsFor(game) {
+  if (game.options.recall === false) return [];
+  const pool = new Map(cardsFor(game).filter(allow(game)).map(c => [c.id, c])), lim = limitOf(game) || 60, max = Math.min(3, Math.floor(lim / 20));
+  const got = souvenirs(book, game.playerIds, max, id => pool.has(id) && !/\{[BC]\}/.test(pool.get(id).x));
+  return got.map((m, k) => ({ ...m, after: Math.round(lim * (k + .6) / got.length * .9) }));
 }
 
 // libellés des compteurs de fin de partie : [singulier, pluriel]
@@ -73,7 +83,8 @@ const COUNTED = {
   debat: ['débat', 'débats'], filtre: ['question sans filtre', 'questions sans filtre'], dix: ['« C’est un 10 »', '« C’est un 10 »'],
   para: ['question secrète', 'questions secrètes'], chrono: ['chrono', 'chronos'],
   ouinon: ['oui ou non', 'oui ou non'], flag: ['red flag', 'red flags'], podium: ['podium', 'podiums'], balance: ['dossier balancé', 'dossiers balancés'],
-  intrus: ['intrus', 'intrus'], couple: ['question à deux', 'questions à deux'], deux: ['« Qui de nous deux »', '« Qui de nous deux »'],
+  intrus: ['intrus', 'intrus'], curseur: ['curseur', 'curseurs'], twist: ['rebondissement', 'rebondissements'], phrase: ['phrase finie', 'phrases finies'], souvenir: ['souvenir', 'souvenirs'],
+  couple: ['question à deux', 'questions à deux'], deux: ['« Qui de nous deux »', '« Qui de nous deux »'],
   couette: ['question coquine', 'questions coquines']
 };
 
@@ -120,16 +131,14 @@ function look(st, lim) {
   const last = !!lim && k >= lim && st.cur === st.shown.length - 1;
   return { c, k, last, edges: last || (c && c.t === 'end') ? 0 : lim ? clamp(lim - k, 1, 2) : 2, rules: st.active.length };
 }
-const drawing = (api, game) => ({ byId, names: api.names(game), level: game.options.level, allow: allow(game), refill: () => T.makeOrder(cardsFor(game), loadSeen()) });
+const drawing = (api, game) => ({ byId, names: api.names(game), level: game.options.level, allow: allow(game), refill: () => T.makeOrder(cardsFor(game), seen(game)) });
 /* La carte d'après est tirée dès qu'on affiche celle-ci : on la voit monter quand on tire celle du dessus.
    Elle n'entre dans la partie qu'au moment où l'on y passe. */
 let ahead = null;
 function advance(api, game) {
   const known = ahead && ahead.from === game.st && ahead.cur === game.st.cur ? ahead : null;
   if (known) game.st = known.st;
-  const c = known ? known.card : T.next(game.st, drawing(api, game));
-  if (c && c.t !== 'end') markSeen(c.id);
-  return c;
+  return known ? known.card : T.next(game.st, drawing(api, game));
 }
 
 const cardHtml = (c, attrs = '') => `<div class="tc tc-${c.t} ${BADGE[c.p] ? 'tc-hot' : ''}" ${attrs}>
@@ -179,14 +188,16 @@ export default {
   options: OPTIONS,
   optionsSub: 'Choisissez les cartes du paquet',
   get rulesHtml() { return rulesHtml(hotOn); },
-  /** Coquin, Sous la couette et Tabou n'existent pour personne tant que l'app ne les a pas débloqués. */
+  /** Les jeux « Interdit » et Sous la couette n'existent pour personne tant que l'app ne les a pas débloqués. */
   unlock(on) { hotOn = !!on; },
+  /** Les parties et les joueurs du carnet, d'où vient la mémoire des cartes. */
+  remember(db) { book = db; },
   /** Réglages d'une partie passée, sans les jeux cachés. */
   cleanOptions: o => ({ ...o, packs: packsOf(o) }),
 
   defaultOptions() { return Object.fromEntries(OPTIONS.map(d => [d.key, d.def])); },
   // les jeux qui ne se jouent pas au nombre de joueurs actuel sont estompés dans la liste
-  visibleOptions(o, n) { return OPTIONS.map(d => (d.key === 'packs' ? { ...d, choices: packs(), desc: x => packsHint(x, n), fits: (id, k) => k < 2 || T.fits(id, k) } : d)); },
+  visibleOptions(o, n, ids) { return OPTIONS.map(d => (d.key === 'packs' ? { ...d, choices: packs(), desc: x => packsHint(x, n, ids), fits: (id, k) => k < 2 || T.fits(id, k) } : d)); },
   // résumé de « Règles et variantes » (jeux, gorgées et durée sont réglés sur l'écran même)
   optionsSummary(o) {
     const off = OPTIONS.filter(d => d.type === 'toggle' && o[d.key] === false).map(d => d.label.toLowerCase());
@@ -195,7 +206,8 @@ export default {
 
   setup(game) {
     game.options.packs = packsOf(game.options);
-    game.st = T.makeState(T.makeOrder(cardsFor(game), loadSeen()), game.playerIds.length);
+    const recalls = recallsFor(game), again = new Set(recalls.map(r => r.id));
+    game.st = T.makeState(T.makeOrder(cardsFor(game), seen(game)).filter(id => !again.has(id)), game.playerIds.length, recalls);
     game.rounds = []; game.cur = 0;
     return game;
   },
@@ -252,6 +264,8 @@ export default {
       'to.timer': (d, el) => startTimer(el, +d.s || 7),
       // question secrète : visible tant que le doigt appuie (ui.js, data-hold) ; au clavier, Entrée l'affiche ou la cache
       'to.peek': (d, el, e) => { if (e && e.detail === 0) el.classList.toggle('held'); },
+      // le rebondissement, une fois dévoilé, le reste
+      'to.twist': (d, el) => { if (el.classList.contains('held')) return; el.classList.add('held'); buzz([20, 40, 20]); play('temps'); },
       'to.rules': () => {
         const st = g().st;
         api.sheet({ title: 'Règles en cours', body: `<ul class="card list claims">${st.active.map(v => `<li class="claim">${v.html}</li>`).join('')}</ul>

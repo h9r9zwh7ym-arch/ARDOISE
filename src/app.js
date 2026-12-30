@@ -23,7 +23,7 @@ import { installEdge } from './core/edge.js';
 import { fanHtml, seatFan, dealFan, installFan, gripFan, throwCard, catchCard } from './core/fan.js';
 import { shot, mute, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
 
-const VERSION = '3.9';
+const VERSION = '4.0';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
@@ -227,7 +227,7 @@ function paint(opts = {}) {
    permet de recharger ou d'exporter les données. Une action qui échoue est signalée, l'écran redessiné. */
 let lastRenderFail = 0, lastActionFail = 0;
 function render(opts = {}) {
-  syncSecret();
+  syncTournee();
   try { paint(opts); } catch (e) {
     console.error(e);
     const loop = Date.now() - lastRenderFail < 2000; lastRenderFail = Date.now();
@@ -534,7 +534,7 @@ const SCREENS = {
     const body = `
       <section class="section"><div class="section-h"><h2 class="label">Joueurs · <span data-roll>${n}</span></h2><span class="hint">${range.min === range.max ? `${range.max} joueurs` : `${range.min} à ${range.max}`}</span></div>
         ${whoGrid()}</section>
-      ${mod.visibleOptions(setup.options, n).filter(o => o.prominent).map(mainOption).join('')}
+      ${mod.visibleOptions(setup.options, n, setup.playerIds).filter(o => o.prominent).map(mainOption).join('')}
       ${rows ? `<section class="section"><h2 class="label">Partie</h2><ul class="card list">${rows}</ul></section>` : ''}
       ${setup.template ? `<button class="link center" data-act="tplRemove">Retirer « ${esc(setup.template)} » de mes jeux</button>` : ''}`;
     const ok = n >= range.min && n <= range.max;
@@ -1278,13 +1278,16 @@ function initSetupGame(gid, from = null) {
 }
 /* Le mot de passe : taper « sexe » comme nom de joueur fait apparaître les jeux coquins de Tournée (ou les cache à nouveau).
    Aucun joueur n'est créé, et rien dans l'app n'en parle tant qu'ils sont cachés. */
-function syncSecret() { getGame('tournee').unlock(db.prefs.spicy); }
+function syncTournee() { const t = getGame('tournee'); t.unlock(db.prefs.spicy); t.remember(db); }
 function secret(name) {
   if (!['sexe', 'sex'].includes(flatName(name))) return false;
   const on = db.prefs.spicy = !db.prefs.spicy;
-  save(); syncSecret();
-  if (setup && setup.gameId === 'tournee') setup.options = getGame('tournee').cleanOptions(setup.options);
-  toast(on ? 'Chut… Coquin, Tabou et Sous la couette débloqués' : 'Ni vu ni connu : tout est de nouveau caché', { ms: 4500 });
+  save(); syncTournee();
+  if (setup && setup.gameId === 'tournee') {
+    setup.options = getGame('tournee').cleanOptions(setup.options);
+    if (on) setup.open = [...(setup.open || []), 'Interdit'];   // la surprise attend, dépliée
+  }
+  toast(on ? 'Chut… Les jeux interdits sont débloqués' : 'Ni vu ni connu : tout est de nouveau caché', { ms: 4500 });
   return true;
 }
 /** Depuis la recherche de l'onglet Joueurs. */

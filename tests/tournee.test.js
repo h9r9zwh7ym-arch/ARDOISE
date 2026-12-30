@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { CARDS, TYPES, PACKS } from '../src/games/tournee/cards.js';
 import tournee from '../src/games/tournee/index.js';
+import { seenBy, souvenirs } from '../src/games/tournee/memory.js';
 import { slotsOf, makeOrder, pickPlayers, resolve, rollSips, makeState, next, peek, back, playedCount, MAX_ACTIVE, templ, RULE, TIMER, words, fits, startBlock } from '../src/games/tournee/logic.js';
 
 const byId = id => CARDS.find(c => c.id === id);
@@ -26,15 +28,15 @@ test('Paquet : identifiants uniques, types connus, chaque règle a sa fin', () =
 
 test('Jeux : chaque carte a un jeu connu, chaque jeu est bien fourni et rangé dans un groupe', () => {
   const ids = PACKS.map(p => p.id);
-  assert.deepEqual(ids, ['soiree', 'jamais', 'qui', 'av', 'chrono', 'intrus', 'hot', 'debat', 'prefer', 'flag', 'dix',
-    'filtre', 'ouinon', 'para', 'balance', 'podium', 'tabou', 'nous', 'deux', 'couette']);
+  assert.deepEqual(ids, ['soiree', 'jamais', 'qui', 'av', 'chrono', 'intrus', 'debat', 'fache', 'twist', 'prefer', 'flag', 'dix',
+    'filtre', 'ouinon', 'para', 'balance', 'podium', 'hot', 'cru', 'tabou', 'noir', 'nous', 'deux', 'couette']);
   CARDS.forEach(c => assert.ok(ids.includes(packOf(c)), c.id));
   PACKS.forEach(p => assert.ok(CARDS.filter(c => packOf(c) === p.id).length >= 40, p.id));
-  assert.deepEqual(PACKS.filter(p => p.hot).map(p => p.id), ['hot', 'tabou', 'couette']);
+  assert.deepEqual(PACKS.filter(p => p.hot).map(p => p.id), ['hot', 'cru', 'tabou', 'noir', 'couette']);
   // groupes contigus (un intertitre par groupe dans la liste), Couple en dernier
   const groups = PACKS.map(p => p.group);
   assert.ok(groups.every(Boolean));
-  assert.deepEqual([...new Set(groups)], ['Classiques', 'Pour débattre', 'Drama', 'Couple']);
+  assert.deepEqual([...new Set(groups)], ['Classiques', 'Pour débattre', 'Drama', 'Interdit', 'Couple']);
   assert.ok(groups.every((g, k) => k === 0 || g === groups[k - 1] || !groups.slice(0, k).includes(g)));
   assert.deepEqual(PACKS.filter(p => p.group === 'Couple').map(p => p.id), ['nous', 'deux', 'couette']);
 });
@@ -50,9 +52,9 @@ test('Pas de cartes « bateau »', () => {
   // une même phrase ne revient pas deux fois
   const seen = new Map();
   CARDS.forEach(c => { const k = text(c).toLowerCase(); assert.ok(!seen.has(k), `${c.id} = ${seen.get(k)}`); seen.set(k, c.id); });
-  // Coquin, Tabou et Sous la couette restent francs, jamais vulgaires : pas de vocabulaire cru (« un baiser », « plan cul » passent)
+  // Coquin, Tabou et Sous la couette restent francs, jamais vulgaires : le vocabulaire cru est réservé à « Sans pudeur » (« un baiser », « plan cul » passent)
   const crude = [/\bbais(e|es|ent|é|ée|és)\b/i, /\bsuce/i, /(?<!plan )\bcul\b(?! sec)/i, /\bbite/i, /\bchatte/i];
-  CARDS.forEach(c => crude.forEach(re => assert.ok(!re.test(text(c)), `${c.id} : ${re}`)));
+  CARDS.filter(c => c.p !== 'cru').forEach(c => crude.forEach(re => assert.ok(!re.test(text(c)), `${c.id} : ${re}`)));
 });
 
 test('Jeux qui font débattre : consigne, chrono et question secrète ajoutés par l’app', () => {
@@ -287,16 +289,16 @@ test('La carte d’après est tirée d’avance, sans rien changer à la partie'
 
 test('Jeux cachés : invisibles tant qu’ils ne sont pas débloqués, même dans d’anciens réglages', () => {
   const ids = () => tournee.visibleOptions(tournee.defaultOptions(), 3).find(o => o.key === 'packs').choices.map(p => p.id);
-  const secret = /Coquin|Sous la couette|Tabou|sexe|coquin/;
+  const secret = /Coquin|Sous la couette|Tabou|Sans pudeur|Humour noir|Interdit|sexe|coquin/;
   tournee.unlock(false);
-  assert.ok(!ids().some(id => ['hot', 'tabou', 'couette'].includes(id)));
+  assert.ok(!ids().some(id => ['hot', 'cru', 'tabou', 'noir', 'couette'].includes(id)));
   assert.ok(!secret.test(tournee.rulesHtml) && !secret.test(tournee.tagline));
   assert.deepEqual(tournee.cleanOptions({ packs: ['hot', 'debat', 'tabou'] }).packs, ['debat']);
   assert.deepEqual(tournee.cleanOptions({ packs: ['couette'] }).packs, ['soiree']);
   tournee.unlock(true);
   assert.equal(ids().length, PACKS.length);
-  assert.ok(['Coquin', 'Tabou', 'Sous la couette'].every(n => tournee.rulesHtml.includes(`<b>${n}</b>`)));
-  assert.deepEqual(tournee.cleanOptions({ packs: ['hot', 'debat'] }).packs, ['hot', 'debat']);
+  assert.ok(['Coquin', 'Sans pudeur', 'Tabou', 'Humour noir', 'Sous la couette'].every(n => tournee.rulesHtml.includes(`<b>${n}</b>`)));
+  assert.deepEqual(tournee.cleanOptions({ packs: ['hot', 'debat'] }).packs.sort(), ['debat', 'hot']);
   tournee.unlock(false);
 });
 
@@ -311,4 +313,109 @@ test('Tabou à deux : ses questions secrètes attendent un troisième joueur', (
   const cards = CARDS.filter(c => c.p === 'tabou'), st = makeState(makeOrder(cards), 2);
   let c; while ((c = next(st, { byId, names: ['Ana', 'Bob'] }))) assert.ok(c.t !== 'para');
   assert.ok(playedCount(st) > 60);
+});
+
+test('Le curseur, Et si… ? et Finis la phrase : consigne de l’app, et assez de monde pour juger', () => {
+  const of = t => CARDS.filter(c => c.t === t);
+  assert.ok(templ(of('curseur')[0]).endsWith(`<span class="tc-r">${RULE.curseur}</span>`));
+  of('curseur').forEach(c => assert.ok(/^[A-ZÀ-Ý].*\.$/.test(c.x) && slotsOf(c) === 0, c.id));
+  of('phrase').forEach(c => assert.ok(/…( »)?$/.test(c.x) && slotsOf(c) >= 1, c.id));
+  // le rebondissement attend derrière un bouton, et la question se tranche par oui ou par non
+  of('twist').forEach(c => {
+    assert.ok(/ \?$/.test(c.x) && c.y && !/\{/.test(c.x + c.y), c.id);
+    assert.ok(templ(c).includes('data-act="to.twist"') && templ(c).includes(`aria-live="polite">${c.y}</span>`), c.id);
+  });
+  ['curseur', 'phrase'].forEach(t => assert.ok(!fits(t, 2) && fits(t, 3), t));
+  assert.ok(fits('twist', 2));
+  // la question {A} de la phrase finie juge : jamais la même personne que {B}
+  const st = makeState(makeOrder(of('phrase')), 3);
+  for (let k = 0; k < of('phrase').length; k++) {
+    const names = [...next(st, { byId, names: ['Ana', 'Bob', 'Cléo'] }).html.matchAll(/<b>([^<]*)<\/b>/g)].map(m => m[1]);
+    assert.ok(names.length === 1 || names.at(-1) !== names[0], names.join());
+  }
+});
+
+test('Sujets qui fâchent : tous les bords, jamais un groupe de personnes ni une personne réelle', () => {
+  const text = CARDS.filter(c => c.p === 'fache').map(c => [c.x, c.a, c.b].filter(Boolean).join(' ')).join('\n');
+  // affirmations opposées présentes toutes les deux
+  [[/trop gentille avec les criminels/, /La police a trop de pouvoir/], [/allé trop loin/, /pas encore allé assez loin/],
+    [/choisir qui il laisse entrer/, /frontières n’ont aucune/], [/Quand on veut, on peut/, /mérite n’existe pas/],
+    [/paient déjà bien assez/, /fortune d’une seule personne/], [/plus de mal que de bien/, /sans religion perd/]
+  ].forEach(pair => pair.forEach(re => assert.ok(re.test(text), re)));
+  assert.ok(!/juifs?\b|musulmans?\b|chrétiens?\b|\barabes?\b|\bnoirs\b|homosexuel|\bgays?\b|\btrans\b|roms?\b|handicap/i.test(text));
+});
+
+/* ─── Mémoire par table ─── */
+const DAY = 864e5, NOW = 1.8e12;
+const played = (playerIds, ids, days = 0, html = {}) => ({ gameId: 'tournee', playerIds, startedAt: NOW - days * DAY,
+  st: { shown: ids.map(id => ({ id, t: byId(id) ? byId(id).t : 'debat', html: html[id] || '' })) } });
+
+test('Mémoire : une carte vue par cette table passe après, et revient avec d’autres joueurs', () => {
+  const games = [played(['moi', 'bob', 'cid'], ['ff01', 'ff02'], 3), played(['moi', 'dan'], ['ff03'], 2), { gameId: 'skyjo', playerIds: ['moi', 'bob'] }];
+  assert.deepEqual([...seenBy(games, ['moi', 'bob', 'cid']).keys()], ['ff01', 'ff02']);
+  assert.deepEqual([...seenBy(games, ['cid', 'moi', 'bob']).keys()], ['ff01', 'ff02']);   // l'ordre des joueurs ne compte pas
+  assert.deepEqual([...seenBy(games, ['moi', 'eva', 'fred']).keys()], []);                 // autres amis : tout est neuf
+  assert.deepEqual([...seenBy(games, ['moi', 'dan']).keys()], ['ff03']);
+  assert.equal(seenBy([], ['moi', 'bob']).size, 0);
+  // la carte connue d'une plus petite part de la table revient avant, puis la plus ancienne
+  const r = seenBy([played(['a', 'b', 'c'], ['ff01'], 1), played(['a', 'b'], ['ff02'], 1), played(['a', 'b', 'c'], ['ff03'], 90)], ['a', 'b', 'c']);
+  assert.ok(r.get('ff02') < r.get('ff03') && r.get('ff03') < r.get('ff01'));
+  const cards = CARDS.filter(c => c.p === 'fache'), o = makeOrder(cards, r, rng(5));
+  assert.equal(o.length, cards.length);
+  assert.deepEqual(o.slice(-3), ['ff02', 'ff03', 'ff01']);
+});
+
+test('Souvenirs : seulement après une semaine, à au moins deux, et jamais une carte interdite ce soir', () => {
+  const players = [{ id: 'a', name: 'Ana' }, { id: 'b', name: 'Bob' }, { id: 'c', name: 'Cléo' }];
+  const f = CARDS.find(c => c.t === 'filtre' && slotsOf(c) === 1).id;
+  const at = days => ({ games: [played(['a', 'b', 'c'], [f, 'ff01', 'ff43'], days, { [f]: '<b>Bob</b>, raconte.' })], players });
+  const get = (days, ids = ['a', 'b', 'c'], ok, max = 3) => souvenirs(at(days), ids, max, ok, rng(4), NOW);
+  assert.equal(get(6).length, 0);
+  const got = get(8);
+  assert.deepEqual(got.map(m => m.id).sort(), [f, 'ff01', 'ff43'].sort());
+  const q = got.find(m => m.id === f);
+  assert.equal(q.a, 1);                                    // Bob avait répondu
+  assert.ok([0, 2].includes(q.b));                         // quelqu'un d'autre s'en souvient
+  assert.deepEqual(get(8, ['a', 'c']).map(m => m.id).sort(), ['ff01', 'ff43']);   // sans Bob, pas sa question
+  assert.equal(get(8, ['a', 'zoe']).length, 0);
+  assert.deepEqual(get(8, ['a', 'b', 'c'], id => id === 'ff43').map(m => m.id), ['ff43']);
+  assert.equal(get(8, ['a', 'b', 'c'], undefined, 1).length, 1);
+  // une carte ne revient qu'une fois : ni celle rejouée cette semaine, ni un souvenir déjà raconté
+  const book = at(30), later = played(['a', 'b'], ['ff43'], 1), told = played(['a', 'b'], ['ff01'], 20);
+  told.st.shown[0].t = 'souvenir';
+  book.games.push(later, told);
+  assert.deepEqual(souvenirs(book, ['a', 'b', 'c'], 3, undefined, rng(4), NOW).map(m => m.id), [f]);
+});
+
+test('Partie : le souvenir tombe au bon moment, daté, et ne revient pas ensuite', () => {
+  tournee.unlock(false);
+  const players = [{ id: 'a', name: 'Ana' }, { id: 'b', name: 'Bob' }, { id: 'c', name: 'Cléo' }], ids = players.map(p => p.id);
+  const old = { ...played(ids, ['ff01', 'ff43', 'ff44', 'ff05'], 0), startedAt: Date.now() - 30 * DAY };
+  const start = options => {
+    tournee.remember({ games: [old], players });
+    const game = { gameId: 'tournee', playerIds: ids, startedAt: Date.now(), options: { ...tournee.defaultOptions(), packs: ['fache'], ...options } };
+    tournee.setup(game);
+    return game;
+  };
+  const g = start({});
+  assert.ok(g.st.recalls.length >= 1 && g.st.recalls.length <= 3);
+  g.st.recalls.forEach(r => assert.ok(!g.st.order.includes(r.id) && r.after > 0));
+  const want = g.st.recalls.map(r => r.id), shown = [];
+  for (let k = 0; k < 60; k++) shown.push(next(g.st, { byId, names: ['Ana', 'Bob', 'Cléo'] }));
+  const mem = shown.filter(c => c && c.t === 'souvenir');
+  assert.deepEqual(mem.map(c => c.id), want);
+  mem.forEach(c => assert.ok(/<span class="tc-q">Le \d+(er)? \p{L}+/u.test(c.html) && /vous aviez voté/.test(c.html) && !/\{/.test(c.html), c.html));
+  assert.equal(new Set(shown.filter(Boolean).map(c => c.id)).size, shown.filter(Boolean).length);
+  assert.equal(start({ recall: false }).st.recalls.length, 0);
+  tournee.remember({ games: [], players: [] });
+});
+
+test('Cartes longues : l’ajustement à l’écran marche aussi avec « Réduire les animations »', () => {
+  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  // une transition, même de .01ms, ferait rendre l'ancienne taille du texte à fitCard
+  assert.match(css, /transition-duration: 0s !important/);
+  assert.doesNotMatch(css, /transition-duration: \.01ms/);
+  // une classe de bouton ne porte jamais le nom d'un type de carte (« tc-twist » est la carte)
+  const html = CARDS.map(templ).join('');
+  Object.keys(TYPES).forEach(t => assert.ok(!new RegExp(`class="[^"]*\\btc-${t}(?![\\w-])`).test(html), t));
 });
