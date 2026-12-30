@@ -98,3 +98,19 @@ test('Une teinte par joueur : toutes différentes jusqu’à dix, stables, et l�
   assert.equal(hueOf(ps, 'Inconnu'), null);
   assert.ok(HUES.every(h => h < 25 || h > 60), 'l’ocre reste au meneur');
 });
+
+test('Supprimer un joueur : ses parties restent, il quitte les listes, et le rajouter lui rend tout', async () => {
+  const { removePlayer, people } = await import('../src/core/players.js'), { emptyDb, playerByName } = await import('../src/core/store.js'), { recentPlayers } = await import('../src/core/scoring.js');
+  const db = emptyDb(), [a, b, c] = ['Ana', 'Hugo', 'Zoé'].map(n => playerByName(db, n));
+  db.games.push({ id: 'g', gameId: 'skyjo', status: 'done', startedAt: 1, playerIds: [a.id, b.id] });
+  const undoB = removePlayer(db, b.id), undoC = removePlayer(db, c.id);
+  assert.deepEqual(people(db), [a]);
+  assert.deepEqual(recentPlayers(db), [a]);
+  assert.ok(db.players.includes(b) && !db.players.includes(c));   // Hugo a joué : son nom reste pour l'historique
+  undoC(); undoB();
+  assert.deepEqual(people(db), [a, b, c]);
+  removePlayer(db, b.id);
+  assert.equal(playerByName(db, 'hugo'), b);
+  assert.deepEqual(people(db), [a, b, c]);
+  assert.equal(removePlayer(db, 'personne'), null);
+});

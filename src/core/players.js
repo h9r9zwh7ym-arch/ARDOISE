@@ -31,6 +31,17 @@ export function hueOf(players, name) {
   return HUES[p.hue];
 }
 
+/** Les joueurs du carnet, sans ceux qu'on a supprimés. */
+export const people = db => db.players.filter(p => !p.gone);
+/** Supprime un joueur ; rend de quoi annuler. S'il a joué, sa fiche reste cachée : les parties des autres gardent son nom et leurs scores. */
+export function removePlayer(db, id) {
+  const at = db.players.findIndex(p => p.id === id), p = db.players[at];
+  if (!p) return null;
+  if ([...db.games, ...db.championships].some(x => x.playerIds.includes(id))) { p.gone = true; return () => { delete p.gone; }; }
+  db.players.splice(at, 1);
+  return () => { db.players.splice(Math.min(at, db.players.length), 0, p); };
+}
+
 /** Ont-ils déjà joué l'un contre l'autre ? Alors ce sont deux personnes. */
 export const metInGame = (db, a, b) => db.games.some(g => g.playerIds.includes(a) && g.playerIds.includes(b));
 

@@ -315,11 +315,14 @@ function slide(seg, a, b) {
   const pill = document.createElement('i'), radius = getComputedStyle(b).borderTopLeftRadius;
   pill.className = 'seg-p';
   pill.dataset.fx = '';
+  const clip = p => `inset(${shape(p).map(v => `${v.toFixed(2)}px`).join(' ')} round ${radius})`;
+  // sa forme d'arrivée, à elle : sans quoi, entre la fin du glissement et son retrait, elle couvrirait tout le choix (un flash)
+  pill.style.clipPath = clip(1);
   const take = scene(t => {
     seg.classList.add('fx-pill');
     seg.appendChild(pill);
     t.clean(() => { pill.remove(); seg.classList.remove('fx-pill'); sliding.delete(seg); });
-    t.spring(pill, S.souple, p => ({ clipPath: `inset(${shape(p).map(v => `${v.toFixed(2)}px`).join(' ')} round ${radius})` }));
+    t.spring(pill, S.souple, p => ({ clipPath: clip(p) }));
   });
   if (!take) return;
   // où en est la pastille, si l'on change d'avis en route

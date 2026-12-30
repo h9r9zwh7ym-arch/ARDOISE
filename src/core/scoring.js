@@ -82,5 +82,5 @@ export function lastPlayed(db) {
 /** Joueurs triés par dernière apparition (les habitués en premier). */
 export function recentPlayers(db) {
   const last = lastPlayed(db);
-  return db.players.slice().sort((a, b) => (last[b.id] || b.createdAt || 0) - (last[a.id] || a.createdAt || 0));
+  return db.players.filter(p => !p.gone).sort((a, b) => (last[b.id] || b.createdAt || 0) - (last[a.id] || a.createdAt || 0));
 }
