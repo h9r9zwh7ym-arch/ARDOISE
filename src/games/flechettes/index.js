@@ -1,17 +1,15 @@
 /* Module « Fléchettes » pour Ardoise.
-   Deux façons de noter : le décompte (301, 501, 701), où l'on tape le total de chaque volée et l'app soustrait ;
-   ou « Qui gagne », où l'on touche le gagnant de chaque manche. */
+   Deux façons de noter : le décompte (301, 501, 701), où l'on touche chaque fléchette (« 8 », « 20 », « T20 ») : l'app
+   soustrait, passe au joueur suivant et dit comment finir ; ou « Qui gagne », où l'on touche le gagnant de chaque manche. */
 import * as F from './scoring.js';
 import * as W from '../shared/winner.js';
 import { RULES_HTML } from './rules-fr.js';
-import { evalExpr, showExpr, press } from '../libre/logic.js';
-import { esc, num, avatar, icon, numField, plural, setTally, tic } from '../../core/ui.js';
-import { reveal, onKeyboard } from '../shared/entry.js';
+import { esc, num, avatar, icon, plural, tic, buzz } from '../../core/ui.js';
 
 const isWins = o => o.mode === 'wins', startOf = game => +game.options.start || 501, isDouble = game => game.options.out === 'double';
 const OPTIONS = [
   { key: 'mode', label: 'Que noter ?', type: 'choice', prominent: true, def: 'points', choices: [['points', 'Les points'], ['wins', 'Qui gagne']],
-    desc: o => (isWins(o) ? 'Touchez le gagnant de chaque manche, quel que soit le jeu.' : 'Tapez le total de chaque volée, l’app fait la soustraction.') },
+    desc: o => (isWins(o) ? 'Touchez le gagnant de chaque manche, quel que soit le jeu.' : 'Touchez chaque fléchette : l’app compte, passe au suivant et dit comment finir.') },
   { key: 'start', label: 'Départ', type: 'choice', prominent: true, def: '501', choices: [['301', '301'], ['501', '501'], ['701', '701']], when: o => !isWins(o) },
   { key: 'out', label: 'Pour finir', type: 'choice', prominent: true, def: 'any', choices: [['any', 'Zéro tout juste'], ['double', 'Sur un double']], when: o => !isWins(o),
     desc: o => (o.out === 'double' ? 'La dernière fléchette doit toucher un double. Laisser 1, c’est dépassé.' : 'N’importe quelle fléchette peut finir.') },
@@ -23,49 +21,48 @@ const all = (game, upto = game.rounds.length) => F.playAll(game.rounds.slice(0, 
 const volleys = game => { const { won } = all(game); return won ? won.r + 1 : game.rounds.length; };
 
 /* ═══════════ La volée en cours ═══════════ */
-let entry = null;   // case active et saisie (« 20+20+5 ») ; seul le total est enregistré, à chaque touche
-const text = v => (typeof v === 'number' ? String(v) : '');
-function entryFor(game) {
-  const key = `${game.id}:${game.cur}`, { v } = game.rounds[game.cur];
-  if (!entry || entry.key !== key || entry.i >= v.length) {
-    const i = Math.max(0, v.indexOf(null));
-    entry = { key, i, expr: text(v[i]), fresh: true };
-  }
-  return entry;
+let mult = '';   // « D » ou « T » : la prochaine fléchette est un double, un triple ; ne vaut que pour elle
+const dart = c => `<b class="dart-c">${F.labelOf(c)}</b>`;
+const said = d => d.map(F.labelOf).join(' · ');
+
+/** La cible au doigt : 1 à 20, avec Double et Triple au-dessus. `ed` : dans la correction d'une volée. */
+function dartPad({ ed = false, back = true } = {}) {
+  const act = ed ? 'fl.ed' : 'fl.key';
+  const key = (k, label, cls = '', off = false, aria = '') => `<button class="kp-k ${cls}" data-act="${act}" data-k="${k}" ${off ? 'disabled' : ''} ${aria ? `aria-label="${aria}"` : ''}>${label}${tic()}</button>`;
+  const arm = (m, label) => `<button class="kp-k op word w4 ${mult === m ? 'armed' : ''}" data-act="fl.mult" data-k="${m}" data-p="${ed ? 'ed' : ''}" aria-pressed="${mult === m}">${label}${tic()}</button>`;
+  return `<div class="kp dpad" role="group" aria-label="Fléchettes">${arm('D', 'Double')}${arm('T', 'Triple')}
+    <button class="kp-k op" data-act="${ed ? 'fl.edback' : 'fl.undo'}" aria-label="Annuler la dernière fléchette" ${back ? '' : 'disabled'}>${icon('undo', 24)}${tic()}</button>
+    ${Array.from({ length: 20 }, (_, k) => key(`${mult}${k + 1}`, `${mult}${k + 1}`, mult ? 'multi' : '')).join('')}
+    ${key('0', 'Raté', 'op word w4', !!mult)}${key('25', '25', 'w3', !!mult)}${key('D25', '50', 'w3', !!mult, '50, plein centre')}</div>`;
 }
-/** Où en est chacun dans cette volée, et ce que fait le bouton du bas. */
-function stateOf(game, names) {
-  const { v } = game.rounds[game.cur], before = all(game, game.cur), n = v.length, i = entry.i;
-  const now = v.map((x, k) => ({ ...F.throwAt(before.left[k], x, isDouble(game)), bad: x !== null && !F.possible(x) }));
-  const bad = now.findIndex(x => x.bad), won = now.findIndex(x => x.won && !x.bad), next = Array.from({ length: n }, (_, k) => (i + 1 + k) % n).find(k => v[k] === null);
-  const due = won >= 0 ? v.slice(0, won).indexOf(null) : -1;
-  const go = bad >= 0 ? { label: 'Volée impossible' } : due >= 0 ? (due === i ? { label: `Volée de ${esc(names[due])}\u202f?` } : { ok: true, to: due, label: `Au tour de ${esc(names[due])}` })
-    : won >= 0 ? { ok: true, end: true, label: `${esc(names[won])} gagne\u202f!` }
-      : v[i] === null ? { label: `Volée de ${esc(names[i])}\u202f?` }
-        : next === undefined ? { ok: true, round: true, label: 'Volée suivante' } : { ok: true, to: next, label: `Au tour de ${esc(names[next])}` };
-  return { before, now, go };
+/** Comment finir, ou comment préparer la fin. */
+function adviceHtml(left, darts, double) {
+  const a = F.advice(left, darts, double);
+  if (!a) return `<span>Fin possible à partir de ${F.reach(double)}</span>`;
+  return a.path ? `<span>Pour finir</span>${a.path.map(dart).join('')}` : `<span>Visez</span>${dart(a.aim)}<span>pour laisser ${a.left}</span>`;
 }
-const key = (k, label, cls = '', aria = '') => `<button class="kp-k ${cls}" data-act="fl.key" data-k="${k}" ${aria ? `aria-label="${aria}"` : ''}>${label}${tic()}</button>`;
-const KEYPAD = `<div class="kp" id="fl-kp" role="group" aria-label="Pavé numérique">${key(1, 1)}${key(2, 2)}${key(3, 3)}${key('back', icon('backspace', 24), 'op', 'Effacer')}
-  ${key(4, 4)}${key(5, 5)}${key(6, 6)}${key('+', '+', 'op', 'Plus')}${key(7, 7)}${key(8, 8)}${key(9, 9)}${key('miss', 'Raté', 'op word tall')}${key(0, 0, 'zero')}</div>`;
 
 function dartScreen(api, game) {
-  const names = api.names(game), e = entryFor(game), { v } = game.rounds[game.cur], { before, now, go } = stateOf(game, names);
-  const rows = names.map((n, i) => {
-    const on = i === e.i, x = now[i], expr = on ? e.expr : text(v[i]), avg = F.average(game.rounds.slice(0, game.cur), before.pts, i);
-    const sub = x.bad ? '<b class="neg">Impossible en 3 fléchettes</b>' : x.bust ? '<b class="neg">Dépassé, volée annulée</b>' : x.won ? '<b class="pos">Zéro tout juste</b>'
-      : on && /\d\+/.test(expr) ? showExpr(expr) : avg === null ? (i ? '' : 'Commence') : `Moyenne ${num(avg)}`;
-    return `<li><button class="kp-row ${on ? 'on' : ''}" data-act="fl.sel" data-i="${i}" aria-pressed="${on}">
-      <span class="row-txt"><span class="row-t">${esc(n)}</span><span class="row-s">${sub}</span></span>
-      <span class="dart-left ${x.won ? 'pos' : ''}"><small>Reste</small><b>${x.bad ? before.left[i] : x.left}</b></span>
-      <span class="kp-cell"><b class="${!expr ? 'ph' : on && e.fresh ? 'sel' : ''}">${expr ? evalExpr(expr) : on ? '' : '—'}</b></span></button></li>`;
+  const names = api.names(game), n = names.length, double = isDouble(game), R = game.rounds[game.cur], before = all(game, game.cur).left;
+  const turn = F.turnIn(R, before, double), last = R.d.reduce((m, d, i) => (d.length ? i : m), 0), i = turn ?? last;
+  const t = F.volley(before[i], R.d[i], double), prev = game.rounds[game.cur - 1], old = prev && all(game, game.cur - 1).left;
+  // les autres, dans l'ordre où ils vont lancer : le suivant est toujours en haut, celui qui vient de lancer en bas
+  const rows = names.map((_, k) => (i + 1 + k) % n).slice(0, -1).map(k => {
+    const now = R.d[k].length, d = now ? R.d[k] : prev ? prev.d[k] : [], v = F.volley(now ? before[k] : old ? old[k] : before[k], d, double);
+    return `<li class="dart-r" data-key="d${k}"><span class="dart-n">${esc(names[k])}</span>
+      <span class="dart-v ${v.bust ? 'neg' : ''}">${v.bust ? 'Dépassé' : said(d)}</span><b>${F.volley(before[k], R.d[k], double).left}</b></li>`;
   }).join('');
+  const slots = [0, 1, 2].map(k => `<span class="dart-s ${R.d[i][k] ? 'full' : k === R.d[i].length && turn !== null ? 'on' : ''}">${R.d[i][k] ? F.labelOf(R.d[i][k]) : ''}</span>`).join('');
   return {
-    title: `Volée ${game.cur + 1}`, sub: `${startOf(game)} · ${isDouble(game) ? 'finir sur un double' : 'zéro tout juste'}`,
+    title: `Volée ${game.cur + 1}`, sub: `${startOf(game)} · ${double ? 'finir sur un double' : 'zéro tout juste'}`,
     right: `<button class="icon-btn" data-act="rules" data-game="flechettes" aria-label="Règles">${icon('book')}</button>`,
-    body: `<ul class="card list kp-list tight darts">${rows}</ul>`,
-    bar: `${KEYPAD}<button class="btn btn-primary ${go.ok ? '' : 'todo'}" id="fl-go" data-act="fl.go">${go.label}${tic()}</button>`,
-    after: () => reveal(document.querySelector('.kp-row.on'), false)
+    body: `<section class="card dart-now" data-key="now"><div class="dart-h">${avatar(names[i])}<h2 role="status">${esc(names[i])}</h2><span class="dart-left"><small>Reste</small><b>${t.left}</b></span></div>
+        <div class="dart-3">${slots}<span class="dart-sum"><small>Volée</small><b>${t.pts}</b></span></div>
+        <p class="dart-go">${t.won ? '<span class="pos">Zéro tout juste</span>' : adviceHtml(t.left, 3 - R.d[i].length, double)}</p></section>
+      ${n > 1 ? `<ul class="card list dart-list">${rows}</ul>` : ''}`,
+    bar: t.won ? `<div class="dart-end"><button class="icon-btn" data-act="fl.undo" aria-label="Annuler la dernière fléchette">${icon('undo', 24)}</button>
+        <button class="btn btn-primary" id="fl-go" data-act="fl.end">${esc(names[i])} gagne · Terminer${tic()}</button></div>`
+      : dartPad({ back: game.cur > 0 || R.d.some(d => d.length) })
   };
 }
 function winScreen(api, game) {
@@ -78,17 +75,23 @@ function winScreen(api, game) {
   };
 }
 
-/* ═══════════ Corriger une volée ═══════════ */
-const edCheck = (game, d) => F.checkRound(game.rounds.map((R, r) => (r === d.r ? d.round : R)), d.r, startOf(game), isDouble(game));
-const edStatus = (game, d) => { const c = edCheck(game, d); return { ok: c.ok, html: `${icon(c.ok ? 'check' : 'alert', 18)}<span>${c.ok ? 'Volées complètes' : c.msg}</span>` }; };
+/* ═══════════ Corriger une volée : on touche une fléchette, puis sa vraie valeur ═══════════ */
+const edRounds = (game, d) => game.rounds.map((R, r) => (r === d.r ? d.round : R));
+const edCheck = (game, d) => F.checkRound(edRounds(game, d), d.r, startOf(game), isDouble(game));
 function editorBody(api, game, draft) {
   const names = api.names(game);
   if (isWins(game.options)) return { body: W.winnerTiles({ names, on: draft.round.win, act: 'fl.win', p: 'ed' }), status: W.winnerStatus(draft.round, names) };
+  if (!draft.at) draft.at = { i: 0, k: 0 };
+  const { at, round } = draft, c = edCheck(game, draft), { left } = F.playAll(edRounds(game, draft).slice(0, draft.r), startOf(game), isDouble(game), names.length);
   return {
-    body: `<ul class="card list">${names.map((n, i) => `<li class="prow"><div class="prow-main">${avatar(n)}
-      <div class="prow-txt"><span class="prow-n">${esc(n)}</span><span class="prow-s" id="fl-eds${i}">Reste ${draft.after[i]}</span></div>
-      ${numField({ id: `fl-ed${i}`, value: text(draft.round.v[i]), input: 'fl.edv', enter: 'fl.ednext', data: { i }, label: `Volée de ${n}` })}</div></li>`).join('')}</ul>`,
-    status: edStatus(game, draft)
+    body: `<ul class="card list">${names.map((nm, i) => {
+      const v = F.volley(left[i], round.d[i], isDouble(game));
+      return `<li class="dart-ed"><span class="row-txt"><span class="row-t">${esc(nm)}</span><span class="row-s ${v.bust ? 'neg' : ''}">${v.bust ? `Dépassé, reste ${v.left}` : `Reste ${v.left}`}</span></span>
+        ${[0, 1, 2].map(k => `<button class="dart-s ${i === at.i && k === at.k ? 'on' : ''} ${round.d[i][k] ? 'full' : ''}" data-act="fl.edsel" data-i="${i}" data-k="${k}" ${k > round.d[i].length ? 'disabled' : ''}
+          aria-label="${esc(nm)}, fléchette ${k + 1}">${round.d[i][k] ? (round.d[i][k] === '0' ? '0' : F.labelOf(round.d[i][k])) : '—'}</button>`).join('')}</li>`;
+    }).join('')}</ul>`,
+    pad: dartPad({ ed: true, back: !!round.d[at.i].length }),
+    status: { ok: c.ok, html: `${icon(c.ok ? 'check' : 'alert', 18)}<span>${c.ok ? 'Volées complètes' : c.msg}</span>` }
   };
 }
 
@@ -153,51 +156,31 @@ export default {
   actions(api) {
     const g = () => api.game(), R = () => g().rounds[g().cur];
     const changed = () => { api.save(); api.render(); };
-    const select = i => { entry.i = i; entry.expr = text(R().v[i]); entry.fresh = true; };
-    const act = {
-      key: k => {
-        const e = entryFor(g());
-        if (k === 'miss') { e.expr = '0'; e.fresh = true; }
-        else { e.expr = press(e.expr, k, e.fresh); e.fresh = false; }
-        R().v[e.i] = evalExpr(e.expr);
+    return {
+      'fl.mult': d => { mult = mult === d.k ? '' : d.k; if (d.p === 'ed') api.editorRefresh(); else api.render(); },
+      'fl.key': d => {
+        const game = g(), t = F.throwDart(game, d.k, startOf(game), isDouble(game));
+        mult = '';
+        if (!t) return;
+        if (t.done) buzz(16);
+        if (t.bust) api.toast(`Dépassé\u202f! ${api.names(game)[t.i]} reste à ${t.left}`);
         changed();
       },
-      sel: i => { if (i !== entryFor(g()).i) { select(i); api.render(); } },
-      go: () => {
-        const game = g(); entryFor(game);
-        const { go } = stateOf(game, api.names(game));
-        if (!go.ok) api.shake('fl-go');
-        else if (go.end) { const { won } = all(game, game.cur + 1); R().v = R().v.map((x, i) => (i > won.i ? null : x)); entry = null; api.finishRound(game); }
-        // on reste à la cible : le classement est derrière la flèche de retour
-        else if (go.round) { entry = null; game.cur++; game.rounds.length = game.cur; game.rounds.push(F.makeRound(game.playerIds.length)); changed(); }
-        else act.sel(go.to);
-      }
-    };
-    onKeyboard('fl-kp', k => {
-      const x = /^\d$/.test(k) ? k : { Backspace: 'back', Delete: 'back', '+': '+' }[k], n = R().v.length;
-      if (x) act.key(x);
-      else if (k === 'Enter') act.go();
-      else if (k === 'ArrowDown' || k === 'ArrowUp') act.sel((entryFor(g()).i + (k === 'ArrowDown' ? 1 : n - 1)) % n);
-      else return false;
-      return true;
-    });
-    return {
-      'fl.key': d => act.key(d.k),
-      'fl.sel': d => act.sel(+d.i),
-      'fl.go': () => act.go(),
+      'fl.undo': () => { mult = ''; if (F.undoDart(g())) changed(); },
+      'fl.end': () => { if (all(g()).won) api.finishRound(g()); },
+      'fl.edsel': d => { mult = ''; api.draft().at = { i: +d.i, k: +d.k }; api.editorRefresh(); },
+      'fl.ed': d => {
+        const { at, round } = api.draft(), v = round.d[at.i];
+        mult = ''; v[at.k] = d.k;
+        if (at.k < 2) at.k++;
+        api.editorRefresh();
+      },
+      'fl.edback': () => { const { at, round } = api.draft(); mult = ''; round.d[at.i].pop(); at.k = round.d[at.i].length; api.editorRefresh(); },
       'fl.win': d => {
         if (d.p === 'ed') { api.draft().round.win = +d.i; api.editorRefresh(); return; }
         R().win = R().win === +d.i ? null : +d.i; changed();
       },
-      'fl.win.go': () => { if (W.checkRound(R(), g().playerIds.length).ok) api.finishRound(g()); else api.shake('fl-go'); },
-      'fl.edv': (value, el) => {
-        const d = api.draft(), game = g(), s = String(value).trim();
-        d.round.v[+el.dataset.i] = /^\d+$/.test(s) ? parseInt(s, 10) : null;
-        d.after = api.previewTotals(game, d.r, d.round);
-        d.after.forEach((v, i) => { const x = document.getElementById(`fl-eds${i}`); if (x) x.textContent = `Reste ${v}`; });
-        setTally(document.getElementById('ed-tally'), edStatus(game, d));
-      },
-      'fl.ednext': (value, el) => { const next = document.getElementById(`fl-ed${+el.dataset.i + 1}`); if (next) next.focus(); else el.blur(); }
+      'fl.win.go': () => { if (W.checkRound(R(), g().playerIds.length).ok) api.finishRound(g()); else api.shake('fl-go'); }
     };
   }
 };

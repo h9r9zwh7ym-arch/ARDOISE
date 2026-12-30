@@ -126,6 +126,7 @@ const P = {
   spade: '<path d="M12 3.5c2.5 3.4 7.5 5.6 7.5 9.6a3.8 3.8 0 0 1-6.6 2.5c.2 2 .9 3.5 2.1 4.9H9c1.2-1.4 1.9-2.9 2.1-4.9a3.8 3.8 0 0 1-6.6-2.5c0-4 5-6.2 7.5-9.6z"/>',
   chip: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 3.5V8M12 16v4.5M3.5 12H8M16 12h4.5"/>',
   pyramid: '<rect x="9.8" y="3.5" width="4.4" height="4.4" rx="1"/><rect x="6.7" y="9.8" width="4.4" height="4.4" rx="1"/><rect x="12.9" y="9.8" width="4.4" height="4.4" rx="1"/><rect x="3.6" y="16.1" width="4.4" height="4.4" rx="1"/><rect x="9.8" y="16.1" width="4.4" height="4.4" rx="1"/><rect x="16" y="16.1" width="4.4" height="4.4" rx="1"/>',
+  undo: '<path d="M9 14.5L4 9.5l5-5"/><path d="M4 9.5h10.5a5.25 5.25 0 0 1 0 10.5H11"/>',
   target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.8"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/>',
   uno: '<rect x="5.5" y="3" width="13" height="18" rx="2.6"/><ellipse cx="12" cy="12" rx="3.4" ry="6" transform="rotate(32 12 12)"/>',
   club: '<path d="M10.8 13.6a3.7 3.7 0 1 1-2-6.2 3.7 3.7 0 1 1 6.4 0 3.7 3.7 0 1 1-2 6.2c.1 2.6.7 4.6 2 6.4H8.8c1.3-1.8 1.9-3.8 2-6.4z"/>',

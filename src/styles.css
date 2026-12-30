@@ -1064,14 +1064,48 @@ button:has(> .tic) { position: relative; }
 .hand-c i.off { opacity: .38; }
 @media (max-width: 359px) { .hands { padding: 0 10px; } .hands li { gap: 7px; } .hand-k { width: 15px; } .hand-c { gap: 2px; } .hand-c i { width: 21px; font-size: var(--fs-cap); } }
 
-/* ═══ Fléchettes : ce qu'il reste, bien visible ═══ */
-.dart-left { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
-.dart-left small { font-size: var(--fs-cap); font-weight: 700; color: var(--muted); }
-.dart-left b { font-size: var(--fs-h2); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.dart-left.pos b { color: var(--pos); }
+/* ═══ Fléchettes ═══ qui lance, ses trois fléchettes en grand, et comment finir ; la cible au doigt dessous */
+.dart-now { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; }
+.dart-h { display: flex; align-items: center; gap: 12px; }
+.dart-h h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--display); font-weight: 600; font-size: var(--fs-h2); line-height: 1.2; font-variation-settings: 'SOFT' 100; }
+.dart-left, .dart-sum { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+.dart-left small, .dart-sum small { font-size: var(--fs-cap); font-weight: 700; color: var(--muted); }
+.dart-left b { font-size: var(--fs-hero); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.dart-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 58px; align-items: center; gap: 8px; }
+.dart-s { display: flex; align-items: center; justify-content: center; min-height: 58px; border: 1.5px dashed var(--line-2); border-radius: var(--r-sm); font-size: var(--fs-h2); font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); }
+.dart-s.full { border: 1.5px solid transparent; background: var(--surface-2); }
+.dart-s.on { border: 2px solid var(--brand); }
+.dart-sum b { font-size: var(--fs-h2); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.dart-go { display: flex; align-items: center; gap: 8px; min-height: 34px; font-size: var(--fs-sub); font-weight: 600; color: var(--ink-2); }
+.dart-go .pos { color: var(--pos); font-weight: 800; }
+.dart-c { display: inline-flex; align-items: center; justify-content: center; min-width: 46px; min-height: 34px; padding: 0 9px; border-radius: var(--r-xs); background: var(--brand); color: var(--on-brand); font-size: var(--fs-body); font-weight: 800; }
+.dart-r { display: flex; align-items: center; gap: 10px; min-height: 42px; }
+.dart-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.dart-v { flex-shrink: 0; font-size: var(--fs-note); font-weight: 600; color: var(--muted); }
+.dart-v.neg, .dart-ed .neg { color: var(--neg); }
+.dart-r > b { min-width: 42px; text-align: right; font-size: var(--fs-h3); font-weight: 800; font-variant-numeric: tabular-nums; }
+.dart-end { display: flex; align-items: center; gap: 10px; }
+.dart-end .btn { flex: 1; min-width: 0; }
+.dart-ed { display: flex; align-items: center; gap: 6px; min-height: 60px; }
+.dart-ed .dart-s { width: 50px; min-height: 46px; flex-shrink: 0; font-size: var(--fs-body); }
+.dart-ed .dart-s[disabled] { opacity: .4; }
+.kp.dpad { grid-template-columns: repeat(10, minmax(0, 1fr)); --k: clamp(40px, 5.8vh, 54px); }
+.dpad .kp-k { grid-column: span 2; min-height: var(--k); font-size: var(--fs-h3); border-radius: var(--r-sm); }
+.dpad .kp-k.word { font-size: var(--fs-sub); }
+.dpad .kp-k.w4 { grid-column: span 4; }
+.dpad .kp-k.w3 { grid-column: span 3; }
+.dpad .kp-k.armed { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+.dpad .kp-k.multi { border-color: var(--brand); }
+.view:has(> .dart-now) { --pad: 8px; gap: 10px; }
+.sh-foot .kp.dpad { --k: 40px; }
+@media (max-height: 700px) {
+  .dart-now { gap: 6px; padding: 8px 14px; }
+  .dart-left b { font-size: var(--fs-h1); }
+  .dart-s { min-height: 44px; }
+  .dart-go, .dart-c { min-height: 28px; }
+}
 
 /* ═══ Autre jeu : jeux déjà réglés ═══ */
 .models { display: flex; flex-wrap: wrap; gap: 8px; }
-.darts .row-s { white-space: normal; }
 .tbl td .ic { display: inline-block; vertical-align: middle; }
 .bonus-tbl.txt td:last-child { white-space: normal; }
