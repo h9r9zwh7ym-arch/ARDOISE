@@ -22,12 +22,42 @@ export function activeBonuses(opts) {
   return BONUSES.filter(b => !b.opt || opts[b.opt]);
 }
 
+/** Une mise ou des plis pas encore saisis valent null. */
 export function newEntry() {
-  return { bid: 0, tricks: 0, sk: 0, sk14: 0, mer: 0, b14: 0, c14: 0, loot: 0, wager: 0, shot: 'chev' };
+  return { bid: null, tricks: null, sk: 0, sk14: 0, mer: 0, b14: 0, c14: 0, loot: 0, wager: 0, shot: 'chev' };
 }
 
 export function makeRound(cards, nPlayers) {
-  return { cards, destroyed: 0, e: Array.from({ length: nPlayers }, newEntry) };
+  return { cards, destroyed: 0, blanks: true, e: Array.from({ length: nPlayers }, newEntry) };
+}
+
+/** Une manche préparée avant que les cases puissent être vides : ses zéros jamais touchés le redeviennent, une seule fois. */
+export function openRound(round) {
+  if (round.blanks) return;
+  round.blanks = true;
+  if (round.e.some(e => e.tricks)) return;
+  const none = round.e.every(e => !e.bid);
+  round.e.forEach(e => { e.tricks = null; if (none) e.bid = null; });
+}
+
+/**
+ * Note les plis d'un joueur, puis ce qui s'en déduit : 0 pour les autres quand tous les plis sont pris, le reste pour
+ * le dernier (sauf si un pli a pu être détruit ou revenir à Barbe Grise). `auto` marque ces cases : elles se
+ * recalculent à la prochaine saisie. Sans joueur (i null), seulement les déductions.
+ */
+export function setTricks(round, i, v, opts) {
+  round.e.forEach(e => { if (e.auto) { e.tricks = null; delete e.auto; } });
+  if (i !== null) round.e[i].tricks = v;
+  const left = round.e.filter(e => e.tricks === null), rest = checkTricks(round, opts, round.e.length).rest;
+  if (rest === 0) left.forEach(e => { e.tricks = 0; e.auto = true; });
+  else if (rest > 0 && left.length === 1 && !maxDestroyed(opts) && !hasGhost(opts, round.e.length)) { left[0].tricks = rest; left[0].auto = true; }
+}
+
+/** Les bonus de ce joueur comptent-ils ? Mise exacte ; en Rascal, un pli d'écart en garde la moitié (sauf au Boulet). */
+export function bonusCounts(e, opts) {
+  if (e.bid === null || e.tricks === null) return false;
+  const gap = Math.abs(e.bid - e.tricks);
+  return gap === 0 || (gap === 1 && opts.scoring === 'rascal' && !(opts.cannonball && e.shot === 'boul'));
 }
 
 /** Taille du paquet selon les cartes avancées utilisées. Pas de Butin à 2 joueurs. */
@@ -64,8 +94,9 @@ export function bonusCount(e, opts) {
  * opts : { scoring: 'sk'|'rascal', cannonball, wager, loot }
  */
 export function scoreEntry(e, cards, opts) {
-  const exact = e.tricks === e.bid;
-  const gap = Math.abs(e.bid - e.tricks);
+  const bid = e.bid || 0, tricks = e.tricks || 0;   // pas encore saisi : compté comme 0
+  const exact = tricks === bid;
+  const gap = Math.abs(bid - tricks);
   const bon = bonusOf(e, opts);
   let base = 0, bonus = 0, wag = 0;
 
@@ -75,8 +106,8 @@ export function scoreEntry(e, cards, opts) {
     else if (exact) { base = 10 * cards; bonus = bon; }
     else if (gap === 1) { base = 5 * cards; bonus = Math.round(bon / 2); }
   } else {
-    if (e.bid === 0) { base = exact ? 10 * cards : -10 * cards; bonus = exact ? bon : 0; }
-    else if (exact) { base = 20 * e.bid; bonus = bon; }
+    if (bid === 0) { base = exact ? 10 * cards : -10 * cards; bonus = exact ? bon : 0; }
+    else if (exact) { base = 20 * bid; bonus = bon; }
     else { base = -10 * gap; }
   }
   if (opts.wager && e.wager > 0) wag = exact ? e.wager : -e.wager;

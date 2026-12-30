@@ -5,7 +5,8 @@
    Un jeu nommé est gardé dans « Nouvelle partie » avec ses réglages. */
 import * as L from './logic.js';
 import { RULES_HTML } from './rules-fr.js';
-import { esc, avatar, icon, num, numField, setTally, tic, page } from '../../core/ui.js';
+import { esc, avatar, icon, num, numField, setTally, tic } from '../../core/ui.js';
+import { reveal, onKeyboard } from '../shared/entry.js';
 
 const OPTIONS = [
   { key: 'name', label: 'Nom du jeu', type: 'text', prominent: true, def: '', placeholder: 'Tarot, Belote, Mölkky, Uno…', max: 20 },
@@ -102,15 +103,6 @@ function roundScreen(api, game) {
       <button class="btn btn-primary" data-act="li.validate">Valider la manche ${icon('check', 20)}${tic()}</button>`,
     after: () => reveal(document.querySelector('.kp-row.on'), false)
   };
-}
-
-/** Fait défiler pour que la ligne active ne soit pas cachée par le pavé. */
-function reveal(el, smooth = true) {
-  if (!el) return;
-  const r = el.getBoundingClientRect(), bar = document.getElementById('bar'), top = document.getElementById('topbar');
-  const bottom = window.innerHeight - (bar ? bar.offsetHeight : 0) - 8, upper = (top ? top.offsetHeight : 0) + 8;
-  const d = r.bottom > bottom ? r.bottom - bottom : r.top < upper ? r.top - upper : 0;
-  if (d) page().scrollBy({ top: d, behavior: smooth ? 'smooth' : 'auto' });
 }
 
 /* ═══════════ Modification d'une manche validée (clavier du téléphone) ═══════════ */
@@ -233,13 +225,13 @@ export default {
       prev: () => { entryFor(g()); select(entry.i - 1); }
     };
     // clavier physique (iPad, ordinateur) : chiffres, + − , Retour arrière, Entrée = suivant
-    document.addEventListener('keydown', e => {
-      if (!document.getElementById('kp') || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.target.closest && e.target.closest('input, textarea') || document.getElementById('sheet').classList.contains('on')) return;
-      const k = /^\d$/.test(e.key) ? e.key : { Backspace: 'back', Delete: 'back', '-': '-', '+': '+' }[e.key];
-      if (k) { e.preventDefault(); act.key(k); }
-      else if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); act.next(); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); act.prev(); }
+    onKeyboard('kp', key => {
+      const k = /^\d$/.test(key) ? key : { Backspace: 'back', Delete: 'back', '-': '-', '+': '+' }[key];
+      if (k) act.key(k);
+      else if (key === 'Enter' || key === 'ArrowDown') act.next();
+      else if (key === 'ArrowUp') act.prev();
+      else return false;
+      return true;
     });
     // édition d'une manche validée
     const edPatch = () => {

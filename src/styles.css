@@ -593,13 +593,14 @@ button:has(> .tic) { position: relative; }
 .putsch { margin: -10px 0; }
 .putsch .chip { min-height: 36px; }
 .roles { display: flex; flex-direction: column; gap: 20px; margin: auto 0; --h: clamp(64px, 12vh, 92px); }
+.roles.one { margin: 0; --h: 44px; }
 .roles.four { gap: 11px; --h: clamp(46px, 7.4vh, 68px); }
 .role { --pill: var(--brand); --on-pill: var(--on-brand); }
 .r-p { --pill: var(--accent); --on-pill: #1D252C; }
 .r-vp, .r-vtdc { --pill: var(--line-2); --on-pill: var(--ink); }
 .role-h { display: flex; align-items: center; gap: 8px; margin: 0 6px 8px; font-family: var(--display); font-weight: 600; font-size: 21px; line-height: 1.2; }
 .role-h .ic { color: var(--accent); }
-.four .role-h { margin-bottom: 5px; font-size: 17px; }
+.four .role-h, .one .role-h { margin-bottom: 5px; font-size: 17px; }
 .role .seg { display: grid; grid-template-columns: repeat(var(--c), minmax(0, 1fr)); gap: 0; }
 .role .seg-i { min-width: 0; min-height: var(--h); padding: 0 5px; font-size: var(--f); color: var(--ink); }
 .role .seg-i > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -947,6 +948,32 @@ button:has(> .tic) { position: relative; }
   .kp-st { min-height: 28px; }
   .bar:has(.kp) .btn-primary { min-height: 50px; }
 }
+/* Skyjo et Skull King : des lignes serrées, tout le monde au-dessus du pavé */
+.view:has(> .kp-list.tight) { --pad: 8px; gap: 12px; }
+.kp-list.tight .row-s b.pos { color: var(--pos); }
+.kp-list.tight .row-s b.neg { color: var(--neg); }
+.kp-list.tight .kp-row { min-height: 52px; padding: 4px 12px 4px 16px; }
+.kp-list.tight .kp-cell { min-width: 68px; min-height: 42px; align-items: center; }
+.kp-list.tight .kp-cell b.sel { margin-right: 0; }
+.kp-k[disabled] { opacity: .4; pointer-events: none; }
+.kp-k.word { font-size: 15px; font-weight: 800; }
+.kp-k.tall { grid-row: span 2; }
+.kp-k.zero { grid-column: span 3; }
+.kp-k.wide { grid-column: span 2; }
+.kp.cards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.kp.cards .kp-k { border-radius: 16px; }
+.kp.picks { grid-template-columns: repeat(var(--k), minmax(0, 1fr)); }
+.kp-k.aim { border: 2.5px solid var(--accent); }
+.kp-list > .has-bonus { position: relative; }
+.has-bonus .row-txt { padding-right: 88px; }
+.chip.bonus { position: absolute; top: 0; bottom: 0; right: 86px; height: 34px; min-height: 0; margin: auto; padding: 0 11px; font-size: 13.5px; }
+.chip.bonus::before { content: ''; position: absolute; inset: -6px 0; }
+.chip.bonus.on { border-color: var(--accent); background: var(--accent); color: #1D252C; }
+.bonuses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.bonus-t { position: relative; display: flex; flex-direction: column; gap: 2px; min-height: 92px; padding: 12px 12px 30px; text-align: left; border-radius: 18px; border: 1.5px solid var(--line); background: var(--surface); font-size: 14.5px; line-height: 1.3; }
+.bonus-t span { font-size: 13.5px; color: var(--ink-2); }
+.bonus-t.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.bonus-t em { position: absolute; right: 10px; bottom: 8px; display: flex; align-items: center; min-height: 22px; padding: 0 9px; border-radius: 11px; background: var(--accent); color: #1D252C; font-style: normal; font-weight: 800; font-size: 14px; }
 @keyframes caret { 50% { opacity: 0; } }
 @keyframes kpTick { from { transform: scale(1.1); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .kp-row.on .kp-cell b:not(.sel)::after { animation: none; } }

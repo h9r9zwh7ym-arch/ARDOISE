@@ -141,3 +141,89 @@ test('Mise à zéro : 10 par carte réellement distribuée, peu importe les plis
   }
   assert.equal(pts({ bid: 0, tricks: 0 }, cardsFor(10, SK, 8)), 80);   // manche 10 à 8 joueurs : 8 cartes
 });
+
+const { default: SKG } = await import('../src/games/skull-king/index.js');
+const SKL = await import('../src/games/skull-king/scoring.js');
+const NOMS = ['Ana', 'Bob', 'Cid', 'Dom'];
+const nouvelle = (n = 4, options = {}, format = 'eclair') => SKG.setup({ id: `g${Math.random()}`, gameId: 'skull-king', format, dealer: 1, playerIds: [...Array(n).keys()], options: { ...SKG.defaultOptions(), ...options } });
+const app = (g, said = []) => ({ said, game: () => g, names: g2 => NOMS.slice(0, g2.playerIds.length), totals: g2 => g2.playerIds.map(() => 0), save() {}, render() {}, toast() {}, sheet: s => said.push(s), shake: id => said.push(id), finishRound: () => said.push('fini') });
+const mises = R => R.e.map(e => e.bid), plis = R => R.e.map(e => e.tricks);
+const taper = (act, ...vs) => vs.forEach(v => act['sk.key']({ v: String(v) }));
+
+test('Une mise pas encore dite reste vide, et bloque le passage aux plis', () => {
+  const g = nouvelle(), a = app(g), act = SKG.actions(a);
+  assert.deepEqual(mises(g.rounds[0]), [null, null, null, null]);
+  taper(act, 2, 1, 0);                               // Bob donne : on part de Cid, puis Dom, puis Ana
+  assert.deepEqual(mises(g.rounds[0]), [0, null, 2, 1]);
+  assert.match(SKG.roundScreen(a, g).bar, /Mise de Bob\u202f\?/);
+  act['sk.step']({ v: 'tricks' });
+  assert.equal(g.step, 'bid');
+  assert.deepEqual(a.said, ['sk-go']);
+  taper(act, 3);
+  act['sk.step']({ v: 'tricks' });
+  assert.equal(g.step, 'tricks');
+});
+test('Plis : le dernier joueur se déduit, et se recalcule si on corrige', () => {
+  const R = SKL.makeRound(5, 4), o = {};
+  SKL.setTricks(R, 2, 2, o); SKL.setTricks(R, 3, 1, o);
+  assert.deepEqual(plis(R), [null, null, 2, 1]);
+  SKL.setTricks(R, 0, 1, o);
+  assert.deepEqual(plis(R), [1, 1, 2, 1]);
+  SKL.setTricks(R, 2, 1, o);
+  assert.deepEqual(plis(R), [1, 2, 1, 1]);
+  SKL.setTricks(R, 1, 2, o);                         // confirmé à la main : on n'y touche plus
+  SKL.setTricks(R, 0, 0, o);
+  assert.deepEqual(plis(R), [0, 2, 1, 1]);
+  assert.equal(SKL.checkTricks(R, o, 4).ok, false);
+});
+test('Plis : quand tous sont pris, les autres ont 0', () => {
+  const R = SKL.makeRound(1, 4);
+  SKL.setTricks(R, 2, 1, {});
+  assert.deepEqual(plis(R), [0, 0, 1, 0]);
+  SKL.setTricks(R, 2, 0, {});
+  assert.deepEqual(plis(R), [null, null, 0, null]);
+});
+test('Plis : rien ne se déduit si un pli a pu être détruit, ou revenir à Barbe Grise', () => {
+  const K = SKL.makeRound(5, 3), o = { kraken: true };
+  SKL.setTricks(K, 0, 2, o); SKL.setTricks(K, 1, 1, o);
+  assert.equal(K.e[2].tricks, null);
+  const B = SKL.makeRound(5, 2);
+  SKL.setTricks(B, 0, 2, {});
+  assert.equal(B.e[1].tricks, null);
+  SKL.setTricks(B, 1, 2, {});
+  assert.equal(SKL.checkTricks(B, {}, 2).ok, true);
+  const F = SKL.makeRound(5, 2);                     // face à face : on déduit
+  SKL.setTricks(F, 0, 2, { greybeard: false });
+  assert.equal(F.e[1].tricks, 3);
+});
+test('Une partie commencée avant : les zéros jamais touchés redeviennent vides, le reste est gardé', () => {
+  const vieux = (...b) => ({ cards: 5, destroyed: 0, e: b.map(bid => ({ ...SKL.newEntry(), bid, tricks: 0 })) });
+  const R = vieux(0, 0, 0), S = vieux(0, 2, 0);
+  SKL.openRound(R); SKL.openRound(S);
+  assert.deepEqual([mises(R), plis(R)], [[null, null, null], [null, null, null]]);
+  assert.deepEqual([mises(S), plis(S)], [[0, 2, 0], [null, null, null]]);
+  R.e.forEach(e => { e.bid = 0; e.tricks = 0; });
+  SKL.openRound(R);                                  // une seule fois
+  assert.deepEqual(mises(R), [0, 0, 0]);
+});
+test('Le bonus n’est proposé que s’il compte', () => {
+  const e = (bid, tricks, shot = 'chev') => ({ ...SKL.newEntry(), bid, tricks, shot }), sk = { scoring: 'sk' }, ra = { scoring: 'rascal', cannonball: true };
+  assert.deepEqual([e(2, 2), e(2, 1), e(2, null)].map(x => SKL.bonusCounts(x, sk)), [true, false, false]);
+  assert.deepEqual([e(2, 1), e(3, 1), e(2, 1, 'boul')].map(x => SKL.bonusCounts(x, ra)), [true, false, false]);
+});
+test('Une manche entière à l’écran : bonus en tuiles, puis validation', () => {
+  const g = nouvelle(3), a = app(g), act = SKG.actions(a), R = g.rounds[0];
+  taper(act, 2, 1, 1);
+  act['sk.step']({ v: 'tricks' });
+  act['sk.go']();
+  assert.equal(a.said[0], 'sk-go');
+  taper(act, 2, 1);
+  assert.deepEqual(plis(R), [1, 2, 2]);
+  assert.deepEqual((SKG.roundScreen(a, g).body.match(/data-act="sk.bonusOpen" data-i="\d"/g) || []).map(x => x.slice(-2, -1)), ['0', '2']);
+  act['sk.bonus']({ i: '0', k: 'mer' }); act['sk.bonus']({ i: '0', k: 'mer' });
+  assert.equal(R.e[0].mer, 2);
+  act['sk.bonus']({ i: '0', k: 'mer' });             // au-delà du maximum, on revient à zéro
+  assert.equal(R.e[0].mer, 0);
+  act['sk.go']();
+  assert.equal(a.said.at(-1), 'fini');
+});

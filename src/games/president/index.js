@@ -4,6 +4,7 @@
 import * as P from './scoring.js';
 import { RULES_HTML } from './rules-fr.js';
 import { esc, avatar, icon, tic } from '../../core/ui.js';
+import { fit, nameRow } from '../shared/entry.js';
 
 const DECK_OPT = { key: 'deck', label: 'Jeu de cartes', type: 'choice', prominent: true, def: '54',
   choices: [['36', '36 cartes'], ['54', '54 cartes']], desc: o => o.deck === '36' ? 'Jeu de 36 cartes : le 6 est la carte la plus forte (7, 8 … Roi, As, 6).' : 'Jeu de 54 cartes : le 2 est la plus forte, les deux jokers au-dessus (ou retirez-les).' };
@@ -39,20 +40,12 @@ function lastRound(game) {
 }
 const holeOf = R => R.order[R.order.length - 1];
 
-/** Colonnes et taille des noms : tous sur une rangée si le plus long tient, sinon sur deux. */
-function fit(names) {
-  const n = names.length, long = Math.max(4, ...names.map(x => x.length));
-  const size = c => (330 / c - 10) / (long * .6);
-  const c = n > 6 || (n > 3 && size(n) < 13) ? Math.ceil(n / 2) : n;
-  return `--c:${c};--f:${Math.max(13, Math.min(n > 3 ? 17 : 19, Math.floor(size(c))))}px`;
-}
-/** Une ligne par rôle : on touche le nom, la pastille y glisse (core/live.js). */
+/** Une ligne par rôle. */
 function roleRows(R, p, names) {
   const n = names.length, slots = P.roleSlots(n), pl = P.places(R, n);
   return `<div class="roles ${slots.length > 2 ? 'four' : ''}" style="${fit(names)}">${slots.map(k => {
-    const role = P.roleOf(k, n), label = P.ROLE_LABEL[role];
-    return `<section class="role r-${role}" data-key="r${k}"><h2 class="role-h">${role === 'p' ? icon('crown', 20) : ''}${label}</h2>
-      <div class="seg" role="group" aria-label="${label}">${names.map((nm, i) => `<button class="seg-i ${pl[i] === k ? 'on' : slots.includes(pl[i]) ? 'taken' : ''}" data-act="pr.role" data-p="${p}" data-k="${k}" data-i="${i}" aria-pressed="${pl[i] === k}"><span>${esc(nm)}</span>${tic()}</button>`).join('')}</div></section>`;
+    const role = P.roleOf(k, n);
+    return nameRow({ key: `r${k}`, cls: `r-${role}`, label: P.ROLE_LABEL[role], crown: role === 'p', names, on: pl.indexOf(k), taken: i => slots.includes(pl[i]), act: 'pr.role', data: `data-p="${p}" data-k="${k}"` });
   }).join('')}</div>`;
 }
 /** « Cid est neutre », une fois les rôles donnés ; rien s'il n'y a pas de Neutre. */

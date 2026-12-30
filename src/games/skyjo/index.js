@@ -1,66 +1,91 @@
 /* Module de jeu « Skyjo » pour Ardoise.
-   À la fin de chaque manche, chacun compte les cartes de sa grille : on saisit ce total
-   et le joueur qui a fermé la manche ; l'app applique la règle du doublement et arrête
+   À la fin de chaque manche, on touche qui a fermé, puis on saisit la grille de chacun sur le pavé :
+   son total, ou ses cartes une par une ; l'app applique la règle du doublement et arrête
    la partie dès qu'un joueur atteint 100 points. */
 import * as SJ from './scoring.js';
 import { RULES_HTML } from './rules-fr.js';
-import { esc, avatar, icon, update, setTally, tic } from '../../core/ui.js';
+import { esc, avatar, icon, numField, plural, update, setTally, tic } from '../../core/ui.js';
+import { fit, nameRow, reveal, onKeyboard } from '../shared/entry.js';
 
 // Pas de variante : la notice officielle n'en propose aucune.
 const OPTIONS = [];
 
 const fmtScore = v => (typeof v === 'number' ? String(v) : '');
 
-/* ═══════════ Interface ═══════════ */
-function rowSub(round, i, total) {
-  const v = round.scores[i];
-  const closer = round.closer === i;
-  if (closer && SJ.isDoubled(round)) return `<b class="neg">Doublé : ${v} → ${v * 2}</b>`;
-  if (closer) return 'A fermé la manche';
-  return total === undefined ? '' : `Total ${total}`;
+const minus = v => String(v).replace('-', '−');
+
+/* ═══════════ Saisie de la manche en cours ═══════════ */
+// Case active et saisie en cours (non enregistrées : seul le score l'est, à chaque touche)
+let entry = null, byCard = false;
+function entryFor(game) {
+  const key = `${game.id}:${game.cur}`, { scores } = game.rounds[game.cur];
+  if (!entry || entry.key !== key || entry.i >= scores.length) {
+    const i = Math.max(0, scores.indexOf(null));
+    entry = { key, i, text: fmtScore(scores[i]), fresh: true, cards: scores.map(() => []) };
+  }
+  return entry;
+}
+const isFull = R => R.scores.every(v => typeof v === 'number');
+
+const closerRow = (R, p, names) => `<div class="roles one" style="${fit(names)}">${nameRow({ key: 'closer', label: 'Qui a fermé la manche\u202f?', names, on: R.closer, act: 'sj.closer', data: `data-p="${p}"` })}</div>`;
+
+function subOf(R, i, total, cards = 0) {
+  const v = R.scores[i];
+  if (typeof v !== 'number') return `Total ${total}`;
+  if (R.closer === i && isFull(R) && SJ.isDoubled(R)) return `<b class="neg">Doublé : ${v} → ${v * 2}</b> · Total ${total + v * 2}`;
+  return `Total ${total} → <b>${minus(total + v)}</b>${cards ? ` · ${plural(cards, 'carte', 'cartes')}` : ''}`;
 }
 
-function scoreRow(round, i, name, prefix, total) {
-  const v = round.scores[i], isC = round.closer === i;
-  return `<li class="prow">
-    <div class="prow-main">${avatar(name)}
-      <div class="prow-txt"><span class="prow-n">${esc(name)}</span><span class="prow-s" id="${prefix}s${i}">${rowSub(round, i, total)}</span></div>
-      <div class="score-in">
-        <button class="icon-btn plain sign-btn" data-act="sj.sign" data-p="${prefix}" data-i="${i}" aria-label="Changer le signe du score de ${esc(name)}">±</button>
-        <input class="field num score" id="${prefix}in${i}" type="text" inputmode="numeric" pattern="-?[0-9]*" autocomplete="off"
-          aria-label="Score de ${esc(name)}" placeholder="—" value="${fmtScore(v)}"
-          data-input="sj.score" data-enter="sj.next" data-p="${prefix}" data-i="${i}">
-      </div>
-    </div>
-    <div class="row-extra"><button class="chip ${isC ? 'on' : ''}" data-act="sj.closer" data-p="${prefix}" data-i="${i}" aria-pressed="${isC}">${isC ? `${icon('check', 16)} A fermé la manche` : 'A fermé la manche'}</button></div>
-  </li>`;
+const key = (k, label, cls = '', aria = '') => `<button class="kp-k ${cls}" data-act="sj.key" data-k="${k}" ${aria ? `aria-label="${aria}"` : ''}>${label}${tic()}</button>`;
+const erase = aria => key('back', icon('backspace', 24), 'op', aria);
+const mode = (label, cls) => `<button class="kp-k op word ${cls}" data-act="sj.mode">${label}${tic()}</button>`;
+const NUMBERS = `${key(1, 1)}${key(2, 2)}${key(3, 3)}${erase('Effacer')}${key(4, 4)}${key(5, 5)}${key(6, 6)}${key('neg', '±', 'op', 'Changer le signe')}
+  ${key(7, 7)}${key(8, 8)}${key(9, 9)}${mode('Cartes', 'tall')}${key(0, 0, 'zero')}`;
+const GRID = `${SJ.CARDS.map(v => `<button class="kp-k" data-act="sj.card" data-v="${v}" aria-label="Carte ${v}">${minus(v)}${tic()}</button>`).join('')}${erase('Retirer la dernière carte')}${mode('Au total', 'wide')}`;
+
+/** Le bouton du bas : ce qui manque, ou la suite. */
+function goOf(R, e, names) {
+  if (isFull(R)) return R.closer === null || R.closer === undefined ? { label: 'Qui a fermé la manche\u202f?' } : { ok: true, label: 'Valider la manche' };
+  return typeof R.scores[e.i] === 'number' ? { ok: true, next: true, label: 'Joueur suivant' } : { label: `Score de ${esc(names[e.i])}\u202f?` };
 }
 
+function roundScreen(api, game) {
+  const R = game.rounds[game.cur], names = api.names(game), t = api.totals(game), e = entryFor(game), go = goOf(R, e, names);
+  const rows = names.map((n, i) => {
+    const on = i === e.i, text = on ? e.text : fmtScore(R.scores[i]);
+    return `<li><button class="kp-row ${on ? 'on' : ''}" data-act="sj.sel" data-i="${i}" aria-pressed="${on}">
+      <span class="row-txt"><span class="row-t">${esc(n)}</span><span class="row-s">${subOf(R, i, t[i], e.cards[i].length)}</span></span>
+      <span class="kp-cell"><b class="${!text ? 'ph' : on && e.fresh ? 'sel' : ''}">${text ? minus(text) : on ? '' : '—'}</b></span></button></li>`;
+  }).join('');
+  return {
+    title: `Manche ${game.cur + 1}`,
+    sub: 'Fin de partie à 100 points',
+    right: `<button class="icon-btn" data-act="rules" data-game="skyjo" aria-label="Règles">${icon('book')}</button>`,
+    body: `${closerRow(R, 'sj', names)}<ul class="card list kp-list tight">${rows}</ul>`,
+    bar: `<div class="kp ${byCard ? 'cards' : ''}" id="sj-kp" data-key="${byCard ? 'cards' : 'numbers'}" role="group" aria-label="${byCard ? 'Cartes de la grille' : 'Pavé numérique'}">${byCard ? GRID : NUMBERS}</div>
+      <button class="btn btn-primary ${go.ok ? '' : 'todo'}" id="sj-go" data-act="sj.go">${go.label}${tic()}</button>`,
+    after: () => reveal(document.querySelector('.kp-row.on'), false)
+  };
+}
+
+/* ═══════════ Modification d'une manche validée (clavier du téléphone) ═══════════ */
+function edSub(R, i, total) {
+  const v = R.scores[i];
+  return R.closer === i && isFull(R) && SJ.isDoubled(R) ? `<b class="neg">Doublé : ${v} → ${v * 2}</b>` : `Total ${total}`;
+}
 function statusOf(round) {
   const c = SJ.checkRound(round);
   if (!c.ok) return { ok: false, html: `${icon('alert', 18)}<span>${c.msg}</span>` };
   return { ok: true, html: `${icon('check', 18)}<span>${SJ.isDoubled(round) ? 'Scores complets · doublement appliqué' : 'Scores complets'}</span>` };
 }
-
-function roundScreen(api, game) {
-  const R = game.rounds[game.cur], names = api.names(game), t = api.totals(game);
-  const st = statusOf(R);
-  return {
-    title: `Manche ${game.cur + 1}`,
-    sub: 'Fin de partie à 100 points',
-    right: `<button class="icon-btn" data-act="rules" data-game="skyjo" aria-label="Règles">${icon('book')}</button>`,
-    body: `<p class="hint">Saisissez le total de chaque grille, puis indiquez qui a retourné toutes ses cartes en premier.</p>
-      <ul class="card list">${names.map((n, i) => scoreRow(R, i, n, 'sj', t[i])).join('')}</ul>`,
-    bar: `<div class="tally ${st.ok ? 'ok' : 'ko'}" id="sj-tally" role="status">${st.html}</div>
-      <button class="btn btn-primary" data-act="sj.validate">Valider la manche${tic()}</button>`
-  };
-}
-
 function editorBody(api, game, draft) {
-  const names = api.names(game);
+  const names = api.names(game), R = draft.round;
   return {
-    body: `<ul class="card list">${names.map((n, i) => scoreRow(draft.round, i, n, 'ed', draft.after[i])).join('')}</ul>`,
-    status: statusOf(draft.round)
+    body: `${closerRow(R, 'ed', names)}<ul class="card list">${names.map((n, i) => `<li class="prow"><div class="prow-main">${avatar(n)}
+        <div class="prow-txt"><span class="prow-n">${esc(n)}</span><span class="prow-s" id="sj-eds${i}">${edSub(R, i, draft.after[i])}</span></div>
+        ${numField({ id: `sj-ed${i}`, value: fmtScore(R.scores[i]), input: 'sj.edv', enter: 'sj.ednext', data: { i }, label: `Score de ${n}`, signed: true, signAct: 'sj.edsign' })}
+      </div></li>`).join('')}</ul>`,
+    status: statusOf(R)
   };
 }
 
@@ -118,43 +143,68 @@ export default {
 
   actions(api) {
     const g = () => api.game();
-    // p = « sj » (manche en cours) ou « ed » (modification d'une manche validée)
-    const roundOf = p => (p === 'ed' ? api.draft().round : g().rounds[g().cur]);
-    const tallyId = p => (p === 'ed' ? 'ed-tally' : 'sj-tally');
-    // mise à jour ciblée (sans redessiner l'écran) pour garder le clavier ouvert
-    const patch = p => {
-      const R = roundOf(p), game = g();
-      const t = p === 'ed' ? api.previewTotals(game, api.draft().r, R) : api.totals(game);
-      if (p === 'ed') api.draft().after = t;
-      R.scores.forEach((_, i) => { const el = document.getElementById(`${p}s${i}`); if (el) update(el, rowSub(R, i, t[i])); });
-      setTally(document.getElementById(tallyId(p)), statusOf(R));
-    };
-    const redraw = p => { if (p === 'ed') api.editorRefresh(); else { api.save(); api.render(); } };
-    return {
-      'sj.score': (value, el) => {
-        const p = el.dataset.p, R = roundOf(p);
-        R.scores[+el.dataset.i] = SJ.parseScore(value);
-        if (p !== 'ed') api.save();
-        patch(p);
+    const R = () => g().rounds[g().cur];
+    const changed = () => { api.save(); api.render(); };
+    const select = i => { entry.i = i; entry.text = fmtScore(R().scores[i]); entry.fresh = true; };
+    const act = {
+      sel: i => { entryFor(g()); if (i !== entry.i) { select(i); api.render(); } },
+      step: d => { const n = R().scores.length; entryFor(g()); act.sel((entry.i + d + n) % n); },
+      key: k => {
+        const e = entryFor(g()), hand = e.cards[e.i];
+        if (k === 'back' && byCard && hand.length) { hand.pop(); act.sum(); return; }
+        e.cards[e.i] = [];   // tapé au total : ce ne sont plus ces cartes-là
+        e.text = SJ.typeKey(e.text, k, e.fresh); e.fresh = false;
+        R().scores[e.i] = SJ.parseScore(e.text);
+        changed();
       },
-      'sj.next': (value, el) => {
-        const next = document.getElementById(`${el.dataset.p}in${+el.dataset.i + 1}`);
+      sum: () => {
+        const e = entry, hand = e.cards[e.i];
+        R().scores[e.i] = hand.length ? hand.reduce((a, b) => a + b, 0) : null;
+        e.text = fmtScore(R().scores[e.i]); e.fresh = false;
+        changed();
+      },
+      go: () => {
+        const r = R(), e = entryFor(g()), go = goOf(r, e, api.names(g())), n = r.scores.length;
+        if (!go.ok) api.shake('sj-go');
+        else if (!go.next) { entry = null; api.finishRound(g()); }
+        else act.sel(Array.from({ length: n }, (_, k) => (e.i + 1 + k) % n).find(i => typeof r.scores[i] !== 'number'));
+      }
+    };
+    onKeyboard('sj-kp', key => {
+      const k = /^\d$/.test(key) ? key : { Backspace: 'back', Delete: 'back', '-': 'neg' }[key];
+      if (k) act.key(k);
+      else if (key === 'Enter') act.go();
+      else if (key === 'ArrowDown' || key === 'ArrowUp') act.step(key === 'ArrowDown' ? 1 : -1);
+      else return false;
+      return true;
+    });
+    // édition d'une manche validée : mise à jour ciblée, pour garder le clavier ouvert
+    const edPatch = () => {
+      const d = api.draft(); if (!d) return;
+      d.after = api.previewTotals(g(), d.r, d.round);
+      d.after.forEach((v, i) => { const el = document.getElementById(`sj-eds${i}`); if (el) update(el, edSub(d.round, i, v)); });
+      setTally(document.getElementById('ed-tally'), statusOf(d.round));
+    };
+    return {
+      'sj.key': d => act.key(d.k),
+      'sj.card': d => { const e = entryFor(g()); if (e.cards[e.i].length < 12) { e.cards[e.i].push(+d.v); act.sum(); } },
+      'sj.mode': () => { byCard = !byCard; api.render(); },
+      'sj.sel': d => act.sel(+d.i),
+      'sj.go': () => act.go(),
+      'sj.closer': d => {
+        const r = d.p === 'ed' ? api.draft().round : R();
+        r.closer = r.closer === +d.i ? null : +d.i;
+        if (d.p === 'ed') api.editorRefresh(); else changed();
+      },
+      'sj.edv': (value, el) => { api.draft().round.scores[+el.dataset.i] = SJ.parseScore(value); edPatch(); },
+      'sj.ednext': (value, el) => {
+        const next = document.getElementById(`sj-ed${+el.dataset.i + 1}`);
         if (next) next.focus(); else el.blur();
       },
-      'sj.sign': d => {
-        const R = roundOf(d.p), i = +d.i, v = R.scores[i];
-        R.scores[i] = typeof v === 'number' ? -v : null;
-        redraw(d.p);
-        if (typeof v !== 'number') {   // pas encore de score : on prépare la saisie d'un nombre négatif
-          const el = document.getElementById(`${d.p}in${i}`);
-          if (el) { el.value = '-'; el.focus(); }
-        }
-      },
-      'sj.closer': d => { const R = roundOf(d.p); R.closer = R.closer === +d.i ? null : +d.i; redraw(d.p); },
-      'sj.validate': () => {
-        const R = g().rounds[g().cur], v = SJ.checkRound(R);
-        if (!v.ok) { api.toast(v.msg); api.shake('sj-tally'); return; }
-        api.finishRound(g());
+      'sj.edsign': d => {
+        const s = api.draft().round.scores, i = +d.i, el = document.getElementById(`sj-ed${i}`);
+        if (typeof s[i] === 'number') { s[i] = -s[i] || 0; if (el) el.value = String(s[i]); edPatch(); }
+        else if (el) { el.value = '-'; el.focus(); }
       }
     };
   }

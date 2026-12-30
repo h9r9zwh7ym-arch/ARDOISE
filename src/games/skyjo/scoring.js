@@ -35,6 +35,16 @@ export function checkRound(round) {
   return { ok: true, msg: null };
 }
 
+/** Les valeurs des cartes, pour compter une grille carte par carte. */
+export const CARDS = Array.from({ length: 15 }, (_, k) => k - 2);
+/** Une touche du pavé : chiffre, « neg » ou « back ». `fresh` : la case vient d'être choisie, un chiffre la remplace. */
+export function typeKey(text, k, fresh = false) {
+  if (k === 'neg') return text.startsWith('-') ? text.slice(1) : `-${text}`;
+  if (k === 'back') return fresh ? '' : text.slice(0, -1);
+  const t = fresh ? '' : text, minus = t.startsWith('-') ? '-' : '', n = t.slice(minus.length).replace(/^0/, '');
+  return n.length >= (minus ? 2 : 3) ? t : minus + n + k;
+}
+
 export function parseScore(text) {
   const t = String(text ?? '').replace(/[−–]/g, '-').replace(/\s/g, '');
   if (t === '' || t === '-') return null;
