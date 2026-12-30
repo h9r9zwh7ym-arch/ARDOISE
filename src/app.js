@@ -23,7 +23,7 @@ import { installEdge } from './core/edge.js';
 import { fanHtml, seatFan, dealFan, installFan, gripFan, throwCard, catchCard } from './core/fan.js';
 import { shot, mute, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
 
-const VERSION = '3.8';
+const VERSION = '3.9';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
@@ -227,6 +227,7 @@ function paint(opts = {}) {
    permet de recharger ou d'exporter les données. Une action qui échoue est signalée, l'écran redessiné. */
 let lastRenderFail = 0, lastActionFail = 0;
 function render(opts = {}) {
+  syncSecret();
   try { paint(opts); } catch (e) {
     console.error(e);
     const loop = Date.now() - lastRenderFail < 2000; lastRenderFail = Date.now();
@@ -1269,15 +1270,31 @@ function initSetupGame(gid, from = null) {
   setup.gameId = gid;
   setup.format = last && mod.formats.some(f => f.id === last.format) ? last.format : mod.defaultFormat;
   setup.options = last ? { ...mod.defaultOptions(), ...last.options } : mod.defaultOptions();
+  if (mod.cleanOptions) setup.options = mod.cleanOptions(setup.options);
   // jeu de cartes possédé (36 ou 54) : on reprend le dernier choix, quel que soit le jeu
   if (db.prefs.deck && mod.options.some(o => o.key === 'deck')) setup.options.deck = db.prefs.deck;
   // un choix qui n'existe plus (ex. Tournée « 40 cartes », devenu Court / Moyen / Long) revient à sa valeur par défaut
   mod.options.forEach(o => { if (o.type === 'choice' && !o.choices.some(([v]) => v === setup.options[o.key])) setup.options[o.key] = o.def; });
 }
+/* Le mot de passe : taper « sexe » comme nom de joueur fait apparaître les jeux coquins de Tournée (ou les cache à nouveau).
+   Aucun joueur n'est créé, et rien dans l'app n'en parle tant qu'ils sont cachés. */
+function syncSecret() { getGame('tournee').unlock(db.prefs.spicy); }
+function secret(name) {
+  if (!['sexe', 'sex'].includes(flatName(name))) return false;
+  const on = db.prefs.spicy = !db.prefs.spicy;
+  save(); syncSecret();
+  if (setup && setup.gameId === 'tournee') setup.options = getGame('tournee').cleanOptions(setup.options);
+  toast(on ? 'Chut… Coquin, Tabou et Sous la couette débloqués' : 'Ni vu ni connu : tout est de nouveau caché', { ms: 4500 });
+  return true;
+}
 /** Depuis la recherche de l'onglet Joueurs. */
-function newPlayer(name) { const p = playerByName(db, name); save(); route.params.q = ''; render(); toast(`${p.name} est ajouté`); }
+function newPlayer(name) {
+  if (secret(name)) { route.params.q = ''; render(); return; }
+  const p = playerByName(db, name); save(); route.params.q = ''; render(); toast(`${p.name} est ajouté`);
+}
 /** Ajoute à la partie le joueur trouvé, ou un nouveau. */
 function addFound(p, name) {
+  if (secret(name)) return;
   const max = rangeOf(getGame(setup.gameId), setup.options).max;
   if (setup.playerIds.length >= max) { toast(`${max} joueurs au maximum`); return; }
   const pl = p || playerByName(db, name);
@@ -1325,6 +1342,7 @@ on({
   // au clavier, on enchaîne les noms
   whoEnter: (v, el) => {
     const q = normName(v); if (!q) { el.blur(); return; }
+    if (secret(q)) { findQ = ''; el.blur(); whoSheet(); return; }
     const p = meant(q);
     if (!p && findPlayers(db.players, q).length) return;
     if (p && setup.playerIds.includes(p.id)) toast(`${p.name} est déjà dans la partie`); else addFound(p, q);
@@ -1520,7 +1538,7 @@ on({
   },
   player: d => playerSheet(d.id),
   playersFind: v => { route.params.q = v; render(); },
-  playersEnter: (v, el) => { if (normName(v) && !findPlayers(db.players, v).length) newPlayer(v); el.blur(); },
+  playersEnter: (v, el) => { if (['sexe', 'sex'].includes(flatName(v)) || normName(v) && !findPlayers(db.players, v).length) newPlayer(v); el.blur(); },
   playersCreate: () => { newPlayer(route.params.q); document.getElementById('find').blur(); },
   playersSort: d => { db.prefs.playerSort = d.v; save(); render(); },
   playWith: d => {
@@ -1548,6 +1566,7 @@ on({
   playerCreate: () => {
     const name = normName(document.getElementById('pnew').value);
     if (!name) return;
+    if (secret(name)) { closeSheet(true); render(); return; }
     if (sameName(db.players, name)) { toast('Ce joueur existe déjà'); return; }
     playerByName(db, name); save(); closeSheet(true); render();
   },

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CARDS, TYPES, PACKS } from '../src/games/tournee/cards.js';
+import tournee from '../src/games/tournee/index.js';
 import { slotsOf, makeOrder, pickPlayers, resolve, rollSips, makeState, next, peek, back, playedCount, MAX_ACTIVE, templ, RULE, TIMER, words, fits, startBlock } from '../src/games/tournee/logic.js';
 
 const byId = id => CARDS.find(c => c.id === id);
@@ -26,10 +27,10 @@ test('Paquet : identifiants uniques, types connus, chaque règle a sa fin', () =
 test('Jeux : chaque carte a un jeu connu, chaque jeu est bien fourni et rangé dans un groupe', () => {
   const ids = PACKS.map(p => p.id);
   assert.deepEqual(ids, ['soiree', 'jamais', 'qui', 'av', 'chrono', 'intrus', 'hot', 'debat', 'prefer', 'flag', 'dix',
-    'filtre', 'ouinon', 'para', 'balance', 'podium', 'nous', 'deux', 'couette']);
+    'filtre', 'ouinon', 'para', 'balance', 'podium', 'tabou', 'nous', 'deux', 'couette']);
   CARDS.forEach(c => assert.ok(ids.includes(packOf(c)), c.id));
   PACKS.forEach(p => assert.ok(CARDS.filter(c => packOf(c) === p.id).length >= 40, p.id));
-  assert.deepEqual(PACKS.filter(p => p.hot).map(p => p.id), ['hot', 'couette']);
+  assert.deepEqual(PACKS.filter(p => p.hot).map(p => p.id), ['hot', 'tabou', 'couette']);
   // groupes contigus (un intertitre par groupe dans la liste), Couple en dernier
   const groups = PACKS.map(p => p.group);
   assert.ok(groups.every(Boolean));
@@ -49,8 +50,8 @@ test('Pas de cartes « bateau »', () => {
   // une même phrase ne revient pas deux fois
   const seen = new Map();
   CARDS.forEach(c => { const k = text(c).toLowerCase(); assert.ok(!seen.has(k), `${c.id} = ${seen.get(k)}`); seen.set(k, c.id); });
-  // Coquin et Sous la couette restent suggestifs : pas de vocabulaire cru (« un baiser », « plan cul » passent)
-  const crude = [/\bbais(e|es|ent|é|ée|és)\b/i, /\bsuce/i, /(?<!plan )\bcul\b(?! sec)/i, /\bbite/i, /\bchatte/i, /porno/i];
+  // Coquin, Tabou et Sous la couette restent francs, jamais vulgaires : pas de vocabulaire cru (« un baiser », « plan cul » passent)
+  const crude = [/\bbais(e|es|ent|é|ée|és)\b/i, /\bsuce/i, /(?<!plan )\bcul\b(?! sec)/i, /\bbite/i, /\bchatte/i];
   CARDS.forEach(c => crude.forEach(re => assert.ok(!re.test(text(c)), `${c.id} : ${re}`)));
 });
 
@@ -282,4 +283,32 @@ test('La carte d’après est tirée d’avance, sans rien changer à la partie'
     if (rnd() < .3) back(st);   // y compris quand on était revenu en arrière
   }
   assert.equal(peek(makeState([], 3), { byId, names }), null);
+});
+
+test('Jeux cachés : invisibles tant qu’ils ne sont pas débloqués, même dans d’anciens réglages', () => {
+  const ids = () => tournee.visibleOptions(tournee.defaultOptions(), 3).find(o => o.key === 'packs').choices.map(p => p.id);
+  const secret = /Coquin|Sous la couette|Tabou|sexe|coquin/;
+  tournee.unlock(false);
+  assert.ok(!ids().some(id => ['hot', 'tabou', 'couette'].includes(id)));
+  assert.ok(!secret.test(tournee.rulesHtml) && !secret.test(tournee.tagline));
+  assert.deepEqual(tournee.cleanOptions({ packs: ['hot', 'debat', 'tabou'] }).packs, ['debat']);
+  assert.deepEqual(tournee.cleanOptions({ packs: ['couette'] }).packs, ['soiree']);
+  tournee.unlock(true);
+  assert.equal(ids().length, PACKS.length);
+  assert.ok(['Coquin', 'Tabou', 'Sous la couette'].every(n => tournee.rulesHtml.includes(`<b>${n}</b>`)));
+  assert.deepEqual(tournee.cleanOptions({ packs: ['hot', 'debat'] }).packs, ['hot', 'debat']);
+  tournee.unlock(false);
+});
+
+test('Rien de sexuel dans les jeux toujours visibles', () => {
+  const sex = /\bsex(e|uel|uelle)\b|couch(er|erait|é|ée|e) avec|premier soir|au lit\b|fantasm|porno|\bnue?s?\b|bon coup|préliminaires|sous la couette|fais?ait l’amour|faire l’amour/i;
+  const open = PACKS.filter(p => !p.hot).map(p => p.id);
+  CARDS.filter(c => open.includes(packOf(c))).forEach(c =>
+    assert.ok(!sex.test([c.x, c.v, c.a, c.b, c.q].filter(Boolean).join(' ')), `${c.id} : ${templ(c)}`));
+});
+
+test('Tabou à deux : ses questions secrètes attendent un troisième joueur', () => {
+  const cards = CARDS.filter(c => c.p === 'tabou'), st = makeState(makeOrder(cards), 2);
+  let c; while ((c = next(st, { byId, names: ['Ana', 'Bob'] }))) assert.ok(c.t !== 'para');
+  assert.ok(playedCount(st) > 60);
 });

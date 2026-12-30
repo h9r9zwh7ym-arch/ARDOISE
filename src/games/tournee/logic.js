@@ -194,7 +194,7 @@ export function next(st, { byId, names, level = 'normal', allow = () => true, rn
   for (let guard = 0; guard < 2 * (st.order.length + 1); guard++) {
     if (st.pos >= st.order.length) { if (!refill) return null; st.order = refill(); st.pos = 0; }
     const card = byId(st.order[st.pos++]);
-    if (!card || slotsOf(card) > n || !fits(card.p || 'soiree', n) || !allow(card)) continue;
+    if (!card || slotsOf(card) > n || !fits(card.p || 'soiree', n) || !fits(card.t, n) || !allow(card)) continue;
     if (card.t === 'virus' && st.active.length >= MAX_ACTIVE) continue;
     const picks = pickPlayers(slotsOf(card), st.named, rnd);
     picks.forEach(i => { st.named[i]++; });

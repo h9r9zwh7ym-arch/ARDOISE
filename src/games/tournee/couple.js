@@ -3,13 +3,14 @@
    couple  : x = une question à {A} ; puis {P} répond à la même question.
    deux    : x = la fin de « Qui de nous deux … ? » ; chacun pointe l'un des deux.
    couette : x = une question coquine à {A} ; puis {P} répond aussi.
-   Sous la couette mêle aussi des défis (dare) et des dilemmes (prefer, avec leur propre consigne).
+   Sous la couette mêle aussi des défis (dare), des « Qui de nous deux » et des dilemmes (prefer, avec leur propre consigne).
    Des questions intimes qui ouvrent une vraie discussion : envies, peurs, reproches, avenir. */
 
 const ND = (id, x) => ({ id, p: 'nous', t: 'couple', x });
 const QD = (id, x) => ({ id, p: 'deux', t: 'deux', x });
 const SC = (id, x) => ({ id, p: 'couette', t: 'couette', x });
 const SD = (id, x) => ({ id, p: 'couette', t: 'dare', x });
+const SQ = (id, x) => ({ id, p: 'couette', t: 'deux', x });
 const SP = (id, a, b) => ({ id, p: 'couette', t: 'prefer', a, b,
   r: 'À trois, montrez chacun 1 ou 2 doigts. Pas le même choix : vous buvez {s} tous les deux, et vous en parlez.' });
 
@@ -112,9 +113,8 @@ const DEUX = [
   QD('qd11', 'a le plus de mal à dire pardon'),
   QD('qd12', 'fouillerait le téléphone de l’autre en premier'),
   QD('qd13', 'est le plus romantique'),
-  QD('qd14', 'a le plus souvent envie'),
   QD('qd15', 'dépense le plus sans le dire'),
-  QD('qd16', 'oublie les dates importantes'),
+  QD('qd16b', 'mentirait à l’autre « pour son bien »'),
   QD('qd17', 'a les amis les plus pénibles'),
   QD('qd18', 'a la famille la plus envahissante'),
   QD('qd19', 'gagne toujours les disputes'),
@@ -134,9 +134,6 @@ const DEUX = [
   QD('qd33', 'se vexe pour le moindre détail'),
   QD('qd34', 'a le plus de mal à dire ce qu’il ou elle ressent'),
   QD('qd35', 'a le plus envie de se marier'),
-  QD('qd36', 'a le plus de fantasmes inavoués'),
-  QD('qd37', 'est le meilleur au lit, d’après l’autre'),
-  QD('qd38', 'fait le plus souvent le premier pas sous la couette'),
   QD('qd39', 'voudrait quitter une soirée en premier pour rentrer à deux'),
   QD('qd40', 'raconte le plus votre vie à ses amis'),
   QD('qd41', 'a le plus de mal à décrocher du travail'),
@@ -161,17 +158,21 @@ const DEUX = [
   QD('qd60', 'fait le plus rire l’autre'),
   QD('qd61', 'serait le premier à vouloir tout quitter pour partir vivre loin'),
   QD('qd62', 'gère le mieux l’argent du couple'),
-  QD('qd63', 'se ferait le mieux à une vie à la campagne'),
+  QD('qd63b', 'referait sa vie le plus vite après une rupture'),
   QD('qd64', 'garde le plus de souvenirs de vos débuts : tickets, photos, messages'),
   QD('qd65', 's’entend le mieux avec la famille de l’autre'),
-  QD('qd66', 'ferait le meilleur candidat de jeu télévisé'),
+  QD('qd66b', 'a déjà pensé à rompre'),
   QD('qd67', 'a cédé le plus souvent cette année'),
   QD('qd68', 'reconnaîtrait l’autre les yeux fermés, rien qu’au toucher'),
-  QD('qd69', 'est le plus mauvais perdant ou la plus mauvaise perdante aux jeux de société')
+  QD('qd69b', 'aurait le plus à cacher si on échangeait les téléphones')
 ];
 
 /* ─── Sous la couette : envies, fantasmes et défis ─── */
 const COUETTE = [
+  SQ('qd14', 'a le plus souvent envie'),
+  SQ('qd36', 'a le plus de fantasmes inavoués'),
+  SQ('qd37', 'est le meilleur au lit, d’après l’autre'),
+  SQ('qd38', 'fait le plus souvent le premier pas sous la couette'),
   SC('sc01', '{A}, quel fantasme n’as-tu jamais osé proposer à {P} ?'),
   SC('sc02', '{A}, qu’est-ce que {P} fait au lit et que tu adores, sans le lui avoir jamais dit ?'),
   SC('sc03', '{A}, quel est ton meilleur souvenir sous la couette avec {P} ?'),
@@ -184,7 +185,7 @@ const COUETTE = [
   SC('sc10', '{A}, qu’as-tu pensé de votre première fois ensemble ? Honnêtement.'),
   SC('sc11', '{A}, quelle partie du corps de {P} préfères-tu ?'),
   SC('sc12', '{A}, quel rêve coquin as-tu déjà fait sur {P} ?'),
-  SC('sc13', '{A}, lumière allumée ou éteinte ? Et pourquoi ?'),
+  SC('sc13b', '{A}, qu’aimerais-tu qu’on fasse plus souvent au lit ? Et moins souvent ?'),
   SC('sc14', '{A}, quel jeu de rôle te tenterait avec {P} ?'),
   SC('sc15', '{A}, qu’est-ce qui te fait perdre tes moyens chez {P} ?'),
   SC('sc16', '{A}, tu préfères mener la danse ou te laisser guider ?'),
@@ -192,7 +193,7 @@ const COUETTE = [
   SC('sc18', '{A}, idéalement, faire l’amour combien de fois par semaine ?'),
   SC('sc19', '{A}, quel message coquin aimerais-tu recevoir de {P} en pleine journée ?'),
   SC('sc20', '{A}, qu’est-ce qui te gêne encore un peu entre vous, côté intimité ?'),
-  SC('sc21', '{A}, quel film ou quelle série t’a déjà donné des idées pour vous deux ?'),
+  SC('sc21b', '{A}, as-tu déjà pensé à quelqu’un d’autre pendant que vous faisiez l’amour ?'),
   SC('sc22', '{A}, qu’as-tu déjà imaginé faire avec {P} dans un lieu public ?'),
   SC('sc23', '{A}, quel accessoire aimerais-tu essayer à deux ?'),
   SC('sc24', '{A}, quel compliment coquin rêves-tu d’entendre de {P} ?'),
@@ -221,11 +222,11 @@ const COUETTE = [
   SD('sd12', '{A}, choisis la pièce de la maison où tu iras embrasser {P} à la prochaine carte. Sinon, bois {S}.'),
   SD('sd13', '{A}, mordille l’oreille de {P}. Doucement. Sinon, bois {s}.'),
   SD('sd14', '{A}, dis à {P} trois choses que tu aimerais essayer, de la plus sage à la moins sage. Sinon, bois {S}.'),
-  SD('sd15', '{A}, masse les pieds de {P} pendant une minute. Sinon, bois {s}.'),
+  SD('sd15b', '{A}, bande les yeux de {P}, puis embrasse-le ou embrasse-la à trois endroits inattendus. Sinon, bois {S}.'),
   SP('sp01', 'faire l’amour tous les jours pendant un mois', 'une seule nuit inoubliable'),
   SP('sp02', 'un week-end entier sans sortir du lit', 'une nuit dans un endroit interdit'),
   SP('sp03', 'que l’autre te dise tous ses fantasmes d’un coup', 'les deviner un par un'),
-  SP('sp04', 'des câlins au réveil', 'des câlins tard dans la nuit'),
+  SP('sp04b', 'donner des ordres au lit, toute une nuit', 'en recevoir, toute une nuit'),
   SP('sp05', 'un massage d’une heure', 'dix minutes de passion'),
   SP('sp06', 'faire l’amour dans un silence total', 'avec des voisins qui entendent tout'),
   SP('sp07', 'un strip-tease de l’autre', 'un message coquin de l’autre toutes les heures, pendant une journée'),
@@ -240,7 +241,7 @@ const COUETTE = [
   SD('sd16', '{A}, écris du bout du doigt un mot coquin dans le dos de {P}, qui doit le deviner. Sinon, bois {s}.'),
   SD('sd17', '{A}, raconte à l’oreille de {P} votre meilleure nuit, comme si tu la revivais. Sinon, bois {S}.'),
   SD('sd18', '{A}, retire à {P} un accessoire de ton choix, sans utiliser tes mains. Sinon, bois {S}.'),
-  SP('sp11', 'une nuit dans un hôtel de luxe', 'une nuit sous une tente, rien que vous deux'),
+  SP('sp11b', 'vous filmer, et tout effacer le lendemain', 'ne jamais oser, et le regretter'),
   SP('sp12', 'que l’autre te séduise comme au premier rendez-vous', 'qu’il ou elle te propose quelque chose d’inédit'),
   SC('sc41', '{A}, quel souvenir de {P} te revient quand tu t’ennuies au travail ?'),
   SC('sc42', '{A}, quel geste, quel mot ou quel parfum de {P} suffit à te troubler ?'),
@@ -248,8 +249,8 @@ const COUETTE = [
   SC('sc44', '{A}, si tu pouvais revivre une seule de vos nuits, laquelle choisirais-tu ?'),
   SD('sd19', '{A}, chuchote à {P} trois mots qui résument votre dernière nuit. Sinon, bois {s}.'),
   SD('sd20', '{A}, guide la main de {P} jusqu’à l’endroit où tu aimes être embrassé ou embrassée. Sinon, bois {S}.'),
-  SP('sp13', 'un week-end surprise organisé par l’autre', 'un week-end où tu choisis absolument tout'),
-  SP('sp14', 'une lettre d’amour à lire seul ou seule', 'une déclaration en face, les yeux dans les yeux')
+  SP('sp13b', 'inviter quelqu’un dans votre lit, une seule fois', 'savoir que l’autre en rêve, et ne jamais le faire'),
+  SP('sp14b', 'que l’autre t’avoue un fantasme sur quelqu’un que tu connais', 'qu’il ou elle le garde secret')
 ];
 
 export const COUPLE = [...NOUS, ...DEUX, ...COUETTE];

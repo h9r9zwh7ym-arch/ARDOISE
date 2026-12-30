@@ -2,18 +2,20 @@
    Des cartes qui citent les joueurs, réparties en jeux à mélanger : les classiques (Soirée,
    Je n'ai jamais, Qui pourrait…, Action ou vérité, 7 secondes, L'intrus), ceux qui font débattre
    (Débat, Tu préfères, Red flag, C'est un 10), le drama (Sans filtre, Oui ou non, Paranoïa, Balance,
-   Podium), Coquin, et les jeux Couple, à deux (Nous deux, Qui de nous deux ?, Sous la couette).
+   Podium, Tabou), Coquin, et les jeux Couple, à deux (Nous deux, Qui de nous deux ?, Sous la couette).
    Pas de score : on joue, l'app se charge de tirer les joueurs équitablement, de ne pas répéter les
    cartes d'une soirée à l'autre, d'annoncer la fin des règles en cours, et fournit chrono, question
    secrète et mots secrets. */
 import * as T from './logic.js';
 import { CARDS, TYPES, PACKS } from './cards.js';
-import { RULES_HTML } from './rules-fr.js';
+import { rulesHtml } from './rules-fr.js';
 import { icon, plural, buzz, fr, page } from '../../core/ui.js';
 import { play } from '../../core/sound.js';
 import { deal, throwCard, bringBack, reveal } from '../../core/deck.js';
 import { clamp, wiping } from '../../core/motion.js';
 
+let hotOn = false;
+const packs = () => PACKS.filter(p => hotOn || !p.hot);
 /** Durée d'une tournée : nombre de cartes (une carte prend une petite minute, discussion comprise). */
 const LENGTHS = {
   30: '30 cartes, une vingtaine de minutes.',
@@ -42,15 +44,15 @@ const ICON = { all: 'players', never: 'glass', vote: 'players', most: 'players',
   prefer: 'split', virus: 'alert', end: 'check', debat: 'scale', filtre: 'chat', dix: 'heart', para: 'eye', chrono: 'timer',
   ouinon: 'yesno', flag: 'flag', podium: 'podium', balance: 'megaphone', intrus: 'mask', couple: 'rings', deux: 'duo', couette: 'moon' };
 /** Jeux coquins : la carte porte le nom du jeu en plus de son type (« Coquin · Vote »). */
-const BADGE = { hot: 'Coquin', couette: 'Sous la couette' };
+const BADGE = { hot: 'Coquin', tabou: 'Tabou', couette: 'Sous la couette' };
 
 const BY_ID = new Map(CARDS.map(c => [c.id, c]));
 const byId = id => BY_ID.get(id);
 const limitOf = game => +game.options.length || 0;
 /** Jeux choisis, dans l'ordre de la liste (les parties d'avant les jeux jouent « Soirée »). */
-const packsOf = o => { const sel = Array.isArray(o.packs) ? o.packs : [], p = PACKS.filter(x => sel.includes(x.id)).map(x => x.id); return p.length ? p : ['soiree']; };
+const packsOf = o => { const sel = Array.isArray(o.packs) ? o.packs : [], p = packs().filter(x => sel.includes(x.id)).map(x => x.id); return p.length ? p : ['soiree']; };
 const cardsFor = game => { const p = packsOf(game.options); return CARDS.filter(c => p.includes(c.p || 'soiree')); };
-const allow = game => card => !Object.entries(BLOCKED).some(([k, types]) => game.options[k] === false && types.includes(card.t));
+const allow = game => card => (hotOn || !BADGE[card.p]) && !Object.entries(BLOCKED).some(([k, types]) => game.options[k] === false && types.includes(card.t));
 
 /* Cartes déjà vues, d'une soirée à l'autre (sur cet appareil) : elles repassent en dernier. */
 const SEEN_KEY = 'ardoise.tournee.seen';
@@ -176,11 +178,15 @@ export default {
   formats: [],
   options: OPTIONS,
   optionsSub: 'Choisissez les cartes du paquet',
-  rulesHtml: RULES_HTML,
+  get rulesHtml() { return rulesHtml(hotOn); },
+  /** Coquin, Sous la couette et Tabou n'existent pour personne tant que l'app ne les a pas débloqués. */
+  unlock(on) { hotOn = !!on; },
+  /** Réglages d'une partie passée, sans les jeux cachés. */
+  cleanOptions: o => ({ ...o, packs: packsOf(o) }),
 
   defaultOptions() { return Object.fromEntries(OPTIONS.map(d => [d.key, d.def])); },
   // les jeux qui ne se jouent pas au nombre de joueurs actuel sont estompés dans la liste
-  visibleOptions(o, n) { return OPTIONS.map(d => (d.key === 'packs' ? { ...d, desc: x => packsHint(x, n), fits: (id, k) => k < 2 || T.fits(id, k) } : d)); },
+  visibleOptions(o, n) { return OPTIONS.map(d => (d.key === 'packs' ? { ...d, choices: packs(), desc: x => packsHint(x, n), fits: (id, k) => k < 2 || T.fits(id, k) } : d)); },
   // résumé de « Règles et variantes » (jeux, gorgées et durée sont réglés sur l'écran même)
   optionsSummary(o) {
     const off = OPTIONS.filter(d => d.type === 'toggle' && o[d.key] === false).map(d => d.label.toLowerCase());
