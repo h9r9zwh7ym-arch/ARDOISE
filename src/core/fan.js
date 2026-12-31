@@ -9,19 +9,14 @@ import { noClick } from './ui.js';
 
 export const N = 5, W = 176, H = 252;        // cinq cartes, et leur taille avant mise à l'échelle
 const LIFT = 42, PIVOT = 620, LIFE = 9000;   // de combien une carte se soulève ; le centre de l'éventail ; la durée du souffle (ms)
-const GAP = 16, HALF = 206;                  // entre la main et les onglets ; la demi-largeur de l'éventail ouvert
 const RAD = Math.PI / 180, smooth = p => { p = clamp(p); return p * p * (3 - 2 * p); };
 
 /* ═══ Où sont les cartes ═══ */
-/** `w` : largeur de l'écran ; `free` : hauteur libre jusqu'aux onglets ; `below` : ce qu'il y a dessous, onglets compris.
-    Les cartes gardent toujours leur forme. S'il y a la place, on voit la main entière, posée au-dessus des onglets ; sinon
-    (petit téléphone) elle glisse hors de l'écran : son bas ne s'arrête jamais sous les onglets, où le verre le brouillerait.
-    `face` : ce que la carte de devant a la place de montrer. */
-export function layout(w, free, below = 86) {
-  const whole = Math.min(1, (w / 2 - 8) / HALF, (free - GAP - 10) / (H + 26));   // l'éventail ouvert dépasse un peu de ses cartes
-  if (whole >= .62) return { w, z: whole, whole: true, top: free - GAP - (H + 21) * whole, R: PIVOT * whole, step: 4.6, face: '' };
-  const z = clamp(w / 430, .8, 1), top = Math.max(clamp(free - 162 * z, 16 * z, 46), free + below + 6 - H * z), seen = (free - top) / z;
-  return { w, z, whole: false, top, R: PIVOT * z, step: 5.7, face: seen >= 196 ? '' : seen >= 162 ? 'mid' : 'low' };
+/** `w` : largeur de l'écran ; `free` : hauteur libre jusqu'aux onglets. `face` : ce que la carte de devant a la place de montrer. */
+export function layout(w, free) {
+  const wide = clamp(w / 430, .8, 1), tall = clamp(1 + (free - 385) / 640, 1, 1.15), z = wide * tall;
+  const top = Math.max(clamp(free - 162 * z, 16 * wide, 46), free - 248 * z), seen = (free - top) / z;
+  return { w, z, top, R: PIVOT * z, step: 5.7 / Math.pow(tall, 1.6), face: seen >= 196 ? '' : seen >= 162 ? 'mid' : 'low' };
 }
 const open = (g, i) => (i - (N - 1) / 2) * g.step, packed = i => (i - (N - 1)) * .55;
 /** Le centre d'une carte (depuis le haut de la main), son angle et son échelle. `k` : 0, le paquet ; 1, l'éventail. */
@@ -64,11 +59,11 @@ function fanOf(btn) {
 export function seatFan(app) {
   const btn = app.classList.contains('probe') ? null : find(app);
   if (!btn) return;
-  const box = btn.parentNode, { offsetTop: y, offsetHeight: free } = box.previousElementSibling, f = fanOf(btn), below = parseFloat(app.style.getPropertyValue('--bot')) || 0, g = layout(box.offsetWidth, free, below), one = app.classList.contains('one');
+  const box = btn.parentNode, { offsetTop: y, offsetHeight: free } = box.previousElementSibling, f = fanOf(btn), g = layout(box.offsetWidth, free), one = app.classList.contains('one');
   f.g = g;
   f.fall = app.clientHeight - y - g.top + 40;
   // une seule page : la main couvre tout l'écran ; sinon elle reste à sa place dans ce qui défile
-  Object.assign(box.style, one ? { top: '', height: '' } : { top: `${y}px`, height: `${free + below}px` });
+  Object.assign(box.style, one ? { top: '', height: '' } : { top: `${y}px`, height: `${free}px` });
   Object.assign(btn.style, { top: `${(one ? y : 0) + g.top}px`, height: `${free - g.top}px` });
   ['mid', 'low'].forEach(c => btn.classList.toggle(c, g.face === c));
   draw(f);
@@ -161,10 +156,7 @@ function fly(t, from, { back, under, home }) {
   front.style.transform = front.style.visibility = '';
   front.dataset.fx = '';
   // au retour, elle voyage à son rang dans la main : derrière ses voisines de droite et sous la barre d'onglets
-  if (home) {
-    home.parentNode.classList.add('fx-open');
-    from.el.after(front);
-  } else {
+  if (home) { home.parentNode.classList.add('fx-open'); from.el.after(front); } else {
     if (from.face) layer.classList.add(from.face);
     layer.appendChild(front);
     document.body.appendChild(layer);

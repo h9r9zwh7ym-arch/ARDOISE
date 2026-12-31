@@ -87,8 +87,7 @@ button { cursor: pointer; background: none; border: none; }
 /* un écran qui tient sur une page (l'accueil) : rien à faire défiler */
 .one > .view { overflow: hidden; touch-action: none; }
 .app.probe { position: fixed; top: 0; left: 0; right: 0; visibility: hidden; }
-@media (max-height: 780px) { .fan-s.fan-s { min-height: 204px; } }
-@media (max-height: 700px) { .fan-s.fan-s { min-height: 116px; } .one > .view { --pad: 12px; gap: 12px; } .one .resume { gap: 10px; padding: 14px 16px; } .one .resume-go { min-height: 44px; } }
+@media (max-height: 700px) { .one > .view { --pad: 12px; gap: 12px; } .one .resume { gap: 10px; padding: 14px 16px; } .one .resume-go { min-height: 44px; } }
 .topbar { position: absolute; top: 0; left: 0; right: 0; z-index: 30; display: flex; align-items: center; gap: 12px;
   padding: calc(var(--safe-t) + 10px) 20px 10px; }
 /* Au bord de l'écran, ce qui défile se floute et s'efface, sans trait ni bandeau */
@@ -379,8 +378,7 @@ button:has(> .tic) { position: relative; }
 
 /* ═══ La main de cartes de l'accueil (core/fan.js) ═══ Le bouton « Nouvelle partie ». Elle prend la place qui reste, jusqu'aux
    onglets, et passe dessous ; l'ardoise est la même en clair et en sombre, comme le logo. */
-/* la place d'une main entière, au-dessus des onglets ; sur un petit téléphone, d'une main qui dépasse */
-.fan-s { flex: 1 0 auto; min-height: 232px; margin-bottom: calc(-1 * var(--pad, 24px)); }
+.fan-s { flex: 1 0 auto; min-height: 116px; margin-bottom: calc(-1 * var(--pad, 24px)); }
 .fan { position: absolute; left: 0; right: 0; overflow: hidden; pointer-events: none; }
 .one .fan { top: 0; bottom: 0; }
 .fan.fx-open { overflow: visible; } .one .fan.fx-open { overflow: hidden; }
@@ -396,6 +394,8 @@ button:has(> .tic) { position: relative; }
 .fc-n { position: absolute; top: 116px; left: 25px; color: #F3EFE6; font: 600 25px/1.06 var(--display); font-variation-settings: 'SOFT' 100, 'opsz' 48; letter-spacing: -.2px; }
 .mid .fc-m { width: 58px; } .mid .fc-n { top: 84px; }
 .low .fc-m { display: none; } .low .fc-n { top: 24px; }
+/* place comptée : les cartes sont remontées, leur bas ne doit pas se voir sous les onglets */
+.mid > .fc:not([data-fx]) > .fc-f, .low > .fc:not([data-fx]) > .fc-f { bottom: -72px; }
 .trip > .fc { will-change: transform, opacity; }
 .veil { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; background: #36444F; pointer-events: none; }
 

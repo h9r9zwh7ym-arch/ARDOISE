@@ -19,16 +19,6 @@ test('« Nouvelle partie » se lit en entier sur la carte de devant, à toutes l
     assert.ok(g.top >= 0 && Math.min(...[0, 1, 2, 3, 4].map(i => spot(g, i, 0, 0)[1])) + g.top >= 0, 'rien ne dépasse sur la liste');
   }
 });
-test('les cartes gardent leur forme : entières au-dessus des onglets, ou sorties de l’écran, jamais arrêtées sous le verre', () => {
-  for (const [w, free] of [...PHONES, ...Array.from({ length: 80 }, (_, k) => [320 + (k % 4) * 36, 116 + 5 * k])]) for (const below of [72, 86]) {
-    const g = layout(w, free, below), at = [0, 1, 2, 3, 4].map(i => [spot(g, i, 0, H), spot(g, i, W, H)]);
-    if (g.whole) {
-      assert.ok(Math.max(...at.flat().map(p => p[1])) + g.top <= free - 12, `${w} × ${free} : elle touche les onglets`);
-      assert.ok(spot(g, 0, 0, H)[0] > 0 && spot(g, 0, 0, 0)[0] >= 0 && spot(g, N - 1, W, 0)[0] <= w, `${w} × ${free} : elle dépasse sur les côtés`);
-    } else assert.ok(pose(g, 2).y + H * g.z / 2 + g.top >= free + below, `${w} × ${free} : elle s’arrête sous les onglets`);
-  }
-  assert.doesNotMatch(readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8'), /\.fc-f \{[^}]*bottom: -/);
-});
 test('les cartes grandissent avec la place, sans jamais s’envoler', () => {
   assert.ok(layout(430, 489).z > layout(430, 235).z);
   assert.equal(layout(430, 2000).z, layout(430, 700).z);
