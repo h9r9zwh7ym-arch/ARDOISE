@@ -4,6 +4,7 @@ import { createStore, playerByName, normName, uid, emptyDb, parseBackup, backupS
 import { flatName, sameName, findPlayers, byName, hueOf, metInGame, mergePlayers, people, removePlayer } from './core/players.js';
 import { played, totals, ranking, winners, playerStats, recentPlayers, lastPlayed, winnerMode } from './core/scoring.js';
 import { GAMES, getGame } from './games/registry.js';
+import { gamesOf, gameStats } from './games/stats.js';
 import { lineChart, barChart, placeChart, installChartTips } from './core/charts.js';
 import { champGames, standings, phase, defaultYear } from './core/championship.js';
 import { compare as faceToFace, opponents } from './core/compare.js';
@@ -23,7 +24,7 @@ import { installEdge } from './core/edge.js';
 import { fanHtml, seatFan, dealFan, installFan, gripFan, throwCard, catchCard } from './core/fan.js';
 import { shot, mute, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
 
-const VERSION = '4.3';
+const VERSION = '4.4';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
@@ -1043,21 +1044,44 @@ function optionsSheet() {
   });
 }
 
+let sheetAt = 0;
+const statRow = (id, key, name, sub, bar = '') => `<li><button class="row" data-act="playerGame" data-id="${id}" data-k="${esc(key)}">
+  <div class="row-txt"><span class="row-t">${esc(name)}</span><span class="row-s">${sub}</span></div>${bar}${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
+const statTile = t => `<div class="tile"><b>${typeof t.v === 'number' ? num(t.v) : t.v}</b><span>${t.l}</span></div>`;
+/** Un joueur dans un jeu : ses victoires, les chiffres propres à ce jeu, puis ses dernières parties. */
+function playerGameSheet(id, key) {
+  const p = playerById(id), list = p ? gamesOf(db, getGame, id, key) : []; if (!list.length) return;
+  const n = list.length, won = list.filter(t => t.won).length, drink = isDrink(list[0].mod), { tiles, bars } = gameStats(list), sips = list.reduce((a, t) => a + t.total, 0);
+  const how = t => (drink ? plural(t.total, 'gorgée', 'gorgées') : t.won ? 'Gagnée' : t.of > 2 ? `${t.place}e sur ${t.of}` : 'Perdue');
+  openSheet({
+    title: `${esc(p.name)} · ${esc(titleOf(list[0].g))}`,
+    body: `<div class="tiles stat">${[...(drink ? [{ v: sips, l: `${sips > 1 ? 'gorgées' : 'gorgée'} sur ${plural(n, 'partie', 'parties')}` }]
+      : [{ v: `${won} sur ${n}`, l: won > 1 ? 'parties gagnées' : 'partie gagnée' }]), ...tiles].map(statTile).join('')}</div>
+      ${bars ? `<section class="section"><h3 class="label">${bars.title}</h3><div class="card pad bars stat">${bars.rows.map(b =>
+        `<div class="bar-row"><span class="bar-l">${b.l}</span><span class="track"><i style="width:${b.n / b.of * 100}%"></i></span><span class="num">${b.n}<small>${Math.round(b.n / b.of * 100)}\u202f%</small></span></div>`).join('')}
+        </div><p class="hint">Sur ${plural(bars.rows[0].of, bars.title === 'Ses mains' ? 'main' : 'manche', bars.title === 'Ses mains' ? 'mains' : 'manches')}</p></section>` : ''}
+      <section class="section"><h3 class="label">${n > 5 ? 'Ses dernières parties' : n > 1 ? 'Ses parties' : 'Sa partie'}</h3><ul class="card list">${list.slice(0, 5).map(t =>
+        `<li><button class="row" data-act="open" data-id="${t.g.id}"><div class="row-txt"><span class="row-t">${shortDate(t.g.endedAt || t.g.startedAt)}</span>
+          <span class="row-s">${esc(playerNamesOf(t.g).filter((_, i) => i !== t.i).join(', ')) || 'En solo'}</span></div><span class="stat-r ${t.won && !drink ? 'won' : ''}">${t.won && !drink ? icon('crown', 16) : ''}${how(t)}</span>${icon('chevron', 18, 'class="ic chev"')}</button></li>`).join('')}
+        ${n > 5 ? `<li><button class="row" data-act="histOf" data-id="${id}" data-k="${esc(key)}"><div class="row-txt"><span class="row-t">Voir les ${n} parties</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>` : ''}</ul></section>`,
+    foot: `<button class="btn btn-secondary" data-act="playerBackTo" data-id="${id}">${icon('back', 18)}Fiche de ${esc(p.name)}</button>`
+  });
+}
+
 function playerSheet(id) {
   const p = playerById(id); if (!p) return;
   const s = playerStats(db, getGame, id);
   const inGames = db.games.some(g => g.playerIds.includes(id));
-  const byGame = Object.entries(s.byGame).sort(([, x], [, y]) => y.played - x.played);
+  const most = o => Object.entries(o).sort(([, x], [, y]) => y.played - x.played), byGame = most(s.byGame), drinks = most(s.byDrink);
   openSheet({
     title: esc(p.name),
     body: `<div class="tiles"><div class="tile"><b>${s.played}</b><span>parties terminées</span></div>
         <div class="tile"><b>${s.wins}</b><span>victoires</span></div><div class="tile"><b>${s.winRate} %</b><span>taux de victoire</span></div></div>
-      ${s.drinkGames ? `<p class="hint">Jeux à boire : ${plural(s.sips, 'gorgée', 'gorgées')} sur ${plural(s.drinkGames, 'partie', 'parties')}.</p>` : ''}
       ${s.played > 1 ? `<section class="section"><h3 class="label">Places sur les dernières parties</h3>
         <div class="card pad">${placeChart({ id: 'ch-places', points: playerPlaces(id), name: p.name, animate: true })}</div></section>` : ''}
-      ${byGame.length ? `<section class="section"><h3 class="label">Par jeu</h3><div class="card pad bars">${byGame.map(([gid, v]) =>
-        `<div class="bar-row"><span class="bar-l">${esc(v.label || (getGame(gid) || { name: gid }).name)}</span><span class="track"><i style="width:${v.wins / v.played * 100}%"></i></span><span class="num">${v.wins}/${v.played}</span></div>`).join('')}
-        </div><p class="hint">Victoires / parties</p></section>` : ''}
+      ${byGame.length || drinks.length ? `<section class="section"><h3 class="label">Par jeu</h3><ul class="card list">${byGame.map(([gid, v]) =>
+        statRow(id, gid, v.label, `${plural(v.wins, 'victoire', 'victoires')} sur ${v.played}`, `<span class="track"><i style="width:${v.wins / v.played * 100}%"></i></span>`)).join('')}
+        ${drinks.map(([gid, v]) => statRow(id, gid, v.label, `${plural(v.sips, 'gorgée', 'gorgées')} · ${plural(v.played, 'partie', 'parties')}`)).join('')}</ul></section>` : ''}
       ${inGames ? `<ul class="card list"><li><button class="row" data-act="histOf" data-id="${id}">${icon('history')}<div class="row-txt"><span class="row-t">Voir ses parties</span><span class="row-s">Historique et statistiques</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>
         ${people(db).length > 1 ? `<li><button class="row" data-act="cmpOpen" data-id="${id}">${icon('duo')}<div class="row-txt"><span class="row-t">Comparer avec…</span><span class="row-s">Face-à-face et statistiques</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>` : ''}</ul>` : ''}
       <section class="section"><h3 class="label">Nom</h3><div class="add-row">
@@ -1477,7 +1501,7 @@ on({
   hfGame: () => filterSheet('game'),
   hfPlayer: () => filterSheet('player'),
   hfSet: d => { route.params[d.kind] = d.v || null; closeSheet(true); render({ enter: 'fade' }); page().scrollTop = 0; },
-  histOf: d => go('history', { player: d.id }),
+  histOf: d => go('history', d.k ? { player: d.id, game: d.k } : { player: d.id }),
   // face-à-face : depuis la fiche d'un joueur ; avec un seul autre joueur, pas besoin de choisir
   cmpOpen: d => {
     const others = people(db).filter(x => x.id !== d.id);
@@ -1569,6 +1593,9 @@ on({
     toast('Données effacées', { ms: 7000, action: { label: 'Annuler', fn: () => run(() => { db = old; save(); applyTheme(); render(); toast('Données rétablies'); }) } });
   },
   player: d => playerSheet(d.id),
+  // on lit le jeu depuis le haut ; en revenant, la fiche se retrouve où on l'avait laissée
+  playerGame: d => { sheetAt = document.querySelector('#sheet .sh-body').scrollTop; playerGameSheet(d.id, d.k); document.querySelector('#sheet .sh-body').scrollTop = 0; },
+  playerBackTo: d => { playerSheet(d.id); document.querySelector('#sheet .sh-body').scrollTop = sheetAt; },
   playersFind: v => { route.params.q = v; render(); },
   playersEnter: (v, el) => { if (['sexe', 'sex'].includes(flatName(v)) || normName(v) && !findPlayers(people(db), v).length) newPlayer(v); el.blur(); },
   playersCreate: () => { newPlayer(route.params.q); document.getElementById('find').blur(); },

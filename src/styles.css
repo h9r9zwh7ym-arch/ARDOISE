@@ -507,6 +507,18 @@ button:has(> .tic) { position: relative; }
 .bar-row { display: flex; align-items: center; gap: 10px; font-size: var(--fs-sub); font-weight: 700; }
 .bar-row .track { flex: 1; height: 10px; border-radius: var(--r-xs); }
 .bar-row .track > i { background: var(--brand); }
+/* un joueur dans un jeu */
+.row > .track { width: 72px; flex-shrink: 0; }
+.row > .track > i { background: var(--brand); }
+.tiles.stat { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tiles.stat > .tile:last-child:nth-child(odd) { grid-column: span 2; }
+.bars.stat { gap: 14px; }
+.bars.stat .bar-l { width: 122px; }
+.bars.stat .num { display: flex; justify-content: flex-end; gap: 8px; min-width: 66px; }
+.bars.stat .num small { min-width: 38px; text-align: right; font-size: var(--fs-note); color: var(--ink-2); font-weight: 600; }
+.stat-r { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; font-size: var(--fs-sub); font-weight: 700; color: var(--ink-2); }
+.stat-r.won { color: var(--ink); }
+.stat-r .ic { color: var(--accent); }
 
 /* ═══ Championnat : un groupe suivi sur une année ═══ */
 .av.champ-av { color: var(--accent-ink); }

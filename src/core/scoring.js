@@ -50,7 +50,7 @@ export function winners(mod, game) {
 
 /** Statistiques d'un joueur sur toutes les parties terminées. getMod(gameId) → module. */
 export function playerStats(db, getMod, playerId) {
-  const s = { played: 0, wins: 0, byGame: {}, lastPlayed: null, sips: 0, drinkGames: 0 };
+  const s = { played: 0, wins: 0, byGame: {}, byDrink: {}, lastPlayed: null, sips: 0, drinkGames: 0 };
   for (const g of db.games) {
     const i = g.playerIds.indexOf(playerId);
     const mod = getMod(g.gameId);
@@ -59,7 +59,10 @@ export function playerStats(db, getMod, playerId) {
     if (mod.free) continue;
     let t, w;
     try { t = totals(mod, g); w = winners(mod, g); } catch (e) { continue; }   // partie abîmée : ignorée
-    if (mod.kind === 'drink') { s.drinkGames++; s.sips += t[i] || 0; continue; }
+    if (mod.kind === 'drink') {
+      const d = s.byDrink[g.gameId] || (s.byDrink[g.gameId] = { played: 0, sips: 0, label: mod.name });
+      s.drinkGames++; s.sips += t[i] || 0; d.played++; d.sips += t[i] || 0; continue;
+    }
     // un jeu libre compte sous son nom (« Tarot », « Belote »…)
     const key = mod.statKey ? mod.statKey(g) : g.gameId;
     const bg = s.byGame[key] || (s.byGame[key] = { played: 0, wins: 0, label: mod.title ? mod.title(g) : mod.name });
