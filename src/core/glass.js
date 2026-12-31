@@ -101,8 +101,27 @@ function installPress(root) {
    Tirée, elle suit le doigt ; au bout, c'est la barre entière qui résiste. Trois ressorts, arrêtés dès que tout est posé. */
 /** La forme de la goutte : `lift`, de 0 (posée) à 1 (soulevée) ; `pull`, son étirement (négatif : elle se tasse). Renvoie [largeur, hauteur]. */
 export const dropShape = (lift, pull) => [(1 + .06 * lift) * (1 + pull), (1 + .2 * lift) * (1 - .55 * pull)];
-/** Ce que la barre cède quand on tire au-delà du dernier onglet : 8 px au plus. */
-export const give = d => 8 * d / (Math.abs(d) + 90);
+/** La place de la goutte dans une barre large de `W` : [gauche, droite, hauteur]. Elle bute contre les bouts de la barre : là, elle
+    s'écrase et gonfle en hauteur, sans jamais sortir de l'écran. */
+export function dropBox(x, lift, pull, W, n, wall = 0) {
+  const w = (W - 8) / n, c = 4 + w * (x + .5), [sx, sy] = dropShape(lift, pull);
+  const L = Math.max(-wall, c - w * sx / 2), R = Math.min(W + wall, c + w * sx / 2);
+  return [L, R, sy * (1 + .35 * Math.max(0, 1 - (R - L) / (w * sx)))];
+}
+/** Le verre : ce qui passe dessous est grossi au centre et se courbe au bord, qui laisse voir un peu de ce qui est dehors.
+    La loupe est faite de tranches verticales ; chacune montre [s0, s1] de la barre, étiré de `sx` et décalé de `tx`, haut de `sy`. */
+export function lensStrips(L, R, lift, n = 6) {
+  const c = (L + R) / 2, H = (R - L) / 2, E = Math.min(26, H - 1), zoom = 1 + .14 * lift, q = r => Math.max(0, (Math.abs(r) - H + E) / E);
+  const src = r => r / zoom + Math.sign(r) * 15 * lift * q(r) ** 2, cuts = [];
+  for (let j = 0; j <= n; j++) cuts.push(-H + E * j / n);
+  for (let j = n; j >= 0; j--) cuts.push(H - E * j / n);
+  return cuts.slice(1).map((r1, j) => {
+    const r0 = cuts[j], a = src(r0), b = src(r1), sx = (r1 - r0) / (b - a);
+    return { s0: c + a, s1: c + b, sx, tx: c + r0 - sx * (c + a), sy: 1 + .14 * lift * (1 - q((r0 + r1) / 2) ** 2) };
+  });
+}
+/** Ce que la barre cède quand on tire au-delà du dernier onglet : 5 px au plus. */
+export const give = d => 5 * d / (Math.abs(d) + 90);
 /** Un ressort simple { p, v } qui avance de `ms` vers `to`. */
 export function spring1(s, to, k, c, ms) {
   const n = Math.max(1, Math.ceil(ms / 4)), h = ms / n / 1000;
@@ -115,20 +134,48 @@ export const chooseTab = (i, jump) => { if (tabTo) tabTo(i, jump); };
 function installTabs(root, bar, choose) {
   const drop = bar.querySelector('.tab-ind'), tabs = [...bar.querySelectorAll('.tab')];
   const x = { p: 0, v: 0 }, lift = { p: 0, v: 0 }, pull = { p: 0, v: 0 }, side = { p: 0, v: 0 };
-  let g = null, now = 0, to = 0, up = 0, lean = 0, raf = 0, seen = 0, drops = 0;
+  let g = null, now = 0, to = 0, up = 0, lean = 0, raf = 0, seen = 0, drops = 0, lens = null, W = 0, T = 0;
+
+  /** La loupe n'existe que le temps du geste : des copies muettes des onglets, une par tranche. */
+  function glaze() {
+    W = bar.offsetWidth; T = bar.offsetHeight;
+    lens = document.createElement('span');
+    lens.className = 'tab-lens'; lens.setAttribute('aria-hidden', 'true');
+    const one = document.createElement('span');
+    one.className = 'tab-copy';
+    tabs.forEach(t => { const c = document.createElement('span'); c.className = 'tab-x'; c.append(t.firstElementChild.cloneNode(true)); one.append(c); });
+    lensStrips(0, 100, 1).forEach(() => lens.append(one.cloneNode(true)));
+    bar.append(lens);
+    mark();
+  }
+  const mark = () => { if (lens) [...lens.children].forEach(s => [...s.children].forEach((c, i) => c.classList.toggle('on', tabs[i].classList.contains('on')))); };
 
   function draw() {
-    const [w, h] = dropShape(lift.p, pull.p);
-    drop.style.transform = `translateX(${(x.p * 100).toFixed(2)}%)`;
+    if (!lens) glaze();
+    const l = clamp(lift.p, 0, 1.15), [L, R, h] = dropBox(x.p, lift.p, pull.p, W, tabs.length), tw = (W - 8) / tabs.length, w = (R - L) / tw, px = v => `${v.toFixed(2)}px`;
+    const edge = (T - (T - 8) * h) / 2, inner = tw / 2, rad = (T - 8) / 2;
+    drop.style.transform = `translateX(${px((L + R) / 2 - 4 - inner)})`;
+    lens.style.clipPath = `inset(${px(edge)} ${px(W - R)} ${px(edge)} ${px(L)} round ${px(rad * w)} / ${px(rad * h)})`;
+    lensStrips(L, R, l).forEach((s, i) => {
+      const e = lens.children[i].style;
+      e.clipPath = `inset(-20px ${px(W - s.s1 - .3)} -20px ${px(s.s0 - .3)})`;   // un rien de recouvrement : pas de fente entre deux tranches
+      e.transform = `matrix(${s.sx.toFixed(4)}, 0, 0, ${s.sy.toFixed(4)}, ${s.tx.toFixed(2)}, ${(T / 2 * (1 - s.sy)).toFixed(2)})`;
+    });
+    // les vrais onglets ne se voient qu'autour de la loupe ; le bouton, lui, reste entier sous le doigt
+    tabs.forEach((t, i) => {
+      const a = 4 + tw * i, left = (L + R) / 2 > a + inner;
+      t.firstElementChild.style.clipPath = left ? `inset(0 ${px(clamp(a + tw - L, 0, tw))} 0 0)` : `inset(0 0 0 ${px(clamp(R - a, 0, tw))})`;
+    });
     drop.style.setProperty('--drop-w', w.toFixed(4)); drop.style.setProperty('--drop-h', h.toFixed(4)); drop.style.setProperty('--drop-l', clamp(lift.p, 0, 1).toFixed(3));
-    tabs.forEach((t, i) => { t.style.transform = `scale(${(1 + .1 * lift.p * Math.max(0, 1 - Math.abs(x.p - i))).toFixed(4)})`; });
     bar.style.transform = `translateX(${side.p.toFixed(2)}px) scale(${(1 + .018 * lift.p).toFixed(4)})`;
   }
   function rest() {
     raf = 0;
     [[x, to], [lift, 0], [pull, 0], [side, 0]].forEach(([s, p]) => { s.p = p; s.v = 0; });
     ['transform', '--drop-w', '--drop-h', '--drop-l'].forEach(k => drop.style.removeProperty(k));
-    [bar, ...tabs].forEach(e => e.style.removeProperty('transform'));
+    bar.style.removeProperty('transform');
+    tabs.forEach(t => t.firstElementChild.removeAttribute('style'));
+    if (lens) { lens.remove(); lens = null; }
   }
   function turn(t) {
     const ms = clamp(t - seen, 0, 34), drag = g && g.moved;
@@ -152,7 +199,7 @@ function installTabs(root, bar, choose) {
     wake();
   }
   tabTo = (i, jump) => {
-    now = i;
+    now = i; mark();
     if (jump || still()) { cancelAnimationFrame(raf); clearTimeout(drops); up = lean = 0; to = i; g = null; rest(); return; }
     if (g || (to === i && !raf)) return;
     to = i; wake();
