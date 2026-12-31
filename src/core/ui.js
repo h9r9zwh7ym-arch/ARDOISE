@@ -208,41 +208,60 @@ export function toast(msg, opts = {}) {
 /** Ce qui défile : le contenu de l'écran, sous les barres. */
 export const page = () => document.getElementById('view');
 
-/* ─── Feuille modale (une seule à la fois) ─── */
-let sheetClose = null, sheetTitle = '';
-export function openSheet({ title, sub = '', nav = '', body, foot = '', onClose = null }) {
-  const sh = document.getElementById('sheet');
-  const wasOpen = sh.classList.contains('on');
+/* ─── Feuille modale ─── Une seule à l'écran. Ouverte depuis une autre, elle la remplace et s'en souvient :
+   la fermer ramène à celle d'avant, là où l'on en était. closeSheet(true) les referme toutes. */
+let sheetNow = null, trail = [];   // ce que montre la feuille, et celles qui attendent dessous
+/** Celles qui attendent, quand on ouvre `next` depuis `now` : la même redessinée n'en ajoute pas, une déjà là y retourne. */
+export function trailTo(trail, now, next, step = false) {
+  if (!now || now.title === next) return trail;
+  const k = trail.findIndex(s => s.title === next);
+  return k >= 0 ? trail.slice(0, k) : step ? trail : [...trail, now];
+}
+/** `step` : l'étape suivante de la même question ; on ne revient pas à la précédente. */
+export function openSheet({ title, sub = '', nav = '', body, foot = '', onClose = null, step = false }) {
+  const sh = document.getElementById('sheet'), box = sh.querySelector('.sh-body');
+  const wasOpen = sh.classList.contains('on'), same = wasOpen && sheetNow.title === title;
+  if (!wasOpen) trail = [];
+  else {
+    if (!same) sheetNow.at = box.scrollTop;
+    trail = trailTo(trail, sheetNow, title, step);
+  }
+  showSheet({ title, sub, nav, body, foot, onClose }, { same, at: 0 });
+}
+function showSheet(s, { same = false, at = 0 } = {}) {
+  const { title, sub, nav, body, foot } = s, sh = document.getElementById('sheet'), wasOpen = sh.classList.contains('on');
   const html = `<div class="sh-grab" aria-hidden="true"></div>
-    <header class="sh-hd"><div class="sh-tt"><h2>${fr(title)}</h2>${sub ? `<p>${sub}</p>` : ''}</div>
-    <button class="icon-btn" data-act="sheetClose" aria-label="Fermer">${icon('close')}</button></header>
+    <header class="sh-hd ${trail.length ? 'deep' : ''}">${trail.length ? `<button class="icon-btn" data-act="sheetClose" aria-label="Retour">${icon('back')}</button>` : ''}
+    <div class="sh-tt"><h2>${fr(title)}</h2>${sub ? `<p>${sub}</p>` : ''}</div>
+    ${trail.length ? '' : `<button class="icon-btn" data-act="sheetClose" aria-label="Fermer">${icon('close')}</button>`}</header>
     ${nav}<div class="sh-body">${body}</div>${foot ? `<footer class="sh-foot">${foot}</footer>` : ''}`;
   const fill = () => {
     // la même feuille, redessinée après un choix : elle se met à jour sur place
-    if (wasOpen && sheetTitle === title) { update(sh, html); return; }
-    const scroll = wasOpen ? sh.querySelector('.sh-body').scrollTop : 0;
+    if (same) { update(sh, html); return; }
     sh.innerHTML = html;
     sh.classList.add('on');
-    sh.querySelector('.sh-body').scrollTop = scroll;
+    sh.querySelector('.sh-body').scrollTop = at;
   };
   // une autre est encore à l'écran (ouverte, ou qui descend) : celle-ci part de sa hauteur
   if (sh.getBoundingClientRect().top < innerHeight) stretch(sh, fill); else fill();
-  sheetTitle = title;
-  sheetClose = onClose;
+  sheetNow = s;
   if (!wasOpen) {
     document.getElementById('scrim').classList.add('on');
     sh.setAttribute('aria-hidden', 'false');
     document.body.classList.add('locked');
   }
 }
+/** Ferme la feuille : on revient à celle d'avant, s'il y en a une. `silent` : tout se referme, c'est fini. */
 export function closeSheet(silent) {
   const sh = document.getElementById('sheet');
   if (!sh.classList.contains('on')) return;
   settle();   // ce qui s'y jouait se termine : elle se referme sur son dernier état
+  const cb = sheetNow.onClose, below = silent ? null : trail.pop();
+  if (below) { showSheet(below, { at: below.at }); if (cb) cb(); return; }
+  trail = []; sheetNow = null;
   sh.classList.remove('on'); sh.setAttribute('aria-hidden', 'true');
   document.getElementById('scrim').classList.remove('on');
   document.body.classList.remove('locked');
-  const cb = sheetClose; sheetClose = null;
   if (cb && !silent) cb();
 }
 export const sheetOpen = () => document.getElementById('sheet').classList.contains('on');

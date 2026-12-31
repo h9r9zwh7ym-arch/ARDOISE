@@ -3,7 +3,7 @@
 // est servi depuis la copie locale, puis sa dernière version est téléchargée discrètement.
 // Si un fichier a changé, la page est prévenue (« ardoise-updated ») et applique la mise à jour.
 // Hors réseau, le téléchargement échoue en silence et rien ne casse.
-const CACHE = 'ardoise-v42';
+const CACHE = 'ardoise-v43';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
   './src/styles.css', './src/app.js',
@@ -16,7 +16,7 @@ const CORE = [
   './src/games/president/index.js', './src/games/president/scoring.js', './src/games/president/rules-fr.js',
   './src/games/menteur/index.js', './src/games/menteur/scoring.js', './src/games/menteur/rules-fr.js',
   './src/games/blackjack/index.js', './src/games/blackjack/scoring.js', './src/games/blackjack/rules-fr.js',
-  './src/games/shared/cards.js', './src/games/shared/entry.js', './src/games/shared/winner.js',
+  './src/games/shared/cards.js', './src/games/shared/entry.js', './src/games/shared/sips.js', './src/games/shared/winner.js',
   './src/games/uno/index.js', './src/games/uno/rules-fr.js',
   './src/games/poker/index.js', './src/games/poker/hands.js', './src/games/poker/rules-fr.js',
   './src/games/flechettes/index.js', './src/games/flechettes/scoring.js', './src/games/flechettes/rules-fr.js',

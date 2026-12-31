@@ -3,7 +3,8 @@
    réponse, et le premier qui se trompe boit la pile. Les gorgées sont comptées toutes seules. */
 import * as P from './logic.js';
 import { RULES_HTML } from './rules-fr.js';
-import { cardHtml, sipsRows, sipsActions, sipsStatus } from '../shared/cards.js';
+import { cardHtml, sipsRows, sipsStatus } from '../shared/cards.js';
+import { withScores, sipsActions } from '../shared/sips.js';
 import { esc, avatar, icon, plural, buzz } from '../../core/ui.js';
 import { play } from '../../core/sound.js';
 
@@ -65,12 +66,12 @@ function roundScreen(api, game) {
   };
 }
 
-export default {
+export default withScores({
   id: 'purple',
   icon: 'cards',
   kind: 'drink',
   name: 'Purple',
-  tagline: 'Rouge, noir ou purple ? · l’app tire les cartes',
+  tagline: 'Rouge, noir ou purple ? · 2 à 12 joueurs',
   players: { min: 2, max: 12 },
   winner: 'highest',
   formats: [],
@@ -139,4 +140,4 @@ export default {
       'pu.pass': () => { const g = api.game(); P.pass(g.st, g.playerIds.length); buzz(16); play('carte', { rate: .88 }); api.save(); api.render(true); }
     };
   }
-};
+});

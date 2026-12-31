@@ -4,7 +4,8 @@
    À la fin, test de mémoire. Les gorgées sont comptées toutes seules. */
 import * as Y from './logic.js';
 import { RULES_HTML } from './rules-fr.js';
-import { cardHtml, claimedHtml, suspense, rankOf, rankName, aRank, sipsRows, sipsActions, sipsStatus } from '../shared/cards.js';
+import { cardHtml, claimedHtml, suspense, rankOf, rankName, aRank, sipsRows, sipsStatus } from '../shared/cards.js';
+import { withScores, sipsActions } from '../shared/sips.js';
 import { esc, avatar, icon, plural, buzz } from '../../core/ui.js';
 import { play } from '../../core/sound.js';
 import { marksHtml, drawMark } from '../../core/tally.js';
@@ -120,10 +121,11 @@ function claimSheet(api, game, c = null) {   // c : la réponse, une fois donné
   const pick = (act, skip) => `<div class="pick-who">${names.map((nm, i) => i === skip ? '' :
     `<button class="pick-b" data-act="${act}" data-i="${i}">${avatar(nm)}<span>${esc(nm)}</span></button>`).join('')}</div>`;
   if (!c && !pend) return api.sheet({ title: `Qui a ${rank} ?`, sub: `Il donne ${sipsWord(R.row)}`, body: pick('py.from', -1) });
-  if (!c && pend.to === undefined) return api.sheet({ title: `${esc(names[pend.from])} donne ${sipsWord(R.row)} à…`, body: pick('py.to', pend.from) });
+  if (!c && pend.to === undefined) return api.sheet({ step: true, title: `${esc(names[pend.from])} donne ${sipsWord(R.row)} à…`, body: pick('py.to', pend.from) });
   const { from, to } = c || pend, checked = !!c && c.challenged;
   const who = i => { const n = c && c.drinker === i ? c.sips : 0; return `<div class="who">${avatar(names[i])}<span class="who-n">${esc(names[i])}</span>${marksHtml({ done: n, total: n })}</div>`; };
   api.sheet({
+    step: true,
     title: `${esc(names[to])}, tu bois ?`,
     sub: `${esc(names[from])} dit avoir ${rank}`,
     body: `<div class="liar">${who(from)}<div class="lc" data-self>${checked ? proof(game, c) : cardHtml(null, { back: true, cls: 'big' })}</div>${who(to)}</div>
@@ -166,12 +168,12 @@ function answer(api, game, c) {
   if (!played) reveal();
 }
 
-export default {
+export default withScores({
   id: 'pyramide',
   icon: 'pyramid',
   kind: 'drink',
   name: 'Pyramide',
-  tagline: 'Bluff et mémoire · l’app distribue et arbitre',
+  tagline: 'Bluff et mémoire · 2 à 12 joueurs',
   players: o => ({ min: 2, max: Y.maxPlayers(+o.rows || 4) }),
   winner: 'highest',
   formats: [],
@@ -280,4 +282,4 @@ export default {
       }
     };
   }
-};
+});

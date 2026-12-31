@@ -144,6 +144,13 @@ export function installDeck(root) {
     if (pack && !pack.deck.isConnected) pack.end();
     return pack && pack.top === h.card ? pack : null;
   };
+  /** Met la carte sous le doigt. */
+  const track = h => {
+    cancelAnimationFrame(h.frame);
+    h.frame = 0;
+    const p = mine(h);
+    if (p && h.on && hand === h) p.body.snap({ x: follow(h.d), n: 0 });
+  };
   root.addEventListener('pointerdown', e => {
     const card = e.target.closest('[data-swipe-l]');
     if (!card || !e.isPrimary || e.button > 0 || e.target.closest('button, input, a, [data-hold]')) return;
@@ -166,11 +173,13 @@ export function installDeck(root) {
     h.pts.push({ t: e.timeStamp, x: e.clientX });
     if (h.pts.length > 12) h.pts.shift();
     h.d = h.from + e.clientX - h.x0;
-    pack.body.snap({ x: follow(h.d), n: 0 });
+    // l'écran du doigt peut parler plus vite que l'image ne se dessine : une seule mise en place par image
+    h.frame = h.frame || requestAnimationFrame(() => track(h));
   });
   const up = e => {
     const h = hand, p = h && e.pointerId === h.id ? mine(h) : null;
     if (!h || e.pointerId !== h.id) return;
+    if (h.frame) track(h);
     hand = null;
     if (h.on) noClick();
     if (!p) return;

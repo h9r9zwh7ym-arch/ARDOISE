@@ -24,7 +24,7 @@ import { installEdge } from './core/edge.js';
 import { fanHtml, seatFan, dealFan, installFan, gripFan, throwCard, catchCard } from './core/fan.js';
 import { shot, mute, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
 
-const VERSION = '4.4';
+const VERSION = '4.5';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
@@ -97,6 +97,7 @@ const DEPTH = { home: 0, players: 0, history: 1, champ: 1, compare: 1, newgame: 
 const scrollMem = {};
 let histFilters = {};   // filtres de l'historique, retrouvés en revenant d'une partie ouverte depuis lui
 let cmpPair = null;     // les deux joueurs du face-à-face, retrouvés de même
+let reading = null;     // la fiche de joueur ouverte, { id, k } : on y revient en quittant ce qu'on a ouvert d'elle
 const keeps = name => ['home', 'history', 'players', 'champ', 'compare'].includes(name);
 /** Change d'écran. `via` : la scène qui mène de l'un à l'autre, à qui l'on confie la photo de l'écran quitté ;
     `plain` : sans scène, le nouvel écran arrive simplement ; `bare` : il est là, sans arriver. */
@@ -105,7 +106,9 @@ function go(name, params = {}, { via = null, plain = false, bare = false } = {})
   // du choix du jeu à l'accueil, l'écran redevient la carte qu'on avait lancée (core/fan.js)
   if (!via && !plain && name === 'home' && route.name === 'newgame' && !(setup && setup.gameId)) { settleBig(); via = catchCard; }
   scrollMem[route.name] = page().scrollTop;
-  if (route.name === 'history') histFilters = { game: route.params.game || null, player: route.params.player || null };
+  if (route.name === 'history') histFilters = { game: route.params.game || null, player: route.params.player || null, card: route.params.card };
+  // de l'écran d'une partie à un autre de la même partie, on n'oublie pas d'où elle a été ouverte
+  if (['game', 'round', 'end'].includes(name) && !params.from && [route.params.id, route.params.gid].includes(params.id)) params = { ...originOf(route.params.origin || route.params), ...params };
   const from = DEPTH[route.name] ?? 0, to = DEPTH[name] ?? 0;
   const dir = to > from ? 'fwd' : to < from ? 'back' : 'fade';
   // entre l'accueil et la partie en cours, c'est la carte qui s'ouvre ou se replie (core/scenes.js)
@@ -116,6 +119,7 @@ function go(name, params = {}, { via = null, plain = false, bare = false } = {})
   render({ enter: dir, bare: bare || !!ghost });
   const keep = dir === 'back' && keeps(name);
   page().scrollTop = keep ? scrollMem[name] || 0 : 0;
+  if (name === 'players' && params.card) reopenCard();
   if (!ghost) return;
   if (via) via(ghost);
   else if (back && !resumes(id)) { ghost.remove(); arrive(dir); } else openCard({ ghost, back, at });
@@ -125,7 +129,18 @@ const resumes = id => { const c = document.querySelector('#view > .resume'); ret
 /** Retour depuis une partie : vers la liste d'où on l'a ouverte (historique, championnat, face-à-face), sinon vers l'accueil. */
 const backFrom = p => (p.from === 'history' ? { to: 'history', keep: 1, label: 'Historique' }
   : p.from === 'champ' && p.champ ? { to: 'champ', id: p.champ, label: 'Championnat' }
-  : p.from === 'compare' ? { to: 'compare', label: 'Face-à-face' } : { to: 'home', label: 'Accueil' });
+  : p.from === 'compare' ? { to: 'compare', label: 'Face-à-face' } : p.from === 'card' ? toCard(p.card) : { to: 'home', label: 'Accueil' });
+/** D'où une partie a été ouverte. */
+const originOf = ({ from, champ, card }) => (from ? { from, champ, card } : {});
+/** Retour à la fiche d'un joueur, dans l'onglet Joueurs. */
+const toCard = c => ({ to: 'players', card: c, label: `Fiche de ${esc(nameOf(c.id))}` });
+/** On revient à l'onglet Joueurs : la fiche qu'on lisait se rouvre, et le jeu qu'on y regardait. */
+function reopenCard() {
+  const { id, k } = route.params.card;
+  delete route.params.card;
+  playerSheet(id);
+  if (k) playerGameSheet(id, k);
+}
 document.addEventListener('click', e => { if (e.target.closest('.step-b')) buzz(); }, true);
 
 /* Un nouvel écran remplace l'ancien et arrive dans le sens de la navigation. Le même écran, après une saisie,
@@ -146,7 +161,7 @@ function arrive(dir) {
 function headOf(s) {
   return s.large
     ? `${LOGO}<div class="tb-txt"><h1 class="tb-title">${s.title}</h1></div>${s.right || ''}`
-    : `${s.back ? `<button class="icon-btn" data-act="go" data-to="${s.back.to}" ${s.back.id ? `data-id="${s.back.id}"` : ''} ${s.back.keep ? 'data-keep="1"' : ''} aria-label="${s.back.label || 'Retour'}">${icon('back')}</button>` : ''}
+    : `${s.back ? `<button class="icon-btn" data-act="go" data-to="${s.back.to}" ${s.back.id ? `data-id="${s.back.id}"` : ''} ${s.back.keep ? 'data-keep="1"' : ''} ${s.back.card ? `data-card="${s.back.card.id}" data-k="${esc(s.back.card.k || '')}"` : ''} aria-label="${s.back.label || 'Retour'}">${icon('back')}</button>` : ''}
        <div class="tb-txt">${s.sub ? `<span class="tb-sub">${s.sub}</span>` : ''}<h1 class="tb-title">${s.title}</h1></div>${s.right || ''}`;
 }
 /** Donne au contenu la place que prennent les barres posées dessus. */
@@ -561,8 +576,8 @@ const SCREENS = {
   game(p, opts) {
     const g = gameById(p.id);
     if (!g || !modOf(g)) return SCREENS.home();
-    if (g.status === 'done') { route = { name: 'end', params: { id: g.id, from: p.from } }; return SCREENS.end(route.params, opts); }
-    if (isFree(modOf(g))) { route = { name: 'round', params: { id: g.id, from: p.from } }; return SCREENS.round(route.params, opts); }
+    if (g.status === 'done') { route = { name: 'end', params: { id: g.id, ...originOf(p) } }; return SCREENS.end(route.params, opts); }
+    if (isFree(modOf(g))) { route = { name: 'round', params: { id: g.id, ...originOf(p) } }; return SCREENS.round(route.params, opts); }
     const mod = modOf(g), pr = progressOf(g);
     const fresh = p.animate && pr.done > 0;   // une manche vient d'être validée
     const from = fresh && pr.track !== null ? progressOf({ ...g, cur: pr.done - 1 }).track ?? pr.track : pr.track;
@@ -735,7 +750,7 @@ const SCREENS = {
   compare(p) {
     if (!p.a && cmpPair) Object.assign(p, cmpPair);   // retour depuis une partie ouverte d'ici
     if (!playerById(p.a) || !playerById(p.b) || p.a === p.b) { route = { name: 'players', params: {} }; return SCREENS.players(); }
-    cmpPair = { a: p.a, b: p.b, all: !!p.all };
+    cmpPair = { a: p.a, b: p.b, all: !!p.all, card: p.card };
     const c = faceToFace(db, getGame, p.a, p.b), [na, nb] = c.ahead, ids = [p.a, p.b];
     const lead = na > nb ? 0 : nb > na ? 1 : -1, versus = c.together - c.team;
     // les deux noms se touchent pour changer de joueur ; celui qui mène est souligné
@@ -767,7 +782,7 @@ const SCREENS = {
       ${c.together > shown.length ? '<button class="link" data-act="cmpAll">Tout voir</button>' : ''}</div>
       <ul class="card list">${shown.map(g => gameRow(g)).join('')}</ul></section>` : '';
     const rule = '<p class="hint center">Le face-à-face compte les parties terminées jouées ensemble, sauf les jeux à boire et Tournée.</p>';
-    return { title: 'Face-à-face', back: { to: 'players', label: 'Joueurs' }, body: `${hero}${table}${perGame}${list}${rule}` };
+    return { title: 'Face-à-face', back: p.card && playerById(p.card.id) ? toCard(p.card) : { to: 'players', label: 'Joueurs' }, body: `${hero}${table}${perGame}${list}${rule}` };
   },
 
   history(p) {
@@ -782,7 +797,7 @@ const SCREENS = {
     list.forEach(g => { const m = monthLabel(g.startedAt); if (!months.length || months.at(-1).m !== m) months.push({ m, l: [] }); months.at(-1).l.push(g); });
     const games = months.map(({ m, l }) => `<section class="section" data-key="${m}"><h2 class="label">${m}</h2><ul class="card list">${l.map(gameRow).join('')}</ul></section>`).join('') || '<div class="empty"><p>Aucune partie.</p></div>';
     const stats = f.game || f.player ? histStats(list, f) : '';
-    return { title: 'Historique', sub: plural(list.length, 'partie', 'parties'), back: { to: 'home', label: 'Accueil' },
+    return { title: 'Historique', sub: plural(list.length, 'partie', 'parties'), back: p.card && playerById(p.card.id) ? toCard(p.card) : { to: 'home', label: 'Accueil' },
       body: pills + stats + games };
   }
 };
@@ -1044,12 +1059,12 @@ function optionsSheet() {
   });
 }
 
-let sheetAt = 0;
 const statRow = (id, key, name, val) => `<button class="bar-row" data-act="playerGame" data-id="${id}" data-k="${esc(key)}"><span class="bar-l">${esc(name)}</span>${val}</button>`;
 const statTile = t => `<div class="tile"><b>${typeof t.v === 'number' ? num(t.v) : t.v}</b><span>${t.l}</span></div>`;
 /** Un joueur dans un jeu : ses victoires, les chiffres propres à ce jeu, puis ses dernières parties. */
 function playerGameSheet(id, key) {
   const p = playerById(id), list = p ? gamesOf(db, getGame, id, key) : []; if (!list.length) return;
+  reading = { id, k: key };
   const n = list.length, won = list.filter(t => t.won).length, drink = isDrink(list[0].mod), { tiles, bars } = gameStats(list), sips = list.reduce((a, t) => a + t.total, 0);
   const how = t => (drink ? plural(t.total, 'gorgée', 'gorgées') : t.won ? 'Gagnée' : t.of > 2 ? `${t.place}e sur ${t.of}` : 'Perdue');
   openSheet({
@@ -1063,12 +1078,13 @@ function playerGameSheet(id, key) {
         `<li><button class="row" data-act="open" data-id="${t.g.id}"><div class="row-txt"><span class="row-t">${shortDate(t.g.endedAt || t.g.startedAt)}</span>
           <span class="row-s">${esc(playerNamesOf(t.g).filter((_, i) => i !== t.i).join(', ')) || 'En solo'}</span></div><span class="stat-r ${t.won && !drink ? 'won' : ''}">${t.won && !drink ? icon('crown', 16) : ''}${how(t)}</span>${icon('chevron', 18, 'class="ic chev"')}</button></li>`).join('')}
         ${n > 5 ? `<li><button class="row" data-act="histOf" data-id="${id}" data-k="${esc(key)}"><div class="row-txt"><span class="row-t">Voir les ${n} parties</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>` : ''}</ul></section>`,
-    foot: `<button class="btn btn-secondary" data-act="playerBackTo" data-id="${id}">${icon('back', 18)}Fiche de ${esc(p.name)}</button>`
+    onClose: () => { reading = { id }; }
   });
 }
 
 function playerSheet(id) {
   const p = playerById(id); if (!p) return;
+  reading = { id };
   const s = playerStats(db, getGame, id);
   const inGames = db.games.some(g => g.playerIds.includes(id));
   const most = o => Object.entries(o).sort(([, x], [, y]) => y.played - x.played), byGame = most(s.byGame), drinks = most(s.byDrink);
@@ -1357,17 +1373,19 @@ function toggleSetupPlayer(id) {
   return true;
 }
 
+/** La fiche de joueur d'où l'on part, si l'on en lit une. */
+const cardOpen = () => (route.name === 'players' && sheetOpen() && reading) || undefined;
 /** Où mène un bouton « go ». */
-const leads = d => [d.to, d.id ? { id: d.id } : d.to === 'history' && d.keep ? { ...histFilters } : {}];
+const leads = d => [d.to, d.id ? { id: d.id } : d.card ? { card: { id: d.card, k: d.k } } : d.to === 'history' && d.keep ? { ...histFilters } : {}];
 on({
   go: d => go(...leads(d)),
   reload: () => location.reload(),
   open: d => {
     const g = gameById(d.id); if (!g || !okGame(g)) return;
     if (g.status === 'playing') { db.current = g.id; save(); }
-    // le retour ramène à la liste d'où l'on vient : historique, championnat ou face-à-face
-    const from = ['history', 'champ', 'compare'].includes(route.name) ? route.name : undefined;
-    go(g.status === 'done' ? 'end' : 'game', { id: g.id, from, champ: from === 'champ' ? route.params.id : undefined });
+    // le retour ramène d'où l'on vient : historique, championnat, face-à-face ou fiche d'un joueur
+    const card = cardOpen(), from = ['history', 'champ', 'compare'].includes(route.name) ? route.name : card ? 'card' : undefined;
+    go(g.status === 'done' ? 'end' : 'game', { id: g.id, from, champ: from === 'champ' ? route.params.id : undefined, card });
   },
   newGame: () => { const from = gripFan(); startSetup(); go('newgame', {}, { via: from && (ghost => throwCard(ghost, from)) }); },
   pickGame: d => {
@@ -1450,6 +1468,7 @@ on({
   endGame: async () => {
     const g = gameById(route.params.id);
     if (!g) return;
+    closeSheet(true);   // « Continuer » ramène à la partie, pas au menu
     const ok = await ask({ title: 'Terminer la partie ?', text: isFree(modOf(g)) ? 'La tournée s’arrête sur cette carte.' : 'Le classement actuel devient le résultat final.',
       ok: 'Terminer', cancel: 'Continuer' });
     if (!ok || gameById(g.id) !== g || g.status !== 'playing') return;
@@ -1501,16 +1520,16 @@ on({
   hfGame: () => filterSheet('game'),
   hfPlayer: () => filterSheet('player'),
   hfSet: d => { route.params[d.kind] = d.v || null; closeSheet(true); render({ enter: 'fade' }); page().scrollTop = 0; },
-  histOf: d => go('history', d.k ? { player: d.id, game: d.k } : { player: d.id }),
+  histOf: d => go('history', { player: d.id, game: d.k, card: cardOpen() }),
   // face-à-face : depuis la fiche d'un joueur ; avec un seul autre joueur, pas besoin de choisir
   cmpOpen: d => {
     const others = people(db).filter(x => x.id !== d.id);
-    if (others.length === 1) go('compare', { a: d.id, b: others[0].id });
+    if (others.length === 1) go('compare', { a: d.id, b: others[0].id, card: cardOpen() });
     else comparePicker(d.id, null, 'b');
   },
   cmpPick: d => { const p = route.params, other = d.side === 'a' ? 'b' : 'a'; comparePicker(p[other], p[d.side], d.side); },
   cmpSet: d => {
-    if (route.name !== 'compare') { go('compare', { a: d.f, b: d.v }); return; }
+    if (route.name !== 'compare') { go('compare', { a: d.f, b: d.v, card: cardOpen() }); return; }
     Object.assign(route.params, { [d.side]: d.v, all: false });
     closeSheet(true); render({ enter: 'fade' }); page().scrollTop = 0;
   },
@@ -1540,16 +1559,18 @@ on({
   deleteGame: () => {
     const g = gameById(route.params.id); if (!g) return;
     const k = db.games.indexOf(g), wasCurrent = db.current === g.id, done = g.status === 'done';
-    const from = route.params.from, champ = from === 'champ' && route.params.champ;
+    const { from, card } = route.params, champ = from === 'champ' && route.params.champ;
     // l'écran d'arrivée la montre encore, le temps d'un coup d'éponge à sa place ; puis la liste se resserre
     if (champ && champById(champ)) go('champ', { id: champ }, { plain: true });
     else if (from === 'compare') go('compare', {}, { plain: true });
+    else if (from === 'card') go('players', {}, { plain: true });
     else go(from === 'history' ? 'history' : 'home', from === 'history' ? { ...histFilters } : {}, { plain: true });
     const place = document.querySelector(`#view [data-key="${g.id}"]`);
     if (place) place.dataset.wipe = 300;
     db.games.splice(k, 1);
     if (wasCurrent) db.current = null;
     save(); render();
+    if (card) { route.params.card = card; reopenCard(); }
     toast(done ? 'Partie supprimée' : 'Partie abandonnée', { ms: 6000, action: { label: 'Annuler', fn: () => run(() => {
       if (gameById(g.id)) return;
       db.games.splice(Math.min(k, db.games.length), 0, g);
@@ -1593,9 +1614,7 @@ on({
     toast('Données effacées', { ms: 7000, action: { label: 'Annuler', fn: () => run(() => { db = old; save(); applyTheme(); render(); toast('Données rétablies'); }) } });
   },
   player: d => playerSheet(d.id),
-  // on lit le jeu depuis le haut ; en revenant, la fiche se retrouve où on l'avait laissée
-  playerGame: d => { sheetAt = document.querySelector('#sheet .sh-body').scrollTop; playerGameSheet(d.id, d.k); document.querySelector('#sheet .sh-body').scrollTop = 0; },
-  playerBackTo: d => { playerSheet(d.id); document.querySelector('#sheet .sh-body').scrollTop = sheetAt; },
+  playerGame: d => playerGameSheet(d.id, d.k),
   playersFind: v => { route.params.q = v; render(); },
   playersEnter: (v, el) => { if (['sexe', 'sex'].includes(flatName(v)) || normName(v) && !findPlayers(people(db), v).length) newPlayer(v); el.blur(); },
   playersCreate: () => { newPlayer(route.params.q); document.getElementById('find').blur(); },
@@ -1638,7 +1657,7 @@ on({
     if (sameName(people(db).filter(p => p.id !== id), name)) { toast('Ce nom est déjà pris'); return; }
     playerById(id).name = name; save(); closeSheet(true); toast('Nom enregistré'); render();
   },
-  champOpen: d => go('champ', { id: d.id, from: route.name, gid: route.name === 'end' ? route.params.id : undefined }),
+  champOpen: d => go('champ', { id: d.id, from: route.name, ...(route.name === 'end' ? { gid: route.params.id, origin: originOf(route.params) } : {}) }),
   champAllGames: () => { route.params.all = true; render(); },
   champMenu,
   champNew: () => {

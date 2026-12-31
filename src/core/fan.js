@@ -143,7 +143,7 @@ export function gripFan() {
   const btn = still() ? null : find(live()), i = picked && performance.now() - picked.t < 500 ? picked.i : N - 1;
   picked = null;
   if (!btn || !fans.has(btn)) return null;
-  const f = fans.get(btn), el = f.cards[i].el, r = el.firstChild.getBoundingClientRect(), p = pose(f.g, i, { k: f.cards[i].turn.x.k, n: f.cards[i].turn.x.n, up: f.cards[i].rise.x.u });
+  const f = fans.get(btn), el = f.cards[i].el, r = el.getBoundingClientRect(), p = pose(f.g, i, { k: f.cards[i].turn.x.k, n: f.cards[i].turn.x.n, up: f.cards[i].rise.x.u });
   away = i;
   return { i, el, face: f.g.face, x: r.left + r.width / 2, y: r.top + r.height / 2, a: p.a, s: p.s };
 }
@@ -156,7 +156,12 @@ function fly(t, from, { back, under, home }) {
   front.style.transform = front.style.visibility = '';
   front.dataset.fx = '';
   // au retour, elle voyage à son rang dans la main : derrière ses voisines de droite et sous la barre d'onglets
-  if (home) { home.parentNode.classList.add('fx-open'); from.el.after(front); } else {
+  if (home) {
+    home.parentNode.classList.add('fx-open');
+    from.el.after(front);
+    // en se posant, elle s'allonge comme ses voisines jusque sous les onglets
+    t.play(front.firstChild, [{ bottom: '0px' }, { bottom: '-150px' }], { duration: sp.ms * .4, delay: sp.ms * .4, fill: 'both' });
+  } else {
     if (from.face) layer.classList.add(from.face);
     layer.appendChild(front);
     document.body.appendChild(layer);

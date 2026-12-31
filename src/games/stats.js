@@ -9,6 +9,7 @@ import * as J from './jass/scoring.js';
 import * as M from './menteur/scoring.js';
 import * as B from './blackjack/scoring.js';
 import * as F from './flechettes/scoring.js';
+import { isScores } from './shared/sips.js';
 
 const sum = l => l.reduce((a, b) => a + b, 0);
 const avg = l => Math.round(sum(l) / l.length * 10) / 10;
@@ -119,10 +120,18 @@ const BY_GAME = {
   }
 };
 
+/** « Juste les gorgées » : combien on boit par tour, et combien de tours on passe au sec. */
+function sipsOnly(list) {
+  const mine = each(list).map(x => x.R.sips[x.i] || 0), dry = mine.filter(v => !v).length;
+  return { tiles: [{ v: avg(mine), l: 'gorgées par tour en moyenne' }, { v: Math.max(...mine), l: s(Math.max(...mine), 'gorgée d’un coup, au plus', 'gorgées d’un coup, au plus') },
+    { v: pct(dry, mine.length), l: `tours sans boire · ${dry}\u00a0sur\u00a0${mine.length}` }] };
+}
+
 /** Les chiffres propres au jeu : { tiles, bars }. Un jeu noté des deux façons (« qui gagne » ou aux points) garde la plus jouée. */
 export function gameStats(all) {
   const none = { tiles: [], bars: null }, list = all.filter(t => t.g.rounds.length);
   if (!list.length) return none;
-  const w = list.filter(winsOf), pts = list.filter(t => !winsOf(t)), own = BY_GAME[list[0].g.gameId];
+  const w = list.filter(winsOf), rest = list.filter(t => !winsOf(t)), bare = rest.filter(t => isScores(t.g.options)), plain = bare.length > rest.length / 2;
+  const pts = plain ? bare : rest.filter(t => !isScores(t.g.options)), own = plain ? sipsOnly : BY_GAME[list[0].g.gameId];
   try { return { ...none, ...(w.length > pts.length || !pts.length ? wins(w) : own ? own(pts) : {}) }; } catch (e) { return none; }
 }

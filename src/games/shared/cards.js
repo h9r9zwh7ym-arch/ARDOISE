@@ -1,6 +1,6 @@
 /* Jeu de 52 cartes virtuel, partagé par les jeux à boire (Purple, Pyramide).
    Une carte est une chaîne « rang + couleur » : '14S' = As de pique, '10H' = 10 de cœur. */
-import { esc, stepper } from '../../core/ui.js';
+import { esc, avatar, stepper } from '../../core/ui.js';
 import { turn } from '../../core/motion.js';
 import { pane } from '../../core/scenes.js';
 import { cue } from '../../core/sound.js';
@@ -63,19 +63,10 @@ export function suspense(t, { holder, face, around, known }) {
   t.at(KNOWN, () => { known(); faces.forEach(a => a.cancel()); front.remove(); });
 }
 
-/* ─── Modification d'une manche : gorgées de chacun ─── */
-export function sipsRows(names, sips, p) {
-  return `<ul class="card list">${names.map((n, i) => `<li class="prow"><div class="prow-main">
-    <div class="prow-txt"><span class="prow-n">${esc(n)}</span></div>
+/* ─── Les gorgées de chacun ─── `p` : « ed » quand on corrige une manche ; `before` : ce que chacun avait déjà bu */
+export function sipsRows(names, sips, p, before = null) {
+  return `<ul class="card list">${names.map((n, i) => `<li class="prow"><div class="prow-main">${before ? avatar(n) : ''}
+    <div class="prow-txt"><span class="prow-n">${esc(n)}</span>${before ? `<span class="prow-s">Total <span data-roll>${before[i] + (sips[i] || 0)}</span></span>` : ''}</div>
     ${stepper({ value: sips[i] || 0, act: 'dk.sip', data: { p, i }, label: `Gorgées de ${n}`, max: 99 })}</div></li>`).join('')}</ul>`;
-}
-export function sipsActions(api) {
-  return {
-    'dk.sip': d => {
-      const R = api.draft().round, i = +d.i;
-      R.sips[i] = Math.max(0, Math.min(99, (R.sips[i] || 0) + +d.d));
-      api.editorRefresh();
-    }
-  };
 }
 export const sipsStatus = R => ({ ok: true, html: `<span>${R.sips.reduce((a, b) => a + b, 0)} gorgées au total</span>` });

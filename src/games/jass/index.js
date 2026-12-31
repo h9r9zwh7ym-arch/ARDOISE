@@ -73,7 +73,7 @@ function schieberBody(game, R, p, sides) {
     <div class="prow"><div class="prow-main"><div class="prow-txt"><span class="prow-n">${esc(sides[1])}</span><span class="prow-s">Le reste des 157</span></div>
       <span class="pts" id="${p}other">${R.match === 0 || R.match === 1 || typeof R.pts === 'number' ? cards[1] : '—'}</span></div></div>
     </div>
-    ${o.noMatch ? '' : `<div class="row-extra" style="padding-left:0">${[0, 1].map(i => `<button class="chip ${R.match === i ? 'on' : ''}" data-act="ja.match" data-p="${p}" data-i="${i}" aria-pressed="${R.match === i}">Match ${esc(sides[i])}</button>`).join('')}</div>`}</section>`;
+    ${o.noMatch ? '' : `<div class="chips pair">${[0, 1].map(i => `<button class="chip ${R.match === i ? 'on' : ''}" data-act="ja.match" data-p="${p}" data-i="${i}" aria-pressed="${R.match === i}">Match ${esc(sides[i])}</button>`).join('')}</div>`}</section>`;
   if (!o.weis) return h;
   h += `<section class="section"><h2 class="label">Weis</h2><div class="card list" style="padding:0 16px">${[0, 1].map(i => `
     <div class="prow"><div class="prow-main"><div class="prow-txt"><span class="prow-n">${esc(sides[i])}</span></div><span class="pts">${R.weis[i] || 0}</span>
