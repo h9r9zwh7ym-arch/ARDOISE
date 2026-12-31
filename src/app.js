@@ -1045,8 +1045,7 @@ function optionsSheet() {
 }
 
 let sheetAt = 0;
-const statRow = (id, key, name, sub, bar = '') => `<li><button class="row" data-act="playerGame" data-id="${id}" data-k="${esc(key)}">
-  <div class="row-txt"><span class="row-t">${esc(name)}</span><span class="row-s">${sub}</span></div>${bar}${icon('chevron', 18, 'class="ic chev"')}</button></li>`;
+const statRow = (id, key, name, val) => `<button class="bar-row" data-act="playerGame" data-id="${id}" data-k="${esc(key)}"><span class="bar-l">${esc(name)}</span>${val}</button>`;
 const statTile = t => `<div class="tile"><b>${typeof t.v === 'number' ? num(t.v) : t.v}</b><span>${t.l}</span></div>`;
 /** Un joueur dans un jeu : ses victoires, les chiffres propres à ce jeu, puis ses dernières parties. */
 function playerGameSheet(id, key) {
@@ -1079,9 +1078,10 @@ function playerSheet(id) {
         <div class="tile"><b>${s.wins}</b><span>victoires</span></div><div class="tile"><b>${s.winRate} %</b><span>taux de victoire</span></div></div>
       ${s.played > 1 ? `<section class="section"><h3 class="label">Places sur les dernières parties</h3>
         <div class="card pad">${placeChart({ id: 'ch-places', points: playerPlaces(id), name: p.name, animate: true })}</div></section>` : ''}
-      ${byGame.length || drinks.length ? `<section class="section"><h3 class="label">Par jeu</h3><ul class="card list">${byGame.map(([gid, v]) =>
-        statRow(id, gid, v.label, `${plural(v.wins, 'victoire', 'victoires')} sur ${v.played}`, `<span class="track"><i style="width:${v.wins / v.played * 100}%"></i></span>`)).join('')}
-        ${drinks.map(([gid, v]) => statRow(id, gid, v.label, `${plural(v.sips, 'gorgée', 'gorgées')} · ${plural(v.played, 'partie', 'parties')}`)).join('')}</ul></section>` : ''}
+      ${byGame.length || drinks.length ? `<section class="section"><h3 class="label">Par jeu</h3><div class="card pad bars tap">${byGame.map(([gid, v]) =>
+        statRow(id, gid, v.label, `<span class="track"><i style="width:${v.wins / v.played * 100}%"></i></span><span class="num">${v.wins}/${v.played}</span>`)).join('')}
+        ${drinks.map(([gid, v]) => statRow(id, gid, v.label, `<span class="num">${plural(v.sips, 'gorgée', 'gorgées')}</span>`)).join('')}</div>
+        <p class="hint">${byGame.length ? 'Victoires / parties · touchez' : 'Touchez'} un jeu pour le détail</p></section>` : ''}
       ${inGames ? `<ul class="card list"><li><button class="row" data-act="histOf" data-id="${id}">${icon('history')}<div class="row-txt"><span class="row-t">Voir ses parties</span><span class="row-s">Historique et statistiques</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>
         ${people(db).length > 1 ? `<li><button class="row" data-act="cmpOpen" data-id="${id}">${icon('duo')}<div class="row-txt"><span class="row-t">Comparer avec…</span><span class="row-s">Face-à-face et statistiques</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>` : ''}</ul>` : ''}
       <section class="section"><h3 class="label">Nom</h3><div class="add-row">
