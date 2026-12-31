@@ -1,7 +1,7 @@
 /* Le verre sous le doigt : de combien un bouton gonfle, et quel onglet est sous le doigt. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { swell, rebound, tabAt } from '../src/core/glass.js';
+import { swell, rebound, tabAt, dropShape, give, spring1 } from '../src/core/glass.js';
 
 const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
 test('un grand bouton gonfle de 8 px au plus, un petit de 10 % au plus, sans se déplacer', () => {
@@ -29,4 +29,16 @@ test('un toucher bref gonfle quand même', () => {
 });
 test('la goutte suit le doigt entre le premier et le dernier onglet', () => {
   assert.deepEqual([0, 50, 100, 150, 900].map(x => tabAt(x, 0, 200, 2)), [0, 0, .5, 1, 1]);
+});
+test('la goutte soulevée déborde de la barre ; lancée, elle s’allonge et s’amincit', () => {
+  assert.deepEqual(dropShape(0, 0), [1, 1]);
+  const [w, h] = dropShape(1, 0), [w2, h2] = dropShape(1, .25);
+  assert.ok(h * 54 > 62 && w > 1 && w2 > w && h2 < h);
+  assert.ok(give(5000) < 8 && give(-40) < 0);
+});
+test('la goutte dépasse un peu l’onglet, revient, et se pose', () => {
+  const s = { p: 0, v: 0 }, path = [];
+  for (let i = 0; i < 90; i++) { spring1(s, 1, 300, 23, 1000 / 60); path.push(s.p); }
+  assert.ok(Math.max(...path) > 1.02 && Math.max(...path) < 1.12);
+  assert.ok(Math.abs(s.p - 1) < .001);
 });

@@ -21,3 +21,14 @@ test('Pas de zoom, et le texte ne se sélectionne que dans les champs', () => {
   assert.match(rule('input, textarea'), /-webkit-user-select: text; user-select: text/);
   assert.match(read('src/core/ui.js'), /gesturestart/);
 });
+
+test('Un doigt au milieu d’une feuille : elle défile, se referme, ou rien ne bouge', async () => {
+  const { pullOf } = await import('../src/core/ui.js'), at = (dy, top, fits, closes = true, dx = 0) => pullOf({ dx, dy, top, fits, closes });
+  assert.equal(at(20, 0, true), 'pull');
+  assert.equal(at(20, 0, false), 'pull');
+  assert.equal(at(20, 80, false), 'free');
+  assert.equal(at(-20, 0, false), 'free');
+  assert.equal(at(-20, 0, true), 'stop');
+  assert.equal(at(20, 0, true, false), 'stop');
+  assert.equal(at(5, 0, true, true, 30), 'free');
+});

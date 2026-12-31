@@ -18,12 +18,12 @@ import { update } from './core/live.js';
 import { progressParts, marksHtml, drawMark } from './core/tally.js';
 import { playBoard, jumpBoard } from './core/board.js';
 import { installSound, soundReady, play } from './core/sound.js';
-import { installGlass } from './core/glass.js';
+import { installGlass, chooseTab } from './core/glass.js';
 import { installEdge } from './core/edge.js';
 import { fanHtml, seatFan, dealFan, installFan, gripFan, throwCard, catchCard } from './core/fan.js';
 import { shot, mute, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
 
-const VERSION = '4.2.1';
+const VERSION = '4.2.2';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
@@ -214,13 +214,14 @@ function paint(opts = {}) {
   if (!live) lastRounds(view);
   if (!live) arrive(opts.bare ? '' : enter);   // bare : une scène s'occupe de l'arrivée
   update(document.getElementById('bar'), s.bar || '', { play: !opts.bare });
-  const tabs = document.getElementById('tabs');
+  const tabs = document.getElementById('tabs'), away = tabs.hidden;
   tabs.hidden = !s.tab;
   document.querySelector('.app').classList.toggle('one', !!s.one);
   fitBars();
   if (s.tab) {
     ['home', 'players'].forEach(t => document.getElementById('tab-' + t).classList.toggle('on', t === s.tab));
     tabs.style.setProperty('--tab', s.tab === 'players' ? 1 : 0);
+    chooseTab(s.tab === 'players' ? 1 : 0, away);
   }
   document.title = s.large ? 'Ardoise' : `${s.title.replace(/<[^>]+>/g, '')} · Ardoise`;
   keepAwake(['game', 'round'].includes(route.name));

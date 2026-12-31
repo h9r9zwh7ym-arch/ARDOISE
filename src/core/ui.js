@@ -266,6 +266,13 @@ on({
   askNo: () => closeSheet()
 });
 
+/** Ce que fait un doigt posé au milieu d'une feuille : « free » (elle défile), « pull » (elle se referme) ou « stop » (rien ne bouge). */
+export function pullOf({ dx, dy, top, fits, closes }) {
+  if (Math.abs(dx) > Math.abs(dy)) return 'free';
+  if (dy > 0 && top <= 0 && closes) return 'pull';
+  return fits ? 'stop' : 'free';
+}
+
 /* La feuille se referme en la tirant vers le bas par sa poignée ou son en-tête. */
 function installSheetDrag() {
   const sh = document.getElementById('sheet'), scrim = document.getElementById('scrim');
@@ -278,16 +285,21 @@ function installSheetDrag() {
   });
   sh.addEventListener('pointermove', e => {
     if (!d || e.pointerId !== d.id) return;
-    const dy = e.clientY - d.y0;
+    follow(e.clientY - d.y0);
+  });
+  const follow = dy => {
     d.dy = dy > 0 ? dy : dy / 6;   // vers le haut : simple résistance
     if (Math.abs(d.dy) < 3) return;
     if (!sh.classList.contains('drag')) sh.getAnimations().forEach(a => a.finish());   // elle suit le doigt, même si elle glissait encore
     sh.classList.add('drag');
     sh.style.transform = `translateY(${d.dy}px)`;
     scrim.style.opacity = String(Math.max(0, 1 - Math.max(0, d.dy) / d.h));
-  });
+  };
   const end = e => {
     if (!d || e.pointerId !== d.id) return;
+    finish();
+  };
+  const finish = () => {
     const { dy, t0, h } = d; d = null;
     sh.classList.remove('drag'); sh.style.transform = ''; scrim.style.opacity = '';
     if (Math.abs(dy) > 3) noClick();
@@ -296,6 +308,33 @@ function installSheetDrag() {
   };
   sh.addEventListener('pointerup', end);
   sh.addEventListener('pointercancel', end);
+
+  /* Le même geste depuis le milieu : quand son contenu est tout en haut, tirer vers le bas referme la feuille. Et quand il
+     tient en entier, le geste s'arrête là : sans quoi l'iPhone ferait bouger la page dessous. */
+  let p = null;
+  sh.addEventListener('touchstart', e => {
+    if (p && p.drag && d) { d.dy = 0; finish(); }   // un deuxième doigt : on renonce
+    const t = e.touches[0];
+    p = e.touches.length > 1 || e.target.closest('.sh-grab, .sh-hd') ? null : { x: t.clientX, y: t.clientY, body: e.target.closest('.sh-body'), field: !!e.target.closest('input, textarea') };
+  }, { passive: true });
+  sh.addEventListener('touchmove', e => {
+    if (!p || p.free) return;
+    const t = e.touches[0], dx = t.clientX - p.x, dy = t.clientY - p.y;
+    if (!p.drag) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+      p.drag = false;
+      const way = pullOf({ dx, dy, top: p.body ? p.body.scrollTop : 0, fits: !p.body || p.body.scrollHeight <= p.body.clientHeight + 1,
+        closes: !!p.body && !p.field && !document.getElementById('ed-tally') });   // une correction en cours ne se perd pas d'un geste
+      if (way === 'free' || !e.cancelable) { p.free = true; return; }
+      if (way === 'pull') { p.drag = true; p.y = t.clientY; d = { id: 'touch', dy: 0, t0: performance.now(), h: sh.offsetHeight }; }
+    }
+    e.preventDefault();
+    if (p.drag && d) follow(t.clientY - p.y);
+  }, { passive: false });
+  const lift = () => { if (p && p.drag && d) finish(); p = null; };
+  sh.addEventListener('touchend', lift);
+  sh.addEventListener('touchcancel', () => { if (p && p.drag && d) d.dy = 0; lift(); });
+  scrim.addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 }
 
 export function shake(el) { if (!el) return; play('rate', { volume: .6 }); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }

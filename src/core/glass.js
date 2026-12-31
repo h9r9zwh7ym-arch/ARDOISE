@@ -1,5 +1,5 @@
 /* Le verre sous le doigt. Les boutons gonflent quand on appuie, ceux du haut s'étirent vers le doigt, puis tous reviennent
-   avec un rebond ; la goutte de la barre d'onglets se tire d'un onglet à l'autre. L'aspect du verre est dans styles.css.
+   avec un rebond ; la goutte de la barre des menus se soulève, s'étire et se tire d'un onglet à l'autre. L'aspect du verre est dans styles.css.
    Doigt posé : un ressort calculé image par image, qui garde son élan quand le doigt bouge. Doigt levé : le même ressort,
    calculé d'avance et confié au navigateur, pour rester fluide pendant que l'écran se met à jour. Rien ne tourne ensuite. */
 import { still, clamp } from './motion.js';
@@ -96,30 +96,93 @@ function installPress(root) {
   root.addEventListener('pointercancel', () => release(false), { passive: true });
 }
 
-/* La goutte : touchée, elle gonfle ; tirée, elle suit le doigt et se pose sous l'onglet où on la lâche. */
+/* La goutte de la barre des menus. Posée, c'est une pastille ; sous le doigt, elle se soulève en loupe de verre qui déborde
+   de la barre, file vers l'onglet touché en s'étirant avec la vitesse, le dépasse un peu, puis se tasse et se repose.
+   Tirée, elle suit le doigt ; au bout, c'est la barre entière qui résiste. Trois ressorts, arrêtés dès que tout est posé. */
+/** La forme de la goutte : `lift`, de 0 (posée) à 1 (soulevée) ; `pull`, son étirement (négatif : elle se tasse). Renvoie [largeur, hauteur]. */
+export const dropShape = (lift, pull) => [(1 + .06 * lift) * (1 + pull), (1 + .2 * lift) * (1 - .55 * pull)];
+/** Ce que la barre cède quand on tire au-delà du dernier onglet : 8 px au plus. */
+export const give = d => 8 * d / (Math.abs(d) + 90);
+/** Un ressort simple { p, v } qui avance de `ms` vers `to`. */
+export function spring1(s, to, k, c, ms) {
+  const n = Math.max(1, Math.ceil(ms / 4)), h = ms / n / 1000;
+  for (let j = 0; j < n; j++) { s.v += (k * (to - s.p) - c * s.v) * h; s.p += s.v * h; }
+}
+let tabTo = null;
+/** L'onglet choisi a changé. `jump` : la barre n'était pas à l'écran, la goutte est déjà en place. */
+export const chooseTab = (i, jump) => { if (tabTo) tabTo(i, jump); };
+
 function installTabs(root, bar, choose) {
   const drop = bar.querySelector('.tab-ind'), tabs = [...bar.querySelectorAll('.tab')];
-  let g = null;
-  const end = () => { g = null; bar.classList.remove('held', 'drag'); drop.style.transform = ''; };
+  const x = { p: 0, v: 0 }, lift = { p: 0, v: 0 }, pull = { p: 0, v: 0 }, side = { p: 0, v: 0 };
+  let g = null, now = 0, to = 0, up = 0, lean = 0, raf = 0, seen = 0, drops = 0;
+
+  function draw() {
+    const [w, h] = dropShape(lift.p, pull.p);
+    drop.style.transform = `translateX(${(x.p * 100).toFixed(2)}%)`;
+    drop.style.setProperty('--drop-w', w.toFixed(4)); drop.style.setProperty('--drop-h', h.toFixed(4)); drop.style.setProperty('--drop-l', clamp(lift.p, 0, 1).toFixed(3));
+    tabs.forEach((t, i) => { t.style.transform = `scale(${(1 + .1 * lift.p * Math.max(0, 1 - Math.abs(x.p - i))).toFixed(4)})`; });
+    bar.style.transform = `translateX(${side.p.toFixed(2)}px) scale(${(1 + .018 * lift.p).toFixed(4)})`;
+  }
+  function rest() {
+    raf = 0;
+    [[x, to], [lift, 0], [pull, 0], [side, 0]].forEach(([s, p]) => { s.p = p; s.v = 0; });
+    ['transform', '--drop-w', '--drop-h', '--drop-l'].forEach(k => drop.style.removeProperty(k));
+    [bar, ...tabs].forEach(e => e.style.removeProperty('transform'));
+  }
+  function turn(t) {
+    const ms = clamp(t - seen, 0, 34), drag = g && g.moved;
+    seen = Math.max(seen, t);
+    spring1(x, to, drag ? 900 : 300, drag ? 50 : 23, ms);
+    spring1(lift, up, 400, 21, ms);
+    spring1(pull, clamp(Math.abs(x.v) * .045, 0, .3), 520, 20, ms);
+    spring1(side, lean, 420, 22, ms);
+    const calm = (s, p, e) => Math.abs(s.p - p) < e && Math.abs(s.v) < e * 12;
+    if (!g && !up && calm(x, to, .001) && calm(lift, 0, .004) && calm(pull, 0, .002) && calm(side, 0, .05)) { rest(); return; }
+    draw();
+    // doigt posé et tout immobile : plus rien à calculer tant qu'il ne bouge pas
+    raf = calm(x, to, .001) && calm(lift, up, .004) && calm(pull, 0, .002) && calm(side, lean, .05) ? 0 : requestAnimationFrame(turn);
+  }
+  const wake = () => { if (!raf) { seen = performance.now(); raf = requestAnimationFrame(turn); } };
+  /** La goutte se repose ; un toucher bref la soulève quand même. */
+  function lower() {
+    clearTimeout(drops);
+    drops = setTimeout(() => { up = 0; to = now; wake(); }, Math.max(60, 190 - (performance.now() - g.t0)));
+    lean = 0; g = null;
+    wake();
+  }
+  tabTo = (i, jump) => {
+    now = i;
+    if (jump || still()) { cancelAnimationFrame(raf); clearTimeout(drops); up = lean = 0; to = i; g = null; rest(); return; }
+    if (g || (to === i && !raf)) return;
+    to = i; wake();
+  };
+
   bar.addEventListener('pointerdown', e => {
-    if (e.button > 0) return;
+    if (e.button > 0 || g) return;
     const a = tabs[0].getBoundingClientRect(), z = tabs[tabs.length - 1].getBoundingClientRect();
-    g = { id: e.pointerId, x: e.clientX, left: a.left, width: z.right - a.left, at: 0, moved: false };
-    if (!still()) bar.classList.add('held');
+    clearTimeout(drops);
+    g = { id: e.pointerId, x: e.clientX, left: a.left, width: z.right - a.left, at: 0, moved: false, t0: performance.now() };
+    if (still()) return;
+    up = 1; to = Math.round(tabAt(e.clientX, g.left, g.width, tabs.length));
+    wake();
   });
   root.addEventListener('pointermove', e => {
     if (!g || e.pointerId !== g.id || (!g.moved && Math.abs(e.clientX - g.x) < 10)) return;
     g.moved = true; g.at = tabAt(e.clientX, g.left, g.width, tabs.length);
-    bar.classList.add('drag');
-    drop.style.transform = `translateX(${(g.at * 100).toFixed(1)}%)`;
+    if (still()) return;
+    const half = g.width / tabs.length / 2, over = e.clientX - clamp(e.clientX, g.left + half, g.left + g.width - half);
+    to = g.at; lean = give(over);
+    wake();
   }, { passive: true });
   root.addEventListener('pointerup', e => {
     if (!g || e.pointerId !== g.id) return;
     const { moved, at } = g;
-    end();
+    if (moved) to = Math.round(at);
+    if (still()) g = null; else lower();
     if (moved) choose(tabs[Math.round(at)]);
   });
-  root.addEventListener('pointercancel', () => { if (g) end(); });
+  root.addEventListener('pointercancel', e => { if (!g || e.pointerId !== g.id) return; if (still()) g = null; else { to = now; lower(); } });
 }
 
 export function installGlass(root, choose) {

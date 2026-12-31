@@ -153,9 +153,9 @@ const taper = (act, ...vs) => vs.forEach(v => act['sk.key']({ v: String(v) }));
 test('Une mise pas encore dite reste vide, et bloque le passage aux plis', () => {
   const g = nouvelle(), a = app(g), act = SKG.actions(a);
   assert.deepEqual(mises(g.rounds[0]), [null, null, null, null]);
-  taper(act, 2, 1, 0);                               // Bob donne : on part de Cid, puis Dom, puis Ana
-  assert.deepEqual(mises(g.rounds[0]), [0, null, 2, 1]);
-  assert.match(SKG.roundScreen(a, g).bar, /Mise de Bob\u202f\?/);
+  taper(act, 2, 1, 0);                               // de haut en bas, quel que soit le donneur
+  assert.deepEqual(mises(g.rounds[0]), [2, 1, 0, null]);
+  assert.match(SKG.roundScreen(a, g).bar, /Mise de Dom\u202f\?/);
   act['sk.step']({ v: 'tricks' });
   assert.equal(g.step, 'bid');
   assert.deepEqual(a.said, ['sk-go']);
@@ -218,12 +218,31 @@ test('Une manche entière à l’écran : bonus en tuiles, puis validation', () 
   act['sk.go']();
   assert.equal(a.said[0], 'sk-go');
   taper(act, 2, 1);
-  assert.deepEqual(plis(R), [1, 2, 2]);
-  assert.deepEqual((SKG.roundScreen(a, g).body.match(/data-act="sk.bonusOpen" data-i="\d"/g) || []).map(x => x.slice(-2, -1)), ['0', '2']);
+  assert.deepEqual(plis(R), [2, 1, 2]);
+  assert.deepEqual((SKG.roundScreen(a, g).body.match(/data-act="sk.bonusOpen" data-i="\d"/g) || []).map(x => x.slice(-2, -1)), ['0', '1']);
   act['sk.bonus']({ i: '0', k: 'mer' }); act['sk.bonus']({ i: '0', k: 'mer' });
   assert.equal(R.e[0].mer, 2);
   act['sk.bonus']({ i: '0', k: 'mer' });             // au-delà du maximum, on revient à zéro
   assert.equal(R.e[0].mer, 0);
   act['sk.go']();
   assert.equal(a.said.at(-1), 'fini');
+});
+test('Les bonus : seulement ceux qu’on peut gagner, et pas deux fois la même carte à la table', () => {
+  const o = { scoring: 'sk' }, R = SKL.makeRound(5, 3), keys = i => SKL.bonusesFor(R.e[i], o).map(b => b.key);
+  [[2, 2], [3, 3], [0, 0]].forEach(([bid, tricks], i) => Object.assign(R.e[i], { bid, tricks }));
+  assert.deepEqual(keys(0), ['c14', 'b14', 'mer', 'sk', 'sk14']);
+  assert.deepEqual(keys(2), []);                                   // aucun pli : rien à capturer
+  assert.deepEqual(SKL.bonusesFor(R.e[2], { ...o, loot: true }).map(b => b.key), ['loot']);
+  SKL.addBonus(R, 0, 'b14', o);
+  assert.deepEqual(SKL.bonusRoom(R, 1, 'b14', o), { max: 0, by: 0 });
+  SKL.addBonus(R, 1, 'b14', o);
+  assert.equal(R.e[1].b14, 0);
+  SKL.addBonus(R, 0, 'c14', o); SKL.addBonus(R, 0, 'c14', o);
+  assert.equal(SKL.bonusRoom(R, 1, 'c14', o).max, 1);
+  SKL.addBonus(R, 0, 'sk', o);
+  assert.equal(SKL.bonusRoom(R, 1, 'sk14', o).max, 0);              // il n'y a qu'un Skull King
+  SKL.addBonus(R, 0, 'sk14', o);
+  assert.deepEqual([R.e[0].sk, R.e[0].sk14], [0, 1]);
+  R.e[0].tricks = 1;                                               // mise ratée : ses bonus ne comptent plus, ils se libèrent
+  assert.equal(SKL.bonusRoom(R, 1, 'b14', o).max, 1);
 });

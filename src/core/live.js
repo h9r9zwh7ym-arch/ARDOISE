@@ -14,7 +14,9 @@ import { cue } from './sound.js';
 
 const isEl = n => n.nodeType === 1;
 const real = p => [...p.childNodes].filter(n => !(isEl(n) && n.hasAttribute('data-fx')));
-const keyOf = n => (isEl(n) ? n.id || n.getAttribute('data-key') || '' : '');
+const keyOf = n => (isEl(n) ? (n.hasAttribute('data-main') ? 'main' : n.id || n.getAttribute('data-key') || '') : '');
+/** Le grand bouton du bas reste le même d'un écran à l'autre, quel que soit son identifiant : seul son texte change. */
+const main = box => { const b = [...box.children].find(e => e.matches('.btn-primary:not([data-fx])')); if (b) b.setAttribute('data-main', ''); };
 const rolls = n => n.hasAttribute('data-roll');
 /** Est-ce le même morceau d'écran ? Même balise, même clé, même première classe (un nombre qui roule peut changer de couleur). */
 const same = (a, b) => a.nodeType === b.nodeType && (!isEl(a)
@@ -74,6 +76,7 @@ function children(parent, next, job) {
 export function update(root, html, { play = true } = {}) {
   const t = document.createElement('template'), job = { rolls: [], added: [], gone: [], swaps: [], was: null };
   t.innerHTML = html;
+  if (root.id === 'bar') { main(root); main(t.content); }
   if (play && !still()) job.was = look(root, t.content);
   const was = job.was;
   try { children(root, t.content, job); } catch (e) { console.error(e); root.innerHTML = html; return; }
@@ -104,7 +107,7 @@ function look(root, next) {
   const sign = r => trips(r).map(e => e.dataset.fly + e.nodeName).join();
   return {
     segs: [...root.querySelectorAll('.seg')].map(s => [s, s.querySelector('.seg-i.on')]),
-    main: [...root.querySelectorAll(MAIN)].map(b => [b, wording(b), real(b).map(n => n.cloneNode(true))]),
+    main: [...root.querySelectorAll(MAIN)].map(b => [b, wording(b), real(b).map(n => n.cloneNode(true)), swapping.has(b) ? null : getComputedStyle(b).color]),
     ko: [...root.querySelectorAll('.tally:not(.ok)')],
     // un nombre encore en vol repart de là où il en est
     fly: sign(root) === sign(next) ? null : new Map(trips(root).map(e => [e.dataset.fly, { ...photo(flying.get(e) || e), el: e }])),
@@ -116,7 +119,7 @@ function show(root, was, job) {
   const fly = was.fly ? depart(root, was.fly, job) : [];
   rollAll(job.rolls);
   was.segs.forEach(([seg, a]) => { const b = seg.querySelector('.seg-i.on'); if (seg.isConnected && a && b && a !== b) slide(seg, a, b); });
-  was.main.forEach(([btn, text, nodes]) => { if (btn.isConnected && wording(btn) !== text) swap(btn, nodes); });
+  was.main.forEach(([btn, text, nodes, ink]) => { if (btn.isConnected && wording(btn) !== text) swap(btn, nodes, ink); });
   was.ko.forEach(t => { if (t.isConnected && t.classList.contains('ok')) tick(t); });
   const hold = wiped(job, was.places), lag = settleInto(root, was, job, fly, hold);
   appear(job.added, lag, hold);
@@ -337,16 +340,16 @@ function slide(seg, a, b) {
 
 /** Le texte d'un bouton change sur place : l'ancien monte, le nouveau arrive dessous. */
 const swapping = new WeakMap();
-function swap(btn, nodes) {
+function swap(btn, nodes, ink) {
   if (swapping.has(btn)) swapping.get(btn).stop();
-  const color = getComputedStyle(btn).color, copy = list => {
+  const color = getComputedStyle(btn).color, copy = (list, c) => {
     const e = document.createElement('span');
-    e.className = 'lb'; e.dataset.fx = ''; e.setAttribute('aria-hidden', 'true'); e.style.color = color;
+    e.className = 'lb'; e.dataset.fx = ''; e.setAttribute('aria-hidden', 'true'); e.style.color = c;
     list.forEach(n => e.appendChild(n));
     e.querySelectorAll('[data-fx]').forEach(x => x.remove());
     return e;
   };
-  const old = copy(nodes), neu = copy(real(btn).map(n => n.cloneNode(true)));
+  const old = copy(nodes, ink || color), neu = copy(real(btn).map(n => n.cloneNode(true)), color);
   const take = scene(t => {
     btn.classList.add('fx-swap');
     btn.append(old, neu);

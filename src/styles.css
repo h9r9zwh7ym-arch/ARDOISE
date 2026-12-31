@@ -23,7 +23,7 @@
   /* le verre : ce qui flotte (barres, feuilles, messages, boutons ronds) laisse deviner ce qui passe dessous */
   --sheet: rgba(250, 247, 241, .94); --glass: rgba(251, 249, 245, .42); --glass-2: rgba(247, 244, 238, .8); --glass-f: blur(10px) saturate(1.8); --glass-line: rgba(29, 37, 44, .11); --glass-hi: rgba(255, 255, 255, .85);
   --glass-sel: rgba(29, 37, 44, .09); --glass-sh: 0 8px 26px rgba(29, 37, 44, .14); --edge: rgba(245, 242, 235, .66); --shine: rgba(255, 255, 255, .8); --shine-b: rgba(255, 255, 255, .22);
-  --rebound: cubic-bezier(.3, 1.6, .5, 1);
+  --drop-a: rgba(255, 255, 255, .55); --drop-b: rgba(255, 255, 255, .12); --drop-hi: rgba(255, 255, 255, .95);
   --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
   --display: 'Fraunces', Georgia, serif; --text: 'Manrope', -apple-system, system-ui, sans-serif;
   color-scheme: light;
@@ -37,7 +37,7 @@
     --pos: #5CC08E; --pos-bg: #183327; --neg: #F07D72; --neg-bg: #3A1F1C;
     --wet: #1C1C1C; --shadow: none; --shadow-lg: 0 -8px 30px rgba(0, 0, 0, .5); --lift: #262626; --lift-sh: 0 14px 30px rgba(0, 0, 0, .7);
     --sheet: rgba(20, 20, 20, .76); --av-bg: 30% 24%; --av-ink: 50% 84%; --av-line: 48% 66%; --glass: rgba(34, 34, 34, .62); --glass-2: rgba(20, 20, 20, .76); --glass-f: blur(10px) brightness(1.5) saturate(1.5); --glass-line: rgba(255, 255, 255, .16); --glass-hi: rgba(255, 255, 255, .22);
-    --glass-sel: rgba(255, 255, 255, .13); --glass-sh: 0 8px 26px rgba(0, 0, 0, .5); --edge: rgba(0, 0, 0, .62); --shine: rgba(255, 255, 255, .24); --shine-b: rgba(255, 255, 255, .9);
+    --glass-sel: rgba(255, 255, 255, .13); --drop-a: rgba(255, 255, 255, .16); --drop-b: rgba(255, 255, 255, .03); --drop-hi: rgba(255, 255, 255, .42); --glass-sh: 0 8px 26px rgba(0, 0, 0, .5); --edge: rgba(0, 0, 0, .62); --shine: rgba(255, 255, 255, .24); --shine-b: rgba(255, 255, 255, .9);
     color-scheme: dark;
   }
 }
@@ -49,7 +49,7 @@
   --pos: #5CC08E; --pos-bg: #183327; --neg: #F07D72; --neg-bg: #3A1F1C;
   --wet: #1C1C1C; --shadow: none; --shadow-lg: 0 -8px 30px rgba(0, 0, 0, .5); --lift: #262626; --lift-sh: 0 14px 30px rgba(0, 0, 0, .7);
   --sheet: rgba(20, 20, 20, .76); --av-bg: 30% 24%; --av-ink: 50% 84%; --av-line: 48% 66%; --glass: rgba(34, 34, 34, .62); --glass-2: rgba(20, 20, 20, .76); --glass-f: blur(10px) brightness(1.5) saturate(1.5); --glass-line: rgba(255, 255, 255, .16); --glass-hi: rgba(255, 255, 255, .22);
-  --glass-sel: rgba(255, 255, 255, .13); --glass-sh: 0 8px 26px rgba(0, 0, 0, .5); --edge: rgba(0, 0, 0, .62); --shine: rgba(255, 255, 255, .24); --shine-b: rgba(255, 255, 255, .9);
+  --glass-sel: rgba(255, 255, 255, .13); --drop-a: rgba(255, 255, 255, .16); --drop-b: rgba(255, 255, 255, .03); --drop-hi: rgba(255, 255, 255, .42); --glass-sh: 0 8px 26px rgba(0, 0, 0, .5); --edge: rgba(0, 0, 0, .62); --shine: rgba(255, 255, 255, .24); --shine-b: rgba(255, 255, 255, .9);
   color-scheme: dark;
 }
 
@@ -131,11 +131,12 @@ button { cursor: pointer; background: none; border: none; }
 .tab { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 54px; justify-content: center; border-radius: var(--r-pill);
   font-size: var(--fs-note); font-weight: 700; color: var(--ink); }
 .tab.on { font-weight: 800; }
-/* la goutte sous l'onglet choisi : elle gonfle sous le doigt, et on peut la tirer (core/glass.js) */
-.tab-ind { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 2); transform: translateX(calc(var(--tab, 0) * 100%)); transition: transform .5s var(--rebound); pointer-events: none; }
-.tab-ind::before { content: ''; position: absolute; inset: 0; border-radius: var(--r-pill); background: var(--glass-sel); transition: transform .45s var(--rebound); }
-.tabs.held .tab-ind::before { transform: scale(1.05, 1.14); transition: transform .16s ease-out; }
-.tabs.drag .tab-ind { transition: none; }
+/* la goutte sous l'onglet choisi : une loupe de verre quand elle se soulève ; core/glass.js la déforme */
+.tab-ind { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 2); transform: translateX(calc(var(--tab, 0) * 100%)); pointer-events: none; }
+.tab-ind::before, .tab-ind::after { content: ''; position: absolute; inset: 0; border-radius: var(--r-pill); transform: scale(var(--drop-w, 1), var(--drop-h, 1)); }
+.tab-ind::before { background: var(--glass-sel); opacity: calc(1 - .45 * var(--drop-l, 0)); }
+.tab-ind::after { opacity: var(--drop-l, 0); background: linear-gradient(var(--drop-a), var(--drop-b) 45%, var(--drop-a));
+  box-shadow: inset 0 0 0 .5px var(--glass-line), inset 0 1.5px 1px var(--drop-hi), inset 0 -1.5px 2px var(--drop-hi), 0 6px 18px rgba(0, 0, 0, .16); }
 
 /* ═══ Verre ═══ La matière commune : fond translucide, flou, liseré clair en haut, ombre douce */
 .tabs, .toast, .topbar .icon-btn:not(.plain) { background: var(--glass); -webkit-backdrop-filter: var(--glass-f); backdrop-filter: var(--glass-f);
@@ -647,6 +648,7 @@ button:has(> .tic) { position: relative; }
 .role .seg-p { background: var(--pill); }
 .rest { min-height: 22px; text-align: center; font-size: var(--fs-sub); font-weight: 700; color: var(--ink-2); }
 .btn-primary.todo { background: var(--surface-2); color: var(--muted); box-shadow: none; }
+.bar > .btn-primary { transition: opacity .15s, background-color .22s, box-shadow .22s; }
 
 /* ═══ Blackjack ═══ */
 .hand { display: flex; flex-direction: column; gap: 8px; padding: 8px 0 2px 50px; }
@@ -968,6 +970,7 @@ button:has(> .tic) { position: relative; }
 .kp-row.on { background: var(--surface-2); }
 .kp-row.on .av:not(.hue) { background: var(--surface); }
 .kp-row .row-s b { color: var(--ink); font-weight: 800; }
+.kp-row .row-s b.pts { font-size: var(--fs-sub); }
 .kp-cell { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; min-width: 88px; max-width: 52%; min-height: 46px;
   padding: 4px 10px; border-radius: var(--r-sm); border: 1.5px solid transparent; flex-shrink: 0; }
 .kp-row.on .kp-cell { border-color: var(--brand); background: var(--surface); }
@@ -1029,6 +1032,7 @@ button:has(> .tic) { position: relative; }
 .bonuses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .bonus-t { position: relative; display: flex; flex-direction: column; gap: 2px; min-height: 92px; padding: 12px 12px 30px; text-align: left; border-radius: var(--r-md); border: 1.5px solid var(--line); background: var(--surface); font-size: var(--fs-sub); line-height: 1.3; }
 .bonus-t span { font-size: var(--fs-note); color: var(--ink-2); }
+.bonus-t[disabled] { opacity: .5; }
 .bonus-t.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .bonus-t em { position: absolute; right: 10px; bottom: 8px; display: flex; align-items: center; min-height: 22px; padding: 0 9px; border-radius: var(--r-pill); background: var(--accent); color: #1D252C; font-style: normal; font-weight: 800; font-size: var(--fs-sub); }
 @keyframes caret { 50% { opacity: 0; } }

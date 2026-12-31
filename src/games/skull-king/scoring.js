@@ -7,11 +7,11 @@ export const BASE_DECK = 70;
 // Bonus de capture (valables uniquement si la mise est exacte).
 // max : plafond de saisie par joueur et par manche.
 export const BONUSES = [
+  { key: 'c14',  icon: '🎨',  label: 'Cartes 14 de couleur',              pts: 10, unit: '10 pts chacune',  max: 3 },
+  { key: 'b14',  icon: '🖤',  label: 'Carte 14 noire (Drapeau pirate)',   pts: 20, unit: '20 pts',          max: 1 },
+  { key: 'mer',  icon: '🏴‍☠️', label: 'Sirènes capturées par un pirate',  pts: 20, unit: '20 pts chacune',  max: 2 },
   { key: 'sk',   icon: '💀',  label: 'Pirates capturés par Skull King', pts: 30, unit: '30 pts chacun',   max: 6 },
   { key: 'sk14', icon: '🧜‍♀️', label: 'Skull King capturé par une sirène', pts: 40, unit: '40 pts',          max: 1 },
-  { key: 'mer',  icon: '🏴‍☠️', label: 'Sirènes capturées par un pirate',  pts: 20, unit: '20 pts chacune',  max: 2 },
-  { key: 'b14',  icon: '🖤',  label: 'Carte 14 noire (Drapeau pirate)',   pts: 20, unit: '20 pts',          max: 1 },
-  { key: 'c14',  icon: '🎨',  label: 'Cartes 14 de couleur',              pts: 10, unit: '10 pts chacune',  max: 3 },
   { key: 'loot', icon: '💰',  label: 'Alliances Butin réussies',          pts: 20, unit: '20 pts chacune',  max: 2, opt: 'loot' }
 ];
 
@@ -58,6 +58,33 @@ export function bonusCounts(e, opts) {
   if (e.bid === null || e.tricks === null) return false;
   const gap = Math.abs(e.bid - e.tricks);
   return gap === 0 || (gap === 1 && opts.scoring === 'rascal' && !(opts.cannonball && e.shot === 'boul'));
+}
+
+/** Les bonus à proposer : ceux qui peuvent être gagnés. Sans aucun pli, il ne reste que l'alliance d'un Butin. */
+export function bonusesFor(e, opts) {
+  return bonusCounts(e, opts) ? activeBonuses(opts).filter(b => e.tricks > 0 || b.key === 'loot' || e[b.key] > 0) : [];
+}
+// Ce qu'il y a dans la boîte, pour toute la table : un seul 14 noir, trois 14 de couleur, deux sirènes…
+const TABLE = { sk: 6, sk14: 1, mer: 2, b14: 1, c14: 3, loot: 4 };
+/** Combien de fois ce joueur peut avoir ce bonus, vu ceux des autres : { max, by } (`by` : qui l'a déjà, s'il n'en reste pas). */
+export function bonusRoom(round, i, key, opts) {
+  // il n'y a qu'un Skull King : il capture ou il est capturé, dans un seul pli
+  const keys = key === 'sk' || key === 'sk14' ? ['sk', 'sk14'] : [key], alone = keys.length > 1;
+  let used = 0, by = null;
+  round.e.forEach((e, k) => {
+    if (k === i || !bonusCounts(e, opts)) return;
+    const n = keys.reduce((s, x) => s + (e[x] || 0), 0);
+    if (n) { used += n; by = by ?? k; }
+  });
+  const max = alone && used ? 0 : Math.max(0, Math.min(BONUSES.find(b => b.key === key).max, TABLE[key] - used));
+  return { max, by: max ? null : by };
+}
+/** Un toucher sur un bonus : un de plus, puis retour à zéro après le maximum. */
+export function addBonus(round, i, key, opts) {
+  const e = round.e[i], n = e[key] || 0;
+  e[key] = n >= bonusRoom(round, i, key, opts).max ? 0 : n + 1;
+  if (e[key] && key === 'sk') e.sk14 = 0;
+  if (e[key] && key === 'sk14') e.sk = 0;
 }
 
 /** Taille du paquet selon les cartes avancées utilisées. Pas de Butin à 2 joueurs. */
