@@ -23,7 +23,7 @@ import { installEdge } from './core/edge.js';
 import { fanHtml, seatFan, dealFan, installFan, gripFan, throwCard, catchCard } from './core/fan.js';
 import { shot, mute, openCard, tripNow, opening, sponge, duelOf, duel } from './core/scenes.js';
 
-const VERSION = '4.2.3';
+const VERSION = '4.3';
 // Tous les fichiers de l'app se sont chargés : le filet de sécurité du démarrage (index.html) n'a plus à intervenir.
 window.ardoiseReady = true;
 try { sessionStorage.removeItem('ardoise.bootRetry'); } catch (e) { /* rien */ }
@@ -363,7 +363,7 @@ function scoreSheet(game) {
   }
   h += '</tr></thead><tbody>';
   names.forEach((nm, i) => {
-    h += `<tr><td class="nm">${esc(nm)}</td>${pts.map(p => `<td class="${tone(mod, game, p[i])}">${(isDrink(mod) || winsOf(mod, game)) && !p[i] ? '<span class="zero">·</span>' : winsOf(mod, game) ? icon('crown', 18, 'role="img" aria-label="Gagne"') : plainScore(mod, game) ? p[i] : sign(p[i])}</td>`).join('')}</tr>`;
+    h += `<tr><td class="nm">${esc(nm)}</td>${pts.map(p => `<td class="${tone(mod, game, p[i])}">${(isDrink(mod) || winsOf(mod, game)) && !p[i] ? '<span class="zero">·</span>' : winsOf(mod, game) ? icon('crown', 18, 'role="img" aria-label="Gagne"') : plainScore(mod, game) ? num(p[i]) : sign(p[i])}</td>`).join('')}</tr>`;
   });
   return `<section class="section"><div class="section-h"><h2 class="label">Feuille de score</h2></div>
     <div class="card pad"><div class="sheet-wrap">${h}</tbody></table></div>
@@ -972,20 +972,24 @@ function settingsSheet() {
       <section class="section"><h3 class="label">Apparence</h3>
         ${segmented([['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']], db.prefs.theme, 'theme', 'Thème')}
         <div class="card pad-x"><div class="opt-row"><div class="row-txt"><span class="row-t">Sons</span><span class="row-s">Craie, cartes et victoires</span></div>${toggle(soundOn(), 'sound', {}, 'Sons')}</div></div></section>
-      <section class="section"><h3 class="label">Règles des jeux</h3>
-        <ul class="card list">${GAMES.filter(m => !isDrink(m)).map(ruleRow).join('')}</ul>
-        <div class="divider" role="separator"><span>Jeux à boire</span></div>
-        <ul class="card list">${GAMES.filter(isDrink).map(ruleRow).join('')}</ul></section>
-      <section class="section"><h3 class="label">Données</h3>
+      <section class="section"><h3 class="label">Jeux</h3>
         <ul class="card list">
+          <li><button class="row" data-act="rulesAll"><div class="row-txt"><span class="row-t">Règles des jeux</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>
           <li><button class="row" data-act="go" data-to="history"><div class="row-txt"><span class="row-t">Historique des parties</span></div>${icon('chevron', 18, 'class="ic chev"')}</button></li>
         </ul>
         ${broken ? `<div class="note">${plural(broken, 'partie illisible est mise', 'parties illisibles sont mises')} de côté (données abîmées ou jeu disparu).
           <button class="link" data-act="purgeBroken">${broken > 1 ? 'Les effacer' : 'L’effacer'}</button></div>` : ''}
         <button class="btn btn-danger" data-act="wipe">Effacer toutes les données</button></section>
-      <p class="hint center">Ardoise ${VERSION} · données enregistrées sur cet appareil uniquement</p>`
+      <p class="hint center">Ardoise ${VERSION} · tout reste sur cet appareil</p>`
   });
 }
+
+const rulesListSheet = () => openSheet({
+  title: 'Règles des jeux',
+  body: `<ul class="card list">${GAMES.filter(m => !isDrink(m)).map(ruleRow).join('')}</ul>
+    <div class="divider" role="separator"><span>Jeux à boire</span></div>
+    <ul class="card list">${GAMES.filter(isDrink).map(ruleRow).join('')}</ul>`
+});
 
 function menuSheet() {
   const g = gameById(route.params.id); if (!g) return;
@@ -1530,6 +1534,7 @@ on({
     }) } });
   },
   settings: settingsSheet,
+  rulesAll: rulesListSheet,
   sound: () => { db.prefs.sound = !soundOn(); save(); settingsSheet(); if (soundOn()) soundReady(); },
   theme: d => { db.prefs.theme = d.v; save(); applyTheme(); settingsSheet(); },
   export: exportData,

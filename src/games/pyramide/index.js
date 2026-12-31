@@ -117,7 +117,7 @@ function proof(game, c) {
 }
 function claimSheet(api, game, c = null) {   // c : la réponse, une fois donnée
   const names = api.names(game), R = game.rounds[game.cur], rank = aRank(rankOf(R.card));
-  const pick = (act, skip) => `<div class="pick">${names.map((nm, i) => i === skip ? '' :
+  const pick = (act, skip) => `<div class="pick-who">${names.map((nm, i) => i === skip ? '' :
     `<button class="pick-b" data-act="${act}" data-i="${i}">${avatar(nm)}<span>${esc(nm)}</span></button>`).join('')}</div>`;
   if (!c && !pend) return api.sheet({ title: `Qui a ${rank} ?`, sub: `Il donne ${sipsWord(R.row)}`, body: pick('py.from', -1) });
   if (!c && pend.to === undefined) return api.sheet({ title: `${esc(names[pend.from])} donne ${sipsWord(R.row)} à…`, body: pick('py.to', pend.from) });
